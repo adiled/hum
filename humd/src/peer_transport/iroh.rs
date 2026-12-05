@@ -1,35 +1,3 @@
-//! Iroh QUIC transport — outbound dial + inbound accept.
-//!
-//! humd's [`HumdKey`] is pinned to iroh's `SecretKey` at bind time, so
-//! the NodeId and the [`Hid`] derive from the same pubkey: signed
-//! hellos verify against the iroh-routed identity without a second
-//! keypair to manage.
-//!
-//! Three seams:
-//!
-//! 1. [`bind`] — build an [`IrohTransport`] using `humd_key`. Returns
-//!    the transport plus the `peers.json` hint strings a remote peer
-//!    would paste in to dial this humd back (`iroh:<node>`, one
-//!    `iroh-ip:<sockaddr>` per local address, and `iroh-relay:<url>`
-//!    for the home relay when one is reached within [`RELAY_WAIT`]).
-//!
-//! 2. [`dial_all`] — walk `peers.json`, open one iroh connection per
-//!    entry that has an `iroh:` hint, install each via
-//!    [`Ensemble::install`] (signed). Best-effort: one dead peer
-//!    doesn't sink startup.
-//!
-//! 3. [`spawn_listener`] — detach an accept loop on the transport.
-//!    Each accepted connection is installed the same way, so the dial
-//!    and accept paths converge on a single registry entry per peer.
-//!
-//! The endpoint runs iroh's n0 preset: the public n0 relay mesh plus
-//! n0's DNS address lookup. A humd behind NAT keeps a home relay and
-//! publishes it under its node id, so a peer can dial it anywhere in
-//! the world. With only an `iroh:<node>` hint the dialer resolves the
-//! current relay by DNS. An `iroh-relay:` hint skips that lookup. iroh
-//! opens on whichever path answers first, then hole-punches to a
-//! direct path when the NATs allow it.
-
 use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::Duration;

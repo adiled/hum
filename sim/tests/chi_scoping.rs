@@ -1,10 +1,3 @@
-//! Chi-scoped delivery.
-//!
-//! A bee that declares `chis` in its hello gets only those from a
-//! broadcast under a sid it holds. One that declares nothing still gets
-//! everything, because every bee written before this field existed sends
-//! an empty set.
-
 use std::sync::Arc;
 use std::time::Duration;
 

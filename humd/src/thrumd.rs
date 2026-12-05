@@ -1,36 +1,3 @@
-//! thrumd — the NDJSON unix-socket server.
-//!
-//! One listener, many breaths. Each connected bee gets a `Reach`: a
-//! client id, an outbound channel, and the sids it holds. Tones
-//! arrive line-delimited over the socket; we validate the envelope (chi
-//! must be a non-empty string), check for dusk, refuse all but a hello
-//! until a breath admits the client, auto-echo on receipt, then hand the
-//! tone to the caller's `ToneSink`. `inject_tone` is the in-process way
-//! in, for the ensemble, whose peers are admitted by their own signed
-//! hello, and for simulators.
-//!
-//! Outbound: callers reach in via `thrum_to(client_id, tone)` or
-//! `thrum_broadcast(sid, tone)` — both are sync, lock-and-send, no await.
-//! A broadcast reaches only the connections holding the sid, those that
-//! prompted or attached under it; a sid no connection holds reaches no
-//! one. The per-connection writer task drains the channel and writes to
-//! the socket; back-pressure is bounded by the channel's capacity.
-//!
-//! Delivery respects the chi scope a client declared in its hello. A
-//! client that declared nothing accepts every chi — see
-//! [`registry::Reach::accepts_chi`].
-//!
-//! The envelope is loose here: `chi` must be a present, non-empty
-//! string, and the body is whatever JSON the sender packed in. Handlers
-//! deserialize into typed shapes from thrum-core when they want.
-//!
-//! [`ToneSink::forget`] fires when a client's connection drops, with the
-//! sids it held. The sink should release per-client state keyed by
-//! `client_id` — humd evicts the bee's manifest there, so its tools stop
-//! being advertised the instant it disconnects rather than lingering
-//! until a same-hid re-hello — and what each sid held once no connection
-//! holds it.
-
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 

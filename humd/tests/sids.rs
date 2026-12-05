@@ -1,8 +1,3 @@
-//! A sid as humd holds it: only the connections holding it hear its tones,
-//! its cleanup or its forager's going frees what it held, and a peer that
-//! leaves breaks off the blooms it was growing. A tendril an attendant
-//! answers with an `error` comes back to its reacher as a failed grasp.
-
 mod common;
 
 use common::*;

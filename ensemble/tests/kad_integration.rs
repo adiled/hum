@@ -1,19 +1,3 @@
-//! End-to-end test of the homegrown Kademlia DHT lookup.
-//!
-//! Five humds in a line, A↔B↔C↔D↔E. A knows only B; E knows only D.
-//! A calls `kad_find(E.hid, 2s)` and must end up with E's HumdAddr.
-//!
-//! Homegrown kad can only query peers it has a live `PeerConnection`
-//! to, so the test drives the expansion explicitly: each round, if the
-//! lookup did not converge, A installs a link to the closest peer its
-//! routing table now knows. Real T4 would do this through the
-//! `Transport` trait's `connect()`. That is the honest gap noted in the
-//! kad module header.
-//!
-//! The line topology guarantees B's routing table holds only A and C,
-//! so when A asks B for "closest to E", B returns at most those two and
-//! the lookup has to percolate through the chain.
-
 use std::time::Duration;
 
 use ensemble::{Ensemble, HumdAddr, Hid, HumdKey, InMemoryEndpoint, PeerCapabilities};

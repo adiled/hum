@@ -1,10 +1,3 @@
-//! Integration tests for `thrum-core`.
-//!
-//! These exercise the public API surface — sigil determinism, chi
-//! round-trip across the full registry, envelope rid contract, dusk
-//! semantics, WaneTracker drift detection, and the protocol version
-//! pin. They are the contract a downstream crate can rely on.
-
 use serde_json::{json, Value};
 use thrum_core::{
     dusk_in, is_dusk, sigil, Chi, Envelope, Tone, WaneTracker, THRUM_VERSION,

@@ -1,8 +1,3 @@
-//! Single humd serves a prompt end-to-end via MockNurse.
-//!
-//! Pure single-humd path. No ensemble routing; if this fails, the in-
-//! process humd boot or the nurse→listener bridge is broken.
-
 use std::time::Duration;
 
 #[tokio::test(flavor = "multi_thread")]

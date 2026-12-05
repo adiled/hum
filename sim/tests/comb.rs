@@ -1,7 +1,3 @@
-//! The comb records what crossed the kernel — tone counts per chi, and
-//! nectar per bee. Only the kernel writes it, so the measure is observed
-//! rather than self-reported.
-
 use ensemble::Hid;
 use sim::Sim;
 

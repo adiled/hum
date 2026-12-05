@@ -1,37 +1,3 @@
-//! `hum://` URI parsing.
-//!
-//! The wire-level address scheme for anything addressable across the
-//! mesh: where a bloom builds (a prompt's `cwd`), attach targets. The
-//! URI host segment is, in resolution order:
-//!
-//! 1. **here** — no host at all, `hum:///<path>`: the humd the URI came
-//!    from, as `file:///` is the machine a path is read on.
-//! 2. **alias** — a name registered in the local resolver of the humd
-//!    the URI came from (today: `peers.json`; future: ENS / HNS / DID
-//!    adapters slotting into the same trait).
-//! 3. **shortid** — `<prefix>_<12hex>` form of a [`Hid`].
-//! 4. **full hid** — `<prefix>_<64hex>` form.
-//!
-//! Schemes other than `hum://` are rejected. The path is a directory on
-//! the host, left to whoever serves it to interpret; with none, a builder
-//! starts in its host's home directory.
-//!
-//! Canonicalization: the humd the URI came from resolves aliases to
-//! full [`Hid`]s before forwarding any tone downstream, so peer humds
-//! never need to consult its local registry. The URI shape
-//! stays the same; only the host segment narrows to a hid.
-//!
-//! ```text
-//! hum://workstation/Users/op/auth        — alias
-//! hum://humd_a4f2b8c19d3e/Users/op/auth  — shortid
-//! hum://humd_a4f2b8c19d3e…64hex/path     — full hid
-//! hum:///Users/op/auth                   — here
-//! ```
-//!
-//! The host segment is classified by shape, not by asking: a known role
-//! prefix followed by `_` and hex means a hid, everything else is an
-//! alias. Aliases may therefore contain underscores.
-
 use std::fmt;
 
 use crate::{Hid, HidParseError, HidPrefix};

@@ -1,24 +1,3 @@
-//! Drone — hum's sentinel, the awareness wired across the thrum.
-//!
-//! Nobody invokes the drone. It observes the tones flowing through and
-//! the events surfaced by the nestler, keeps a [`DroneState`] per
-//! `sigil`, and on demand returns an [`Assessment`] describing what it
-//! thinks should happen next. The host owns the heartbeat timer and the
-//! retry plumbing; this crate is pure state.
-//!
-//! Drone is **LLM-agnostic**. It knows nothing about Claude, GPT, or
-//! any specific model — context-loss pattern detection plugs in via
-//! the [`Classifier`] trait. The default [`NoopClassifier`] never
-//! flags anything; concrete classifiers live with the hives that host
-//! cells (e.g. `hum-nest::RegexClassifier`).
-//!
-//! The verdict is what the dispatch loop branches on. `Ok` is nominal.
-//! `Resync` means wane drifted and the host should resync state.
-//! `TearDown` means missed beats passed the threshold and the channel
-//! should come down. `Suspect` means a suspicious response was detected
-//! and the host should retry the last bloom. `EchoTimeout` means the echo
-//! never came back and the tracked tone should be re-sent.
-
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};

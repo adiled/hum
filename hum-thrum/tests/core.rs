@@ -1,6 +1,3 @@
-//! The core, fed by hand: what humd does on the wire goes in, and what
-//! the bee would see and what the driver would do come out.
-
 use std::time::Duration;
 
 use hum_identity::BeeKey;

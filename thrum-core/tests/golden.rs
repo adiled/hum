@@ -1,13 +1,3 @@
-//! Golden wire fixture — locks the serialized shape of canonical tones.
-//!
-//! Every line of `fixtures/golden.ndjson` is a full tone parsed straight
-//! off the wire. The test rebuilds each tone from the typed views and
-//! deep-compares bytes with what's committed. If `views.rs` changes a
-//! key, adds/removes a field, or alters optionality, this test fails
-//! until the fixture — and thereby every generated client — catches up.
-//!
-//! The fixture is written on first run; after that it's compare-only.
-
 use serde_json::{Map, Value};
 
 use thrum_core::{Chi, EchoBody, Envelope, Tone};

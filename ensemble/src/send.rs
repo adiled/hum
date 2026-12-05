@@ -1,7 +1,3 @@
-//! Bounded peer sends.
-//!
-//! [`fanout`] resolves when every send has landed or hit its deadline.
-
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;

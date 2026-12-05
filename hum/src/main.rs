@@ -1,34 +1,3 @@
-//! `hum` — main user-facing CLI.
-//!
-//! Subcommands:
-//!   hum                    health summary
-//!   hum status             daemon + config + service state
-//!   hum logs               tail journalctl (Linux) / launchd logs (macOS)
-//!   hum doctor             one-shot full diagnostic dump (run this first)
-//!   hum hive --list          the hives in the catalogue and installed here
-//!   hum hive <ref> install   teach this humd a hive (runs its hive-install)
-//!   hum hive <ref> uninstall forget a hive
-//!   hum bee --list           the bees entered here, and which have nestled
-//!   hum bee enter --hive <h> sign a bee in under a hive (--as <label>); prints its id
-//!   hum bee <id> exit        sign it out (reenter signs it back in)
-//!   hum config               show the paths hum keeps
-//!   hum comb [hive]          show the comb: lifetime measures
-//!   hum thehum <verb>      inspect the persistent chi log
-//!                          (status | tail | range | verify | replay)
-//!   hum update             self-update from latest GitHub release
-//!   hum uninstall          remove service + binary (state preserved)
-//!   hum version            print version
-//!   hum help               print this surface
-//!
-//! A bee is a participant and a hive is its kind; `hives` and `bees`
-//! hold what that means here. A hive ref is the same dialect a bee
-//! advertises as its `source`: a bundled name, a local path, or a github
-//! tree URL. Our own repo maps to the local checkout; a foreign repo is
-//! shallow-cloned to a cache.
-//!
-//! Live peer state lives in the running daemon, which has no
-//! admin-tone RPC yet — `hum ensemble` reads the on-disk files.
-
 mod bees;
 mod hives;
 mod orchfile;

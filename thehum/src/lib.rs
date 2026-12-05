@@ -1,22 +1,3 @@
-//! `thehum` — per-humd authored chi log.
-//!
-//! Every humd maintains a signed append-only log of every chi it observes.
-//! The log is the only authoritative store of activity; everything else
-//! (bees.json, route tables, sid state) is a derived view.
-//!
-//! Event shape: chi envelope + author hid + monotonic seq + ts_ms +
-//! prev_hash (chain) + ed25519 signature.
-//!
-//! Three flavors of participation:
-//! - Archive — keep all logs forever
-//! - Rolling — drop daily files older than N days
-//! - Light — keep snapshots + own-sids only
-//!
-//! `Event::prev_hash` is the sha256 of the prior event's canonical
-//! bytes, so the log is a hash chain: any tampering invalidates every
-//! downstream hash. `Event::ts_ms` is the append time, and reading code
-//! uses it — never `now()`.
-
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 

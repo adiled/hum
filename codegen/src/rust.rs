@@ -1,12 +1,3 @@
-//! The Rust, held to the thrum.
-//!
-//! thrum-core's `chi.rs`, `views.rs`, `envelope.rs` and `lib.rs` are
-//! hand-written readings of `hum.thrum`. This check parses them as text
-//! and compares every chi, kind, advisory code, body field and the
-//! version against the file, naming each difference in the file's own
-//! words. `cargo run -p codegen -- --check` fails on any, and the build
-//! script warns, so Rust that disagrees with the thrum does not pass.
-
 use std::path::Path;
 
 use anyhow::{Result, bail};

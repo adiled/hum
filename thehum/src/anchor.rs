@@ -1,26 +1,3 @@
-//! On-chain anchoring of state roots.
-//!
-//! `AnchorBackend` is implemented per network (Ethereum, Base, Arc).
-//! `thehum::anchor()` posts the most recent state root + signed
-//! attestation. Provides discoverability, timestamping, dispute
-//! settlement, and reputation when a network chooses to adopt the
-//! contract entry per humd.
-//!
-//! The EVM backend is a scaffold: it wires up a JSON-RPC endpoint via
-//! reqwest and prepares the calldata for a HumdRegistry contract call
-//!
-//! ```solidity
-//! function anchor(bytes32 hid, bytes32 root, uint256 height, bytes calldata sig) external;
-//! ```
-//!
-//! Real submission needs a funded signer (the chain-side address) and is
-//! intentionally deferred — production users wire their own wallet
-//! (Foundry script, metamask-snap, etc) and call `prepare_calldata`.
-//!
-//! The calldata opens with `PLACEHOLDER_SELECTOR` — the real selector is
-//! the keccak of the signature, truncated, and is a placeholder until the
-//! contract is deployed and its selector is known.
-
 use anyhow::Result;
 use async_trait::async_trait;
 

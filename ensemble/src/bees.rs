@@ -1,15 +1,3 @@
-//! On-mesh bee registry.
-//!
-//! Anybody can build a bee in their own repo, handshake it against a
-//! humd that has its hive installed, and that humd gossips it to the
-//! ensemble. No central registry, no PR to this repo.
-//!
-//! [`ANNOUNCE_TOPIC`] keeps its old path. Versioning lives inside the
-//! manifest; unknown fields are tolerated so newer humds can add more.
-//!
-//! `roles` is a claim, never part of a bee's identity. `source` is
-//! untrusted: surface it to humans, never auto-fetch it.
-
 use serde::{Deserialize, Serialize};
 
 pub const ANNOUNCE_TOPIC: &str = "hum/hives/announce";

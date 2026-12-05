@@ -1,15 +1,3 @@
-//! Universal identity primitive for everything addressable on the hum
-//! wire: SHA-256 of an Ed25519 public key, written `<prefix>_<hex>`.
-//! Content-addressable: no registry, no central naming.
-//!
-//! The prefix tells a daemon from a participant and nothing more: a
-//! bee's role is not in its id. A bee given another role is entered again,
-//! under another key, so it has another id.
-//!
-//! The 12-char short form widens with zeros so it still round-trips
-//! through serializers. It is for logs and sigils, not for
-//! security-bearing addresses.
-
 use std::fmt;
 
 use rand::RngCore;

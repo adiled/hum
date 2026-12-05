@@ -1,29 +1,3 @@
-//! Plain TCP transport — outbound dial + inbound accept.
-//!
-//! Sibling of [`super::iroh`]. No transport-level crypto — the signed
-//! ensemble hello is the only authentication on the wire. Use for
-//! loopback, LAN, and trusted-link cases where iroh's QUIC + relay
-//! mesh would be unnecessary overhead.
-//!
-//! Two seams:
-//!
-//! 1. [`dial_all`] — walk `peers.json`, open one TCP connection per
-//!    entry that has a `tcp:` hint, install each via
-//!    [`Ensemble::install`] (signed). Best-effort: one dead peer
-//!    doesn't sink startup.
-//!
-//! 2. [`spawn_listener`] — bind `addr` and detach an accept loop.
-//!    Returns the bound socket address (so callers running with `:0`
-//!    recover the OS-assigned port) and the `peers.json` hint string a
-//!    remote peer would paste in to dial back. The hint uses the
-//!    supplied `addr` verbatim when the caller passed a fixed host:port;
-//!    for `:0` callers the OS-assigned port lands in `bound_addr` and
-//!    the caller rewrites the hint.
-//!
-//! Unlike iroh, TCP has no implicit endpoint — each connect is a free
-//! [`ensemble::TcpEndpoint::connect`] call. The listener side wraps
-//! [`ensemble::TcpListener`].
-
 use std::net::SocketAddr;
 use std::sync::Arc;
 

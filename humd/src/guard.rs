@@ -1,21 +1,3 @@
-//! The guard: while humd runs, the hum roots hold the layout and nothing
-//! else.
-//!
-//! Every [`SWEEP`] the guard lists each root and moves whatever the layout
-//! does not declare into that root's `tmp/`, under the same path it had
-//! below the root, so whoever wrote it finds it beside where it wrote it.
-//! A writer that still has the file open keeps writing into it there. A
-//! config stray moves only once it has been still for [`Root::settle`],
-//! because an editor leaves swap files beside what it edits.
-//!
-//! What has sat in a `tmp/` for [`AGE`] moves on to
-//! `~/.hum-archive/<date>/<root>/`, the date being the day it arrived in
-//! `tmp/`. A staged write a crash left behind is removed after
-//! [`STALE_STAGING`]. Each stray is logged once when it is first moved.
-//!
-//! The guard starts with the humd binary and never inside `run`, so a
-//! simulated humd never polices the real roots.
-
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};

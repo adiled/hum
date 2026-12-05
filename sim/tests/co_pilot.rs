@@ -1,7 +1,3 @@
-//! Co-pilot.
-//!
-//! The prose spec is [`scenarios/co-pilot.md`](../../../scenarios/co-pilot.md).
-
 use std::time::Duration;
 
 #[derive(Default, Debug)]

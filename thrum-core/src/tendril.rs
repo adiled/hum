@@ -1,26 +1,3 @@
-//! The tendrils the thrum declares.
-//!
-//! Most tendrils are named by the bee that serves them, an attendant
-//! listing them in its hello's `tools`, or a forager on its prompt. Two
-//! are the thrum's own, their shapes declared here so humd routes them by
-//! what they need rather than by name: `bash`, which a builder serves
-//! where the bloom builds, and `scent`, which an attendant serves for the
-//! models its hello names.
-//!
-//! A `bash` reach carries a `command` and an optional `timeout` in ms. The
-//! builder runs it in the sigil's shell, which starts where the bloom
-//! builds and keeps its directory and environment from one reach to the
-//! next. What it grasps is the command's output, stdout and stderr
-//! together, its last line naming the exit code when it is not 0, with
-//! the code in `metadata.exitCode` and `isError` set.
-//!
-//! A `scent` reach carries the `model` to distil by, the texts as `input`,
-//! and optionally the `dimensions` the scents should have. What it grasps,
-//! as its `result`, is one scent per text, in order, each a vector of
-//! numbers that sits near the scents of texts that mean alike, with the
-//! nectar it took. A forager reaches it with no bloom between, and no
-//! bloom is handed it: a cell makes words and has no use for one.
-
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 

@@ -1,13 +1,3 @@
-//! The bees entered on this humd.
-//!
-//! A hive enters a bee with `hum bee enter`, which leaves a record of the
-//! bee's key, hive and role on disk; exiting marks it, reentering clears
-//! it. humd admits a hello only when it is signed by an entered key and
-//! names the hive and the role that key entered for. The record is read at
-//! every hello and
-//! never cached, so an exit is honoured from the very next hello; a bee
-//! already nestled when it exits stays until it reconnects.
-
 use std::collections::HashMap;
 use std::sync::Arc;
 

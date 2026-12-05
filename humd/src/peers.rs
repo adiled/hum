@@ -1,19 +1,3 @@
-//! Bootstrap peer list — peers humd should dial on boot.
-//!
-//! Optional file at `$XDG_CONFIG_HOME/hum/peers.json` (default
-//! `$HOME/.config/hum/peers.json`). Missing or unreadable file = no
-//! peers, daemon boots cleanly. Bad entries are skipped, not fatal —
-//! one malformed peer should not break startup for the rest.
-//!
-//! File shape:
-//! ```json
-//! {
-//!   "peers": [
-//!     { "humd_id": "<64-hex>", "hints": ["tcp:host:port", "iroh:<node-id>"] }
-//!   ]
-//! }
-//! ```
-
 use std::path::PathBuf;
 
 use ensemble::Hid;

@@ -1,11 +1,3 @@
-//! Hives: the kinds a humd is taught.
-//!
-//! A directory with an `Orchfile` is a hive. hum recognises one unit in
-//! it, `hive-install`, runs it at install, and leaves everything else to
-//! the hive: what runs, how it is supervised, and which bees it enters.
-//! The hive is recorded before `hive-install` runs, so the unit can enter
-//! bees under it, and the record is taken back if the unit fails.
-
 use std::path::{Path, PathBuf};
 use std::process::Command;
 

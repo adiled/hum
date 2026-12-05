@@ -1,10 +1,3 @@
-//! Canonical serialization for hashing + signing.
-//!
-//! Determinism rule: two peers serializing the same logical Event must
-//! produce identical bytes. `serde_json` doesn't sort keys by default,
-//! so we walk the Value, copy maps into BTreeMap (alphabetic), and
-//! re-emit as compact JSON.
-
 use serde_json::Value;
 use std::collections::BTreeMap;
 

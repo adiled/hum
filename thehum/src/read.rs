@@ -1,9 +1,3 @@
-//! Read paths: tail (live), range (file scan), replay (boot reconstruct).
-//!
-//! A replay handler must be pure — no clocks, no rng, no env reads. Use
-//! `event.ts_ms` for any time-shaped value, so a rebuild lands on the
-//! same state as the original run.
-
 use std::path::Path;
 
 use anyhow::{Context, Result};

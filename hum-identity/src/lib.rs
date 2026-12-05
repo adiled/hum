@@ -1,32 +1,3 @@
-//! Persistent bee identity, and the record of who has entered.
-//!
-//! A bee is its key, and the key is filed under the id it hashes to, so
-//! nothing but the key names a bee. A hive brings a bee into being by
-//! entering it: minting a key and recording the hive it entered under and
-//! the one role it entered for. A hive that keeps track of its bees by
-//! something of its own (a job, a requester's fingerprint) enters them
-//! under a label: the same hive and label are always the same bee. A bee
-//! changes role only by being entered again for another, which files it
-//! under another key, so nothing the old key was trusted with carries
-//! over. Whoever can read the key is the bee; humd admits only a hello
-//! signed by an entered key, so the key file is the trust boundary.
-//!
-//! File format: raw 32-byte Ed25519 secret seed, mode 0o600, atomic
-//! write-and-rename, the same convention as humd's daemon key. An entry
-//! is a small JSON file beside it, carrying only public facts.
-//!
-//! This is a *leaf* crate for remote hives: it depends only on
-//! `hum-paths` (for the seed path) and its own bundled `ids` module
-//! for [`Hid`]. No daemon, mesh, or nest machinery.
-//!
-//! The socket hello is signed over the hid and the timestamp only —
-//! nothing else on the hello. The timestamp binds freshness, so a
-//! recorded hello cannot be replayed after the skew window. It is
-//! domain-separated from the ensemble peer handshake: a bee talking to
-//! its own humd over a unix socket and two humds over iroh are
-//! different wires with different signing keys, and sharing a domain
-//! would let one be mistaken for the other.
-
 use std::fs;
 use std::path::{Path, PathBuf};
 

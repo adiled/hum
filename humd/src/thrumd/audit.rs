@@ -1,11 +1,3 @@
-//! Holding the wire to the thrum's spec.
-//!
-//! Every tone humd hears or sends is checked against `thrum_core::spec`.
-//! In the field a stray key is logged once, since a bee can be older or
-//! newer than this humd. Under `Strict`, as in the simulator, every stray
-//! is kept so a test fails on it: a key the kernel sends, or reads from
-//! what it is sent, without the thrum declaring it is a bug, not a dialect.
-
 use std::collections::HashSet;
 
 use parking_lot::{Mutex, RwLock};

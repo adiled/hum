@@ -1,6 +1,3 @@
-//! Every path hum-paths hands out lands inside the layout, and anything
-//! else under a root is a stray.
-
 use std::path::Path;
 
 use hum_paths::layout::{self, Root};

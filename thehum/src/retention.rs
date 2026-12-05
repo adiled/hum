@@ -1,5 +1,3 @@
-//! Retention enforcement. Run periodically; obey the configured mode.
-
 use std::path::Path;
 
 use anyhow::{Context, Result};

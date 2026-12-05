@@ -1,9 +1,3 @@
-//! Snapshots + Merkle root commitments.
-//!
-//! Periodically the humd computes a Merkle root over its materialized
-//! state and emits it as a `chi:"snapshot"` event into its own log.
-//! Light peers can sync the root chain without holding full state.
-
 use std::collections::BTreeMap;
 
 use anyhow::Result;

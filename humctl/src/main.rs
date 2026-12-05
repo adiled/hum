@@ -1,7 +1,3 @@
-//! humctl — humd operator. Bootstrap registers humd as a user service; humctl
-//! drives it after that. Bees are their hives' to run; `hum hive` and
-//! `hum bee` install hives and sign bees in.
-
 use std::process::{Command, ExitCode};
 
 use anyhow::{Context, Result, anyhow, bail};

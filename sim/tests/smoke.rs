@@ -1,6 +1,3 @@
-//! Smoke test — spawn 2 humds, wire them, verify each ensemble sees
-//! the other. No prompts, no tones — just the vital signs.
-
 use ensemble::Hid;
 use sim::Sim;
 

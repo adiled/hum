@@ -1,38 +1,3 @@
-//! Per-cell OS-level resource caps — address space, fds, CPU time,
-//! niceness — and the wall clock the nest keeps.
-//!
-//! Defines `Bounds` and an `apply_pre_exec()` helper that wires the
-//! caps into a `std::process::Command` via `CommandExt::pre_exec`. On Linux
-//! we call `prlimit(2)` / `setpriority(2)` in the post-fork pre-exec
-//! child. `apply_to()` lays the same caps on a process already running,
-//! for a spawner that takes no `pre_exec`, so they land just after its
-//! exec rather than before. On non-Linux both are no-ops so callers
-//! compile and degrade gracefully.
-//!
-//! Each rlimit is set soft and hard alike, on the one process; what it
-//! spawns inherits the limit, and counts against it on its own.
-//!
-//! `rss_bytes` caps the virtual address space (`RLIMIT_AS`), not the
-//! resident set: every mapping counts, touched or not, and one past it
-//! fails with `ENOMEM`.
-//!
-//! `wall_clock_ms` is how long a cell may live from its raise. It is no
-//! rlimit: `serve_nurse` ends a cell that outlives it, on every platform.
-//!
-//! cgroups, seccomp, namespaces: out of scope at this tier — rlimit only.
-//!
-//! # Safety
-//!
-//! The `unsafe` blocks below run in a post-fork, pre-exec child, where
-//! only async-signal-safe APIs may be called. Each one is confined to a
-//! single libc call, and nothing between the fork and the exec allocates,
-//! takes a lock, or touches the Rust runtime:
-//!
-//! - `prlimit` and `setpriority` are each a bare system call, taking no
-//!   lock and allocating nothing.
-//! - `*libc::__errno_location()` is a plain memory write.
-//! - `std::io::Error::last_os_error()` reads errno; it does not allocate.
-
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]

@@ -1,10 +1,3 @@
-//! End-to-end integration tests for thehum.
-//!
-//! Each test drives the public API as a real consumer would: open a
-//! dir, append events, drop, reopen, replay, verify. Goal is to prove
-//! the protocol holds together end-to-end, not exercise unit-level
-//! corners (those live in src/* tests).
-
 use std::collections::{BTreeMap, HashMap};
 
 use ed25519_dalek::SigningKey;

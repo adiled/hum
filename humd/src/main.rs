@@ -1,12 +1,3 @@
-//! humd binary entry. The boot logic lives in `humd::run` (lib.rs) so
-//! tests and simulators can spawn humds without going through this entry.
-//!
-//! humd is the daemon AND the daemon-inspection CLI. Default invocation
-//! (no args) is daemon mode. `--version` / `--help` are the minimum
-//! handshake any CLI should support; richer inspection subcommands
-//! (peers, drone) will plug in once humd exposes an RPC control
-//! socket on `cfg.http_path`.
-
 use anyhow::Result;
 use tokio::signal::unix::{signal, SignalKind};
 use tracing::{info, trace, warn};

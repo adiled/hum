@@ -1,22 +1,3 @@
-//! The tokio driver, and the client a Rust bee holds.
-//!
-//! [`Bee::link`] enters the bee under its hive and label for its role,
-//! starts a task
-//! that carries out what the [`Core`] asks for over the Unix socket, and
-//! returns once humd has admitted the bee, or fails with [`Refused`]: by
-//! humd, or because the bee's hive is not installed here to enter it.
-//! From then on the bee reads [`Event`]s with [`Bee::next`] and sends with
-//! [`Bee::send`], [`Bee::hello`] and [`Bee::close`], or with a [`Sender`]
-//! cloned into other tasks. Reconnecting is the core's business: a bee
-//! hears [`Event::Astray`] when humd goes away and [`Event::Nestled`] when
-//! it is admitted again, and nothing else changes.
-//!
-//! [`Endpoint::Resolve`] looks the socket up afresh on every dial, since
-//! a restarted humd may publish a new one in `runtime.json`.
-//!
-//! The link (`hum bee link`) is this same client on stdio, so a bee in
-//! any other language gets exactly what a Rust bee gets.
-
 use std::collections::VecDeque;
 use std::fmt;
 use std::time::{SystemTime, UNIX_EPOCH};

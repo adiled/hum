@@ -1,30 +1,3 @@
-//! Advisories: what humd tells a bee it should fix, without refusing it.
-//!
-//! humd refuses what it must (an unsigned hello, a bee its hive did not
-//! enter, a revoked key, an incompatible protocol) and advises on what it
-//! can live with. An advisory is noted against the bee's id, sent to the
-//! bee as a `log` tone whose `fields.advisory` is its code, and kept in
-//! `advisories.json` in the state root, which `hum doctor` and `hum bee
-//! --list` read. hum's own client turns the log tone into an advisory
-//! event and prints it into the hive's log.
-//!
-//! What humd advises on:
-//!
-//! - `undeclared-key`: a tone from the bee carries keys the thrum does
-//!   not declare for its chi.
-//! - `proto-drift`: the bee speaks another minor version of the thrum.
-//! - `reconnect-storm`: the bee said hello [`STORM_HELLOS`] times within
-//!   [`STORM_WINDOW`].
-//! - `did-not-return`: the bee was nestled when humd last stopped and has
-//!   not said hello within [`RETURN_GRACE`] of humd starting again. A bee
-//!   must outlive humd (THRUM.md, The client), and this is the
-//!   one rule humd sees broken only by an absence. The bee hears it when
-//!   it does return.
-//!
-//! An advisory is noted once per bee, code and detail in a humd run, and
-//! counted across runs. An entry nobody renews for [`KEPT`] is dropped, so
-//! the book holds what is still true.
-
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::path::{Path, PathBuf};
 use std::time::Duration;

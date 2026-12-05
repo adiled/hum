@@ -1,5 +1,3 @@
-//! Per-cell observability — RSS, CPU, fd count, wall-clock age.
-
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};

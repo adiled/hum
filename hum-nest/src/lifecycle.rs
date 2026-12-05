@@ -1,5 +1,3 @@
-//! Own a child process group; expose a cancel handle that tree-kills.
-
 use std::time::Duration;
 
 use command_group::AsyncGroupChild;

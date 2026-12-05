@@ -1,8 +1,3 @@
-//! Write path: append, fsync, seq.bin atomic update, hash chain advance.
-//!
-//! Single appender per humd. Concurrent readers tail via the broadcast
-//! channel in TheHum::live_tx; range scans hit the files directly.
-
 use std::fs::OpenOptions;
 use std::io::Write;
 use std::path::{Path, PathBuf};

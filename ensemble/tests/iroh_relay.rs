@@ -1,14 +1,3 @@
-//! Two humds meet across the public n0 relay mesh, with no IP address
-//! of the other side that works. This is the shape of two devices
-//! behind separate NATs.
-//!
-//! These reach the live n0 relay and DNS servers, so they are
-//! `#[ignore]`d and CI never depends on them. Run them by hand:
-//!
-//! ```text
-//! cargo test -p ensemble --test iroh_relay -- --ignored --nocapture
-//! ```
-
 use std::sync::Arc;
 use std::time::Duration;
 

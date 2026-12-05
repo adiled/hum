@@ -1,18 +1,3 @@
-//! Library face of the codegen: read `hum.thrum`, emit every client, and
-//! hold thrum-core's Rust to the file. The binary entry (`src/main.rs`)
-//! is a thin CLI wrapper, and `thrum-core/build.rs` calls the same
-//! functions on every build.
-//!
-//! `thrum` reads the file. The emitters here and in `protocol` and
-//! `link` take its projections: the registries (`ChiSpec`), the views
-//! (`ProtocolSpec`), the link's constants (`LinkSpec`). `document` reads
-//! the file out as Markdown into THRUM.md's marked regions. `rust` parses
-//! thrum-core's `chi.rs`, `views.rs`, `envelope.rs` and `lib.rs` as text
-//! and compares them with the file.
-//!
-//! No dependency on `thrum-core`: this crate is a `[build-dependencies]`
-//! entry of `thrum-core`, and a cycle would not build.
-
 use std::fs;
 use std::path::Path;
 

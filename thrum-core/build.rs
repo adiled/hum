@@ -1,14 +1,3 @@
-//! Build script: keeps the generated clients in `thrum-clients/{ts,python,go,c}/`
-//! and THRUM.md's generated regions in lockstep with `hum.thrum`, and says
-//! when this crate's own Rust is not.
-//!
-//! Cargo reruns this whenever the listed files change. The `codegen`
-//! library reads the thrum, compares `chi.rs`, `views.rs`, `envelope.rs`
-//! and `lib.rs` with it (a difference is a cargo warning here, and a
-//! failure of `cargo run -p codegen -- --check` in CI), regenerates
-//! every target, and fills THRUM.md. Output paths live in
-//! `codegen::paths`; never hand-write them here.
-
 use codegen::paths;
 
 fn main() {

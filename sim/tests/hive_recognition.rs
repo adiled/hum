@@ -1,6 +1,3 @@
-//! A nurse of a kind the laptop was never taught is still a bee on the
-//! server, but the laptop hands it nothing until it installs that hive.
-
 use std::time::Duration;
 
 async fn prompt_reaches_the_remote_nurse(

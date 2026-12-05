@@ -1,15 +1,3 @@
-//! forager_reach — what a forager can reach, and the answers that come
-//! back to whoever reached.
-//!
-//! A forager's breath says what it can reach: the `models` nurses grow,
-//! the `scents` attendants distil, and the `tools` attendants serve its
-//! blooms, and humd breathes again when that changes. A nurse's reach for a
-//! tool the forager offered comes back to that nurse when the forager
-//! answers. A `scent` reach goes to the attendant that distils its model,
-//! from a forager with no bloom between, and is never handed to a bloom. A
-//! prompt that names no model goes to any nurse with room. A cancel
-//! follows its bloom to the peer whose nurse grows it.
-
 use std::time::Duration;
 
 use serde_json::{Value, json};

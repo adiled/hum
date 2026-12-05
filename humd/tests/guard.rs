@@ -1,7 +1,3 @@
-//! The guard keeps the hum roots to the layout: strays move to their
-//! root's `tmp/`, a fresh config stray waits until it is still, a week in
-//! `tmp/` moves on to the archive, and a crash's staged write goes.
-
 use std::path::Path;
 use std::time::{Duration, SystemTime};
 

@@ -1,11 +1,3 @@
-//! The one part of the Orch spec hum reads: a hive's Orchfile, resolved
-//! well enough to find and run its `hive-install` unit. Every other unit
-//! is left to the hive.
-//!
-//! Orch 0.3 takes runtime values as ARG overrides and applies only those
-//! the Orchfile declares, so the whole environment goes in and a declared
-//! ARG takes its value from it, the way orchd resolves the same file.
-
 use std::collections::HashMap;
 use std::path::Path;
 

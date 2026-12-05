@@ -1,22 +1,3 @@
-//! Envelope and Tone.
-//!
-//! The envelope holds the fields every tone may carry. The Tone wraps an
-//! envelope with the chi-specific body as a raw JSON map — typed views
-//! per chi belong in a follow-up crate so this one stays small.
-//!
-//! `chi` and `rid` are required; everything else is situational. `ext`
-//! is the bee-private extension bag — thrum core ignores it, each bee
-//! owns its own key, its hive's name (`ext.<hive>.…`).
-//!
-//! The body lives in a raw `serde_json::Map` because tone shapes vary
-//! per chi. Code that needs strongly typed access decodes the body into
-//! the appropriate per-chi struct. Serializing a `Tone` flattens body
-//! fields up next to the envelope ones into one flat wire object.
-//!
-//! Envelope fields win that merge — a body can never shadow `chi`,
-//! `rid` or any other envelope key. Deserializing splits them the other
-//! way: the envelope keys are pulled out and everything left is body.
-
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};

@@ -1,26 +1,3 @@
-//! Regex-driven context-loss classifier.
-//!
-//! Implements [`crate::Classifier`]. Patterns are tuned for chat LLMs
-//! that occasionally drop their context window mid-conversation —
-//! Claude, GPT, Gemini all share the symptoms (apology + greeting
-//! reset + "let me search the codebase" hedging). The bank below
-//! mentions "Claude" by name in the identity-reset tier because that is
-//! the exact string a model emits; rename when you have new common
-//! offenders.
-//!
-//! Tiering:
-//! - `Critical` — explicit context-loss admission
-//! - `Heavy`    — identity reset / greeting reset
-//! - `Soft`     — compensation / formality shift
-//! - `None`     — text looks fine
-//!
-//! The constant names carry the tier: CONTEXT_LOSS_EXPLICIT is
-//! critical, IDENTITY_RESET and GREETING_RESET are heavy,
-//! COMPENSATION and FORMALITY_SHIFT are soft.
-//!
-//! Ported from `drone/classify.ts`. Kept in lockstep with that file
-//! so the daemon and any TS-side stub classifier agree byte-for-byte.
-
 use std::sync::OnceLock;
 
 use crate::{Classifier, Suspicion};
