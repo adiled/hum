@@ -108,6 +108,7 @@ where
     F: std::future::Future<Output = ()> + Send,
 {
     hum_paths::init();
+    let thehum_handle = open_the_log(&cfg)?;
     let advisories = Arc::new(advise::Advisories::load(
         cfg.advisories_path.clone(),
         thrum_core::now_ms(),
@@ -146,23 +147,6 @@ where
         .clone()
         .unwrap_or_else(|| Arc::new(WaneTracker::new()));
     let _drone = drone::Drone::new();
-
-    let thehum_handle: Option<Arc<thehum::TheHum>> = cfg.humd_key.as_ref().and_then(|k| {
-        match thehum::TheHum::open(
-            &hum_paths::thehum_dir(),
-            k.0.clone(),
-            cfg.thehum_cfg.clone().unwrap_or_default(),
-        ) {
-            Ok(t) => Some(Arc::new(t)),
-            Err(e) => {
-                warn!(err = %e, "thehum.open.failed");
-                None
-            }
-        }
-    });
-    if let Some(t) = thehum_handle.as_ref() {
-        info!(author = %t.author_hid(), dir = %t.dir().display(), "thehum.opened");
-    }
 
     let ensemble_opt: Option<Arc<Ensemble>> = match cfg.ensemble.clone() {
         Some(e) => Some(e),
@@ -270,6 +254,9 @@ where
         Some(t) => (t, false),
         None => (Thrum::new(), true),
     };
+    if let Some(log) = thehum_handle.as_ref() {
+        thrum.keep_every_tone_in(log.clone());
+    }
     let observers: Observers = Arc::new(RwLock::new(HashMap::new()));
     let manifests: Manifests = Arc::new(parking_lot::RwLock::new(HashMap::new()));
     let remote_bees: RemoteBees = Arc::new(parking_lot::RwLock::new(HashMap::new()));
@@ -328,12 +315,8 @@ where
                         .and_then(|s| ensemble::Hid::from_hex(s).ok());
                     manifests_for_replay.write().insert(client_id, manifest);
                 }
-                "disconnect" | "forget" => {
-                    manifests_for_replay.write().remove(&client_id);
-                }
                 _ => {}
             }
-            let _ = event.ts_ms;
         }) {
             warn!(err = %e, "thehum.replay.failed");
         }
@@ -463,42 +446,8 @@ where
         });
     }
 
-    if let Some(thehum) = thehum_handle.clone() {
-        let manifests_for_snapshot = manifests.clone();
-        tokio::spawn(async move {
-            let mut tick = tokio::time::interval(Duration::from_secs(30));
-            tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
-            let mut last_retention_ms: i64 = 0;
-            loop {
-                tick.tick().await;
-                let now_ms: i64 = std::time::SystemTime::now()
-                    .duration_since(std::time::UNIX_EPOCH)
-                    .map(|d| d.as_millis() as i64)
-                    .unwrap_or(0);
-                if thehum.should_snapshot(now_ms) {
-                    let leaves: std::collections::BTreeMap<String, Value> = manifests_for_snapshot
-                        .read()
-                        .iter()
-                        .map(|(cid, m)| (cid.clone(), serde_json::to_value(m).unwrap_or_default()))
-                        .collect();
-                    match thehum.snapshot(leaves).await {
-                        Ok(root) => trace!(root = %hex::encode(root), "thehum.snapshot.ok"),
-                        Err(e) => warn!(err = %e, "thehum.snapshot.failed"),
-                    }
-                }
-                if now_ms.saturating_sub(last_retention_ms) >= 3_600_000 {
-                    match thehum.enforce_retention() {
-                        Ok(r) => trace!(
-                            removed = r.removed_files,
-                            kept = r.kept_files,
-                            "thehum.retention.ok"
-                        ),
-                        Err(e) => warn!(err = %e, "thehum.retention.failed"),
-                    }
-                    last_retention_ms = now_ms;
-                }
-            }
-        });
+    if let Some(log) = thehum_handle.clone() {
+        tokio::spawn(let_go_hourly_of_what_the_log_need_not_hold(log));
     }
 
     if !is_embedded {
@@ -508,11 +457,46 @@ where
     info!("humd.ready");
     shutdown.await;
     info!("humd.shutting-down");
+    if let Some(log) = thehum_handle.as_ref() {
+        log.flush().await;
+    }
     if let Err(e) = comb.save(&cfg.comb_path) {
         warn!(err = %e, "comb.save.failed");
     }
     info!("humd.exit");
     Ok(())
+}
+
+fn open_the_log(cfg: &DaemonConfig) -> Result<Option<Arc<thehum::TheHum>>> {
+    let Some(key) = cfg.humd_key.as_ref() else {
+        return Ok(None);
+    };
+    let dir = hum_paths::thehum_dir();
+    match thehum::TheHum::open(&dir, key.0.clone(), cfg.thehum_cfg.clone().unwrap_or_default()) {
+        Ok(log) => {
+            info!(author = %log.author(), dir = %log.dir().display(), "thehum.opened");
+            Ok(Some(Arc::new(log)))
+        }
+        Err(e) if e.downcast_ref::<thehum::HeldByAnotherHumd>().is_some() => {
+            Err(e.context("humd will not run beside the humd already keeping this state's log"))
+        }
+        Err(e) => {
+            warn!(err = %e, "thehum.open.failed — humd runs without keeping a log");
+            Ok(None)
+        }
+    }
+}
+
+async fn let_go_hourly_of_what_the_log_need_not_hold(log: Arc<thehum::TheHum>) {
+    let mut hourly = tokio::time::interval(Duration::from_secs(60 * 60));
+    hourly.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+    loop {
+        hourly.tick().await;
+        match log.enforce_retention() {
+            Ok(r) => trace!(removed = r.removed_files, kept = r.kept_files, "thehum.retention.ok"),
+            Err(e) => warn!(err = %e, "thehum.retention.failed"),
+        }
+    }
 }
 
 async fn autoupdate_loop() {
@@ -855,7 +839,7 @@ impl HumdSink {
         for cid in foragers {
             if breathed.get(&cid) != Some(&said) {
                 trace!(client_id = %cid, "breath.forager.reach-changed");
-                self.thrum.thrum_to(&cid, Self::forager_breath(&listing));
+                self.thrum.sound_to(&cid, Self::forager_breath(&listing));
                 breathed.insert(cid, said.clone());
             }
         }
@@ -1008,7 +992,7 @@ impl HumdSink {
     fn unserved(&self, nurse: &str, sid: &str, call_id: &str, why: Unserved) {
         let why = why.why();
         warn!(sid, call_id, %why, "tendril-reach.unserved");
-        self.thrum.thrum_to(nurse, failed_grasp(sid, call_id, &why));
+        self.thrum.sound_to(nurse, failed_grasp(sid, call_id, &why));
     }
 
     async fn reach_builder(&self, nurse: &str, sid: &str, call_id: &str, site: BuildSite, tone: Value) {
@@ -1090,7 +1074,7 @@ impl HumdSink {
                 "code": "nurse-gone",
                 "message": "the peer growing it left the ensemble; it may be grown again",
             });
-            self.thrum.thrum_broadcast(&sid, err);
+            self.thrum.sound_broadcast(&sid, err);
         }
     }
 
@@ -1137,7 +1121,7 @@ impl HumdSink {
 
     fn advise(&self, client_id: &str, entries: Vec<advise::Entry>) {
         for entry in entries {
-            self.thrum.thrum_to(client_id, advise::tone(&entry));
+            self.thrum.sound_to(client_id, advise::tone(&entry));
         }
     }
 
@@ -1216,8 +1200,67 @@ impl HumdSink {
                 .refused(&hid.to_hex(), &entry.hive, why, thrum_core::now_ms());
         }
         self.thrum
-            .thrum_to(client_id, thrumd::echo_tone(rid, false, Some(why)));
+            .sound_to(client_id, thrumd::echo_tone(rid, false, Some(why)));
         self.thrum.thrum_close(client_id);
+    }
+
+    fn keep_as_heard(&self, client_id: &str, tone: &Value) {
+        if client_id == "ensemble" {
+            self.thrum.keep(tone);
+            return;
+        }
+        match self.bee_sounding_on(client_id, tone) {
+            Some(bee) => self.thrum.keep_from(&bee.to_hex(), tone),
+            None => self.thrum.keep(tone),
+        }
+    }
+
+    fn bee_sounding_on(&self, client_id: &str, tone: &Value) -> Option<ensemble::Hid> {
+        self.manifests
+            .read()
+            .get(client_id)
+            .and_then(|m| m.hid)
+            .or_else(|| match ensemble::parse_socket_identity(tone) {
+                ensemble::SocketIdentity::Verified(hid) => Some(hid),
+                _ => None,
+            })
+    }
+
+    async fn sound_to_peer(&self, ens: &Ensemble, peer: ensemble::Hid, mut tone: Value) -> Result<(), ensemble::RouteError> {
+        if let Some(obj) = tone.as_object_mut() {
+            obj.insert("to".into(), Value::String(peer.to_hex()));
+            obj.insert("from".into(), Value::String(ens.me().to_hex()));
+        }
+        self.thrum.keep(&tone);
+        ens.route(tone).await
+    }
+
+    fn let_go_of_what_waits_on(&self, gone: ensemble::Hid) {
+        self.incoming_tendrils.write().retain(|_, asker| *asker != gone);
+        let reached_through_gone: Vec<String> = {
+            let mut through = self.tendril_routes_peer.write();
+            let calls: Vec<String> = through
+                .iter()
+                .filter(|(_, peer)| **peer == gone)
+                .map(|(call_id, _)| call_id.clone())
+                .collect();
+            for call_id in &calls {
+                through.remove(call_id);
+            }
+            calls
+        };
+        for call_id in reached_through_gone {
+            if let Some(reacher) = self.tendril_routes.write().remove(&call_id) {
+                warn!(call_id, peer = %gone.short(), "tendril-reach.peer-gone — the peer it reached left the ensemble");
+                self.thrum
+                    .sound_to(&reacher, failed_grasp("", &call_id, "the peer it reached left the ensemble"));
+            }
+        }
+        self.sid_origins.write().retain(|_, origin| *origin != gone);
+        self.observers.write().retain(|_, peers| {
+            peers.retain(|p| *p != gone);
+            !peers.is_empty()
+        });
     }
 
     fn snapshot_bees(&self) {
@@ -1276,27 +1319,7 @@ impl ToneSink for HumdSink {
         self.comb
             .record(&chi_str, bee.as_deref(), tone.get("nectar"));
 
-        if let Some(thehum) = self.thehum.as_ref()
-            && client_id != "ensemble"
-        {
-            let sid = tone.get("sid").and_then(Value::as_str).and_then(|s| {
-                hum_identity::HumId::parse(s)
-                    .ok()
-                    .or_else(|| Some(hum_identity::HumId::from_foreign(s)))
-            });
-            let rid = tone
-                .get("rid")
-                .and_then(Value::as_str)
-                .map(|s| {
-                    hum_identity::HumId::parse(s)
-                        .unwrap_or_else(|_| hum_identity::HumId::from_foreign(s))
-                })
-                .unwrap_or_else(hum_identity::HumId::mint);
-            let body = serde_json::to_value(&tone).unwrap_or_default();
-            if let Err(e) = thehum.append(chi_str, sid, rid, body).await {
-                warn!(client_id, %chi_str, err = %e, "thehum.append.failed");
-            }
-        }
+        self.keep_as_heard(client_id, &tone);
 
         if client_id == "ensemble"
             && matches!(chi, Some(Chi::TendrilReach))
@@ -1326,12 +1349,7 @@ impl ToneSink for HumdSink {
                     } else {
                         format!("no bee serves {name} on the humd it was sent to")
                     };
-                    let mut result = failed_grasp(sid, &call_id, &why);
-                    if let Some(obj) = result.as_object_mut() {
-                        obj.insert("to".into(), Value::String(peer.to_hex()));
-                        obj.insert("from".into(), Value::String(ens.me().to_hex()));
-                    }
-                    if let Err(e) = ens.route(result).await {
+                    if let Err(e) = self.sound_to_peer(ens, peer, failed_grasp(sid, &call_id, &why)).await {
                         warn!(err = %e, "tendril-result.unserved.route.failed");
                     }
                 }
@@ -1656,7 +1674,7 @@ impl ToneSink for HumdSink {
                     thrumd::breath_tone(serde_json::json!({}))
                 };
                 self.thrum.admit(client_id);
-                self.thrum.thrum_to(client_id, breath);
+                self.thrum.sound_to(client_id, breath);
 
                 let models: Vec<String> = tone
                     .get("models")
@@ -1850,7 +1868,7 @@ impl ToneSink for HumdSink {
                     .to_string();
                 if let Some(rid) = tone.get("rid").and_then(Value::as_str) {
                     self.thrum
-                        .thrum_to(client_id, thrumd::echo_tone(rid, true, None));
+                        .sound_to(client_id, thrumd::echo_tone(rid, true, None));
                 }
                 let origin = if client_id == "ensemble" {
                     tone.get("from")
@@ -1928,15 +1946,12 @@ impl ToneSink for HumdSink {
                         "code": "no-nurse",
                         "message": message,
                     });
-                    if let (Some(origin), Some(ens)) = (origin, &self.ensemble) {
-                        let mut out = err.clone();
-                        if let Some(obj) = out.as_object_mut() {
-                            obj.insert("to".into(), Value::String(origin.to_hex()));
-                            obj.insert("from".into(), Value::String(ens.me().to_hex()));
-                        }
-                        let _ = ens.route(out).await;
+                    if let (Some(origin), Some(ens)) = (origin, &self.ensemble)
+                        && let Err(e) = self.sound_to_peer(ens, origin, err.clone()).await
+                    {
+                        warn!(sid, err = %e, "prompt.no-nurse.route.failed");
                     }
-                    self.thrum.thrum_broadcast(&sid, err);
+                    self.thrum.sound_broadcast(&sid, err);
                     return;
                 };
 
@@ -2094,16 +2109,14 @@ impl ToneSink for HumdSink {
                     let mut id = [0u8; 32];
                     id.copy_from_slice(&bytes);
                     let gone = ensemble::Hid::from(id);
-                    let live = ensemble
-                        .peer_liveness(&gone, ensemble::LIVENESS_TTL)
-                        .is_some_and(|l| l == ensemble::Liveness::Live);
-                    if !live {
-                        ensemble.remove_peer(&gone);
+                    let linked_again = ensemble.peer_liveness(&gone, ensemble::LIVENESS_TTL).is_some();
+                    if !linked_again {
                         if self.remote_bees.write().remove(&gone).is_some() {
                             trace!(peer = %gone.short(), "discovery.evicted");
                         }
+                        self.let_go_of_what_waits_on(gone);
+                        self.break_off_grown_on(gone);
                     }
-                    self.break_off_grown_on(gone);
                 }
             }
             Some(Chi::WaneSync) => {
@@ -2151,20 +2164,15 @@ impl ToneSink for HumdSink {
                     self.tendril_routes_peer.write().remove(cid);
                     let reacher = self.tendril_routes.write().remove(cid);
                     if let (Some(origin_peer), Some(ens)) = (origin_peer, &self.ensemble) {
-                        let mut routed = failed;
-                        if let Some(obj) = routed.as_object_mut() {
-                            obj.insert("to".into(), Value::String(origin_peer.to_hex()));
-                            obj.insert("from".into(), Value::String(ens.me().to_hex()));
-                        }
                         trace!(call_id = cid, to = %origin_peer.short(), "error.route.to-origin-peer");
-                        if let Err(e) = ens.route(routed).await {
+                        if let Err(e) = self.sound_to_peer(ens, origin_peer, failed).await {
                             warn!(err = %e, "error.peer.route.failed");
                         }
                         return;
                     }
                     if let Some(reacher) = reacher {
                         trace!(call_id = cid, %reacher, "error.route.to-reacher");
-                        self.thrum.thrum_to(&reacher, failed);
+                        self.thrum.sound_to(&reacher, failed);
                         return;
                     }
                 }
@@ -2229,7 +2237,7 @@ impl ToneSink for HumdSink {
                                 "rid": ev.rid,
                                 "event": body,
                             });
-                            self.thrum.thrum_to(client_id, reply);
+                            self.thrum.sound_to(client_id, reply);
                         }
                     }
                     Err(e) => warn!(client_id, %author, from, err = %e, "backfill.range.failed"),

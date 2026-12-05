@@ -29,7 +29,7 @@ pub(crate) async fn run(thrum: Thrum, sock: UnixStream) {
         write_loop(write_half, rx).await;
     });
 
-    let _ = reach.send(breath_tone(json!([])));
+    thrum.sound_on(&reach, breath_tone(json!([])));
     trace!(client_id = %short(&client_id), version = %THRUM_VERSION, "thrum.breath.sent");
 
     read_loop(&thrum, &client_id, &reach, read_half).await;
@@ -105,8 +105,9 @@ async fn dispatch(thrum: &Thrum, client_id: &str, reach: &Arc<Reach>, tone: Valu
 
     if tone_is_dusk(&tone) {
         trace!(chi = %chi, rid = rid.as_deref().unwrap_or(""), "thrum.tone.dusk");
+        thrum.keep(&tone);
         if let Some(rid) = rid.as_deref() {
-            let _ = reach.send(echo_tone(rid, false, Some("past dusk")));
+            thrum.sound_on(reach, echo_tone(rid, false, Some("past dusk")));
         }
         return;
     }
@@ -116,11 +117,12 @@ async fn dispatch(thrum: &Thrum, client_id: &str, reach: &Arc<Reach>, tone: Valu
             warn!(client_id = %short(client_id), chi = %chi, "thrum.tone.before-hello — refused; humd hears nothing but a hello until a breath admits it");
             *warned = true;
         }
+        thrum.keep(&tone);
         if chi != "echo"
             && chi != "log"
             && let Some(rid) = rid.as_deref()
         {
-            let _ = reach.send(echo_tone(rid, false, Some("not nestled: say hello first")));
+            thrum.sound_on(reach, echo_tone(rid, false, Some("not nestled: say hello first")));
         }
         return;
     }
@@ -129,7 +131,7 @@ async fn dispatch(thrum: &Thrum, client_id: &str, reach: &Arc<Reach>, tone: Valu
         && chi != "log"
         && let Some(rid) = rid.as_deref()
     {
-        let _ = reach.send(echo_tone(rid, true, None));
+        thrum.sound_on(reach, echo_tone(rid, true, None));
     }
 
     if chi == "hello" {

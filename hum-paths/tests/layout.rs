@@ -31,7 +31,7 @@ fn the_paths_hum_hands_out_are_the_layout() {
         hum_paths::advisories(),
         hum_paths::bee_key(&id),
         hum_paths::bee_entry(&id),
-        hum_paths::thehum_seq_file(&hum_paths::thehum_dir()),
+        hum_paths::thehum_lock_file(&hum_paths::thehum_dir()),
         hum_paths::hum_json(),
         hum_paths::peers_json(),
         hum_paths::hive_installation("dwarfstar"),

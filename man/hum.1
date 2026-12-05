@@ -99,23 +99,26 @@ of each chi, and nectar (tokens in, tokens out, cache reads) per hive.
 With a hive name, show only that hive's measures.
 .TP
 .B thehum \fIVERB\fR
-Inspect the persistent chi log \(em a hash-chained, signed event log.
+Read back the chi log this humd keeps \(em signed, sequenced and
+hash-chained: every tone its bees sounded, every tone it heard from a
+peer, every tone it sounded itself.
 .RS
 .B thehum status
-\(em print dir, file count, total seq, latest snapshot height + timestamp.
+\(em print what is held: day files, events, unreadable lines, chains.
 .br
 .B thehum tail [\-n \fIN\fR]
-\(em tail the most recent daily file as compact JSON, one event per line
-(default 20).
+\(em print the newest events as compact JSON, one per line (default 20).
 .br
 .B thehum range \-\-author \fIhid\fR \-\-from \fIseq\fR [\-\-to \fIseq\fR]
-\(em filter events by author hid and seq range (inclusive bounds).
+\(em print one author's chain between two seqs (inclusive), with the
+bee that sounded each tone.
 .br
 .B thehum verify
-\(em check the hash chain and signatures across the whole log.
+\(em recollect the log: name every gap, repeat and break; fail only on
+an event whose signature no longer holds.
 .br
 .B thehum replay
-\(em replay the log, counting events by chi kind.
+\(em count the events held, by chi.
 .RE
 .TP
 .B ensemble
@@ -202,8 +205,8 @@ refused the socket. Edited with \fBhumctl revoke\fR, a separate binary.
 Kademlia routing table, restored on boot.
 .TP
 .B ~/.local/state/hum/thehum/
-The persistent chi log, one NDJSON file per day plus seq.bin and
-snapshots/.
+The persistent chi log, one NDJSON file per UTC day, and keeper.lock,
+held by the one humd keeping it.
 .TP
 .B ~/.local/state/run/hum/comb.json
 The comb. Lifetime measures. Under the runtime root, so a reboot clears

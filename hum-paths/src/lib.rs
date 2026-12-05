@@ -245,19 +245,11 @@ pub fn thehum_dir() -> PathBuf {
     state_dir().join(layout::THEHUM_SUBDIR)
 }
 
-pub const THEHUM_SEQ_BASENAME: &str = "seq.bin";
-pub const THEHUM_SNAPSHOTS_SUBDIR: &str = "snapshots";
-pub const THEHUM_ROOT_BASENAME: &str = "root.txt";
+pub const THEHUM_LOCK_BASENAME: &str = "keeper.lock";
 pub const THEHUM_NDJSON_EXT: &str = "ndjson";
 
-pub fn thehum_seq_file(dir: &std::path::Path) -> PathBuf {
-    dir.join(THEHUM_SEQ_BASENAME)
-}
-pub fn thehum_snapshots_dir(dir: &std::path::Path) -> PathBuf {
-    dir.join(THEHUM_SNAPSHOTS_SUBDIR)
-}
-pub fn thehum_root_file(dir: &std::path::Path) -> PathBuf {
-    dir.join(THEHUM_ROOT_BASENAME)
+pub fn thehum_lock_file(dir: &std::path::Path) -> PathBuf {
+    dir.join(THEHUM_LOCK_BASENAME)
 }
 
 pub fn src_dir() -> PathBuf {
