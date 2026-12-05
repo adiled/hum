@@ -1,265 +1,121 @@
-//! End-to-end integration tests for thehum.
-//!
-//! Each test drives the public API as a real consumer would: open a
-//! dir, append events, drop, reopen, replay, verify. Goal is to prove
-//! the protocol holds together end-to-end, not exercise unit-level
-//! corners (those live in src/* tests).
-
-use std::collections::{BTreeMap, HashMap};
+use std::collections::HashMap;
 
 use ed25519_dalek::SigningKey;
 use rand::rngs::OsRng;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use tempfile::TempDir;
 use tokio::sync::broadcast::error::TryRecvError;
 
-use thehum::{read::verify_chain, Config, HumId, RetentionMode, TheHum};
+use thehum::{Config, HumId, TheHum, read, recollect};
 
 fn fresh_key() -> SigningKey {
     SigningKey::generate(&mut OsRng)
 }
 
+fn tone(chi: &str, sid: &HumId, body: Value) -> Value {
+    let mut tone = json!({"chi": chi, "rid": HumId::mint().to_string(), "sid": sid.to_string()});
+    if let (Some(t), Some(b)) = (tone.as_object_mut(), body.as_object()) {
+        t.extend(b.clone());
+    }
+    tone
+}
+
 #[tokio::test]
-async fn full_session_lifecycle_replays_to_same_state() {
+async fn a_bloom_sustained_and_reopened_replays_as_it_was_sustained() {
     let tmp = TempDir::new().unwrap();
     let key = fresh_key();
     let sid = HumId::mint();
+    let sounded = [
+        ("bee_forager", tone("prompt", &sid, json!({"text": "hi there"}))),
+        ("bee_nurse", tone("unfurl", &sid, json!({"text": "he"}))),
+        ("bee_nurse", tone("unfurl", &sid, json!({"text": "llo"}))),
+        ("bee_nurse", tone("tendril-reach", &sid, json!({"name": "fs.read", "args": {"path": "/tmp/x"}}))),
+        ("bee_attendant", tone("tendril-result", &sid, json!({"output": "42"}))),
+        ("bee_nurse", tone("wilt", &sid, json!({"reason": "end"}))),
+    ];
 
     let originals = {
         let t = TheHum::open(tmp.path(), key.clone(), Config::default()).unwrap();
-        let rid_prompt = HumId::mint();
-        let rid_tool = HumId::mint();
-
-        t.append("hello", Some(sid.clone()), HumId::mint(), json!({"v": 1}))
-            .await
-            .unwrap();
-        t.append("prompt", Some(sid.clone()), rid_prompt.clone(), json!({"text": "hi there"}))
-            .await
-            .unwrap();
-        t.append("unfurl", Some(sid.clone()), rid_prompt.clone(), json!({"text": "he"}))
-            .await
-            .unwrap();
-        t.append("unfurl", Some(sid.clone()), rid_prompt.clone(), json!({"text": "llo"}))
-            .await
-            .unwrap();
-        t.append("unfurl", Some(sid.clone()), rid_prompt.clone(), json!({"text": "!"}))
-            .await
-            .unwrap();
-        t.append(
-            "tendril-reach",
-            Some(sid.clone()),
-            rid_tool.clone(),
-            json!({"name": "fs.read", "args": {"path": "/tmp/x"}}),
-        )
-        .await
-        .unwrap();
-        t.append(
-            "tendril-result",
-            Some(sid.clone()),
-            rid_tool,
-            json!({"ok": true, "bytes": 42}),
-        )
-        .await
-        .unwrap();
-        t.append("wilt", Some(sid.clone()), rid_prompt, json!({"reason": "end"}))
-            .await
-            .unwrap();
-
-        t.range(t.author_hid(), 0).unwrap()
+        for (bee, tone) in &sounded {
+            t.sustained_from(bee, tone).await.unwrap();
+        }
+        t.sustained(&tone("echo", &sid, json!({"ok": true}))).await.unwrap();
+        t.range(t.humd(), 0).unwrap()
     };
+    assert_eq!(originals.len(), sounded.len() + 1);
 
-    assert_eq!(originals.len(), 8);
-
-    let second = TheHum::open(tmp.path(), key, Config::default()).unwrap();
+    let second = TheHum::open(tmp.path(), key.clone(), Config::default()).unwrap();
     let mut seen = Vec::new();
     second.replay(|e| seen.push(e.clone())).unwrap();
+    assert_eq!(seen.len(), originals.len());
+    for (a, b) in originals.iter().zip(&seen) {
+        assert_eq!(a, b);
+        assert_eq!(a.sid(), Some(sid.to_string().as_str()));
+    }
+    for ((bee, tone), sustained) in sounded.iter().zip(&originals) {
+        assert_eq!(sustained.bee.as_deref(), Some(*bee), "each tone names the bee that sounded it");
+        assert_eq!(&sustained.tone, tone, "the tone is sustained whole");
+    }
+    assert_eq!(originals.last().unwrap().bee, None, "a tone humd sounded itself names no bee");
 
-    assert_eq!(seen.len(), originals.len(), "replay yields every appended event");
-    for (a, b) in originals.iter().zip(seen.iter()) {
-        assert_eq!(a.seq, b.seq);
-        assert_eq!(a.chi, b.chi);
-        assert_eq!(a.body, b.body, "body must round-trip byte-for-byte");
-        assert_eq!(a.sid, b.sid);
-        assert_eq!(a.ts_ms, b.ts_ms, "ts_ms must flow through replay unchanged");
-        assert_eq!(a.author, b.author);
-        assert_eq!(a.prev_hash, b.prev_hash);
-        assert_eq!(a.sig, b.sig);
+    let keys = HashMap::from([(second.humd().to_string(), key.verifying_key())]);
+    let recalled = recollect(&read::all(tmp.path()).unwrap(), &keys);
+    assert!(recalled.is_whole(), "{recalled:?}");
+}
+
+#[tokio::test]
+async fn two_blooms_sounded_together_each_replay_whole_and_in_order() {
+    let tmp = TempDir::new().unwrap();
+    let t = TheHum::open(tmp.path(), fresh_key(), Config::default()).unwrap();
+    let (a, b) = (HumId::mint(), HumId::mint());
+    let in_a = ["hello", "prompt", "unfurl", "unfurl", "wilt"];
+    let in_b = ["hello", "prompt", "tendril-reach", "tendril-result", "wilt"];
+    for (chi_a, chi_b) in in_a.iter().zip(&in_b) {
+        t.sustained(&tone(chi_a, &a, json!({}))).await.unwrap();
+        t.sustained(&tone(chi_b, &b, json!({}))).await.unwrap();
+    }
+
+    let mut by_bloom: HashMap<String, Vec<(u64, String)>> = HashMap::new();
+    t.replay(|s| by_bloom.entry(s.sid().unwrap().to_string()).or_default().push((s.seq, s.chi().to_string())))
+        .unwrap();
+    for (sid, sounded) in [(&a, &in_a), (&b, &in_b)] {
+        let replayed = &by_bloom[&sid.to_string()];
+        assert_eq!(replayed.iter().map(|(_, chi)| chi.as_str()).collect::<Vec<_>>(), sounded);
+        assert!(replayed.windows(2).all(|w| w[0].0 < w[1].0), "a bloom's tones hold their order");
     }
 }
 
 #[tokio::test]
-async fn cross_session_replay_isolates_correctly() {
+async fn a_changed_line_is_altered_and_nothing_else_refuses() {
     let tmp = TempDir::new().unwrap();
     let key = fresh_key();
-    let t = TheHum::open(tmp.path(), key, Config::default()).unwrap();
-
-    let sid_a = HumId::mint();
-    let sid_b = HumId::mint();
-
-    let order_a = vec!["hello", "prompt", "unfurl", "unfurl", "wilt"];
-    let order_b = vec!["hello", "prompt", "tendril-reach", "tendril-result", "wilt"];
-
-    for i in 0..order_a.len().max(order_b.len()) {
-        if i < order_a.len() {
-            t.append(order_a[i], Some(sid_a.clone()), HumId::mint(), json!({"i": i, "side": "a"}))
-                .await
-                .unwrap();
-        }
-        if i < order_b.len() {
-            t.append(order_b[i], Some(sid_b.clone()), HumId::mint(), json!({"i": i, "side": "b"}))
-                .await
-                .unwrap();
-        }
+    let t = TheHum::open(tmp.path(), key.clone(), Config::default()).unwrap();
+    let sid = HumId::mint();
+    for i in 1..=3 {
+        t.sustained(&tone("unfurl", &sid, json!({"i": i}))).await.unwrap();
     }
-
-    let mut buckets: HashMap<HumId, Vec<(u64, String)>> = HashMap::new();
-    t.replay(|e| {
-        if let Some(s) = e.sid.clone() {
-            buckets.entry(s).or_default().push((e.seq, e.chi.clone()));
-        }
-    })
-    .unwrap();
-
-    let a_bucket = buckets.get(&sid_a).expect("sid_a present");
-    let b_bucket = buckets.get(&sid_b).expect("sid_b present");
-
-    let a_chis: Vec<&str> = a_bucket.iter().map(|(_, c)| c.as_str()).collect();
-    let b_chis: Vec<&str> = b_bucket.iter().map(|(_, c)| c.as_str()).collect();
-    assert_eq!(a_chis, order_a, "sid_a history intact in order");
-    assert_eq!(b_chis, order_b, "sid_b history intact in order");
-
-    for bucket in [a_bucket, b_bucket] {
-        for win in bucket.windows(2) {
-            assert!(win[0].0 < win[1].0, "seqs monotonic within sid bucket");
-        }
-    }
-}
-
-#[tokio::test]
-async fn tampered_line_fails_verification() {
-    let tmp = TempDir::new().unwrap();
-    let key = fresh_key();
-    let pubkey = key.verifying_key();
-    let t = TheHum::open(tmp.path(), key, Config::default()).unwrap();
-    let rid = HumId::mint();
-    for i in 0..3u32 {
-        t.append("e", None, rid.clone(), json!({"i": i})).await.unwrap();
-    }
-
-    let entries: Vec<_> = std::fs::read_dir(tmp.path())
-        .unwrap()
-        .filter_map(|e| e.ok())
-        .map(|e| e.path())
-        .filter(|p| p.extension().and_then(|x| x.to_str()) == Some("ndjson"))
-        .collect();
-    assert_eq!(entries.len(), 1, "exactly one daily file");
-    let path = &entries[0];
-    let content = std::fs::read_to_string(path).unwrap();
-    let mut lines: Vec<String> = content.lines().map(String::from).collect();
-    assert_eq!(lines.len(), 3, "three lines on disk");
-
+    let path = read::day_files(tmp.path()).unwrap().pop().unwrap();
+    let mut lines: Vec<String> = std::fs::read_to_string(&path).unwrap().lines().map(String::from).collect();
     let mut middle: Value = serde_json::from_str(&lines[1]).unwrap();
-    middle["body"]["i"] = json!(999);
+    middle["tone"]["i"] = json!(999);
     lines[1] = serde_json::to_string(&middle).unwrap();
-    std::fs::write(path, lines.join("\n") + "\n").unwrap();
+    std::fs::write(&path, lines.join("\n") + "\n").unwrap();
 
-    let events = t.range(t.author_hid(), 0).unwrap();
-    assert_eq!(events.len(), 3);
-    let result = verify_chain(&events, &pubkey);
-    assert!(
-        result.is_err(),
-        "verify_chain must reject tampered event, but returned Ok"
-    );
+    let keys = HashMap::from([(t.humd().to_string(), key.verifying_key())]);
+    let recalled = recollect(&read::all(tmp.path()).unwrap(), &keys);
+    assert_eq!(recalled.altered().collect::<Vec<_>>(), vec![(t.humd(), 2)]);
 }
 
 #[tokio::test]
-async fn snapshot_root_is_stable_across_runs() {
-    let tmp1 = TempDir::new().unwrap();
-    let tmp2 = TempDir::new().unwrap();
-
-    let mut leaves: BTreeMap<String, Value> = BTreeMap::new();
-    leaves.insert("bee/aaa".into(), json!({"hid": "aaa", "online": true, "rps": 12}));
-    leaves.insert("bee/bbb".into(), json!({"hid": "bbb", "online": false}));
-    leaves.insert("sid/xyz".into(), json!({"bees": ["aaa", "bbb"], "state": "idle"}));
-
-    let t1 = TheHum::open(tmp1.path(), fresh_key(), Config::default()).unwrap();
-    let t2 = TheHum::open(tmp2.path(), fresh_key(), Config::default()).unwrap();
-
-    let rid = HumId::mint();
-    for chi in ["hello", "prompt", "unfurl", "wilt"] {
-        t1.append(chi, None, rid.clone(), json!({"chi": chi})).await.unwrap();
-        t2.append(chi, None, rid.clone(), json!({"chi": chi})).await.unwrap();
-    }
-
-    let root1 = t1.snapshot(leaves.clone()).await.unwrap();
-    let root2 = t2.snapshot(leaves.clone()).await.unwrap();
-
-    assert_eq!(root1, root2, "snapshot root depends on leaves, not the log");
-    assert_ne!(root1, [0u8; 32], "non-empty leaves yield non-zero root");
-}
-
-#[test]
-fn retention_rolling_only_drops_old_files() {
-    let tmp = TempDir::new().unwrap();
-    let old_path = tmp.path().join("2020-01-01.ndjson");
-    std::fs::write(&old_path, "").unwrap();
-    let today = chrono::Utc::now().format("%Y-%m-%d").to_string();
-    let today_path = tmp.path().join(format!("{today}.ndjson"));
-    std::fs::write(&today_path, "").unwrap();
-
-    let cfg = Config {
-        mode: RetentionMode::Rolling,
-        days: 1,
-        ..Config::default()
-    };
-    let t = TheHum::open(tmp.path(), fresh_key(), cfg).unwrap();
-    let report = t.enforce_retention().unwrap();
-
-    assert_eq!(report.removed_files, 1);
-    assert_eq!(report.kept_files, 1);
-    assert!(!old_path.exists(), "ancient file removed");
-    assert!(today_path.exists(), "today file kept");
-}
-
-#[test]
-fn light_mode_keeps_only_latest_daily_file() {
-    let tmp = TempDir::new().unwrap();
-    let days = ["2020-01-01", "2024-06-15", "2026-05-30"];
-    for d in &days {
-        std::fs::write(tmp.path().join(format!("{d}.ndjson")), "").unwrap();
-    }
-
-    let cfg = Config {
-        mode: RetentionMode::Light,
-        ..Config::default()
-    };
-    let t = TheHum::open(tmp.path(), fresh_key(), cfg).unwrap();
-    let report = t.enforce_retention().unwrap();
-
-    assert_eq!(report.removed_files, 2);
-    assert_eq!(report.kept_files, 1);
-
-    let remaining: Vec<_> = std::fs::read_dir(tmp.path())
-        .unwrap()
-        .filter_map(|e| e.ok())
-        .map(|e| e.path())
-        .filter(|p| p.extension().and_then(|x| x.to_str()) == Some("ndjson"))
-        .collect();
-    assert_eq!(remaining.len(), 1, "exactly one ndjson survives");
-    let stem = remaining[0].file_stem().unwrap().to_str().unwrap();
-    assert_eq!(stem, "2026-05-30", "newest daily file is the survivor");
-}
-
-#[tokio::test]
-async fn tail_broadcast_skips_to_lagging_receiver() {
+async fn a_lagging_tail_is_told_it_lagged() {
     let tmp = TempDir::new().unwrap();
     let t = TheHum::open(tmp.path(), fresh_key(), Config::default()).unwrap();
     let mut rx = t.tail();
-    let rid = HumId::mint();
-
-    for i in 0..1500u32 {
-        t.append("e", None, rid.clone(), json!({"i": i})).await.unwrap();
+    let sid = HumId::mint();
+    for i in 1..=1500 {
+        t.sustain(&tone("unfurl", &sid, json!({"i": i})));
     }
+    t.flush().await;
 
     let mut saw_lagged = false;
     let mut received = 0usize;
@@ -270,6 +126,6 @@ async fn tail_broadcast_skips_to_lagging_receiver() {
             Err(TryRecvError::Empty) | Err(TryRecvError::Closed) => break,
         }
     }
-    assert!(saw_lagged, "lagging receiver must see a Lagged error");
-    assert!(received > 0, "channel still yields events after lag");
+    assert!(saw_lagged, "a lagging receiver must see a Lagged error");
+    assert!(received > 0, "the tail still yields events after lag");
 }

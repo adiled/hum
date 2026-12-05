@@ -1,60 +1,25 @@
-//! `thehum` — per-humd authored chi log.
-//!
-//! Every humd maintains a signed append-only log of every chi it observes.
-//! The log is the only authoritative store of activity; everything else
-//! (bees.json, route tables, sid state) is a derived view.
-//!
-//! Event shape: chi envelope + author hid + monotonic seq + ts_ms +
-//! prev_hash (chain) + ed25519 signature.
-//!
-//! Three flavors of participation:
-//! - Archive — keep all logs forever
-//! - Rolling — drop daily files older than N days
-//! - Light — keep snapshots + own-sids only
-//!
-//! `Event::prev_hash` is the sha256 of the prior event's canonical
-//! bytes, so the log is a hash chain: any tampering invalidates every
-//! downstream hash. `Event::ts_ms` is the append time, and reading code
-//! uses it — never `now()`.
-
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 
 use anyhow::{Context, Result};
 use ed25519_dalek::SigningKey;
-use parking_lot::Mutex;
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use tokio::sync::broadcast;
 
-pub mod anchor;
-pub mod append;
 pub mod canon;
-
 pub mod read;
 pub mod retention;
 pub mod sign;
-pub mod snapshot;
+pub mod sustained;
+pub mod writer;
 
 pub use ed25519_dalek::{SigningKey as Key, VerifyingKey as PubKey};
 pub use hum_identity::HumId;
+pub use read::{Recollection, recollect};
+pub use sustained::Sustained;
 
 pub type Seq = u64;
 pub type Hash32 = [u8; 32];
-pub type StateRoot = Hash32;
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct Event {
-    pub chi: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub sid: Option<HumId>,
-    pub rid: HumId,
-    pub body: serde_json::Value,
-    pub author: String,
-    pub seq: Seq,
-    pub ts_ms: i64,
-    pub prev_hash: String,
-    pub sig: String,
-}
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -62,7 +27,6 @@ pub enum RetentionMode {
     #[default]
     Archive,
     Rolling,
-    Light,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -71,84 +35,112 @@ pub struct Config {
     pub mode: RetentionMode,
     #[serde(default = "default_days")]
     pub days: u32,
-    #[serde(default = "default_snapshot_events")]
-    pub snapshot_every_events: u64,
-    #[serde(default = "default_snapshot_seconds")]
-    pub snapshot_every_seconds: u64,
-    #[serde(default)]
-    pub encrypt_at_rest: bool,
-    #[serde(default = "default_fsync")]
-    pub fsync_per_event: bool,
+    #[serde(default = "default_sync_each_batch")]
+    pub sync_each_batch: bool,
 }
 
 fn default_days() -> u32 { 30 }
-fn default_snapshot_events() -> u64 { 1000 }
-fn default_snapshot_seconds() -> u64 { 600 }
-fn default_fsync() -> bool { true }
+fn default_sync_each_batch() -> bool { true }
 
 impl Default for Config {
     fn default() -> Self {
         Self {
             mode: RetentionMode::default(),
             days: default_days(),
-            snapshot_every_events: default_snapshot_events(),
-            snapshot_every_seconds: default_snapshot_seconds(),
-            encrypt_at_rest: false,
-            fsync_per_event: default_fsync(),
+            sync_each_batch: default_sync_each_batch(),
         }
     }
 }
 
-pub struct TheHum {
-    pub(crate) dir: PathBuf,
-    pub(crate) signing_key: Arc<SigningKey>,
-    pub(crate) author_hid: String,
-    pub(crate) cfg: Config,
-    pub(crate) state: Arc<Mutex<AppendState>>,
-    pub(crate) live_tx: broadcast::Sender<Event>,
+#[derive(Debug)]
+pub struct SustainedByAnotherHumd(pub PathBuf);
+
+impl std::fmt::Display for SustainedByAnotherHumd {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "another humd sustains the log in {}", self.0.display())
+    }
 }
 
-pub(crate) struct AppendState {
-    pub seq: Seq,
-    pub prev_hash: Hash32,
-    pub last_snapshot_seq: Seq,
-    pub last_snapshot_ts_ms: i64,
+impl std::error::Error for SustainedByAnotherHumd {}
+
+pub struct TheHum {
+    dir: PathBuf,
+    humd: String,
+    cfg: Config,
+    writer: writer::Writer,
+    live: broadcast::Sender<Sustained>,
+    _held: std::fs::File,
 }
 
 impl TheHum {
     pub fn open(dir: &Path, signing_key: SigningKey, cfg: Config) -> Result<Self> {
         std::fs::create_dir_all(dir)
             .with_context(|| format!("create thehum dir {}", dir.display()))?;
-        std::fs::create_dir_all(hum_paths::thehum_snapshots_dir(dir))
-            .with_context(|| format!("create snapshots dir {}", hum_paths::thehum_snapshots_dir(dir).display()))?;
-
-        let pubkey = signing_key.verifying_key();
-        let author_hid = ensemble::Hid::from_pubkey(
-            ensemble::HidPrefix::Humd,
-            &pubkey.to_bytes(),
-        ).to_hex();
-
-        let (seq, prev_hash) = append::recover_state(dir)
-            .context("recover append state")?;
-
-        let (live_tx, _rx) = broadcast::channel::<Event>(1024);
-
-        Ok(Self {
-            dir: dir.to_path_buf(),
-            signing_key: Arc::new(signing_key),
-            author_hid,
-            cfg,
-            state: Arc::new(Mutex::new(AppendState {
-                seq,
-                prev_hash,
-                last_snapshot_seq: 0,
-                last_snapshot_ts_ms: 0,
-            })),
-            live_tx,
-        })
+        only_its_owner_may_enter(dir)?;
+        let held = hold_exclusively(dir)?;
+        let humd = hum_identity::Hid::from_pubkey(
+            hum_identity::HidPrefix::Humd,
+            &signing_key.verifying_key().to_bytes(),
+        )
+        .to_hex();
+        let (live, _) = broadcast::channel::<Sustained>(1024);
+        let writer = writer::Writer::start(dir, signing_key, humd.clone(), cfg.sync_each_batch, live.clone())
+            .context("start the writer")?;
+        Ok(Self { dir: dir.to_path_buf(), humd, cfg, writer, live, _held: held })
     }
 
-    pub fn author_hid(&self) -> &str { &self.author_hid }
+    pub fn sustain(&self, tone: &Value) {
+        self.writer.sustain(tone.clone(), None);
+    }
+
+    pub fn sustain_from(&self, bee: &str, tone: &Value) {
+        self.writer.sustain(tone.clone(), Some(bee.to_string()));
+    }
+
+    pub async fn sustained(&self, tone: &Value) -> Result<Seq> {
+        self.writer.sustained(tone.clone(), None).await
+    }
+
+    pub async fn sustained_from(&self, bee: &str, tone: &Value) -> Result<Seq> {
+        self.writer.sustained(tone.clone(), Some(bee.to_string())).await
+    }
+
+    pub async fn flush(&self) {
+        self.writer.flush().await;
+    }
+
+    pub fn tail(&self) -> broadcast::Receiver<Sustained> {
+        self.live.subscribe()
+    }
+
+    pub fn humd(&self) -> &str { &self.humd }
     pub fn dir(&self) -> &Path { &self.dir }
     pub fn cfg(&self) -> &Config { &self.cfg }
+}
+
+#[cfg(unix)]
+fn only_its_owner_may_enter(dir: &Path) -> Result<()> {
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700))
+        .with_context(|| format!("let only its owner enter {}", dir.display()))
+}
+
+#[cfg(not(unix))]
+fn only_its_owner_may_enter(_dir: &Path) -> Result<()> {
+    Ok(())
+}
+
+fn hold_exclusively(dir: &Path) -> Result<std::fs::File> {
+    let path = hum_paths::thehum_lock_file(dir);
+    let file = std::fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(&path)
+        .with_context(|| format!("open {}", path.display()))?;
+    match file.try_lock() {
+        Ok(()) => Ok(file),
+        Err(std::fs::TryLockError::WouldBlock) => Err(SustainedByAnotherHumd(dir.to_path_buf()).into()),
+        Err(std::fs::TryLockError::Error(e)) => Err(e).with_context(|| format!("hold {}", path.display())),
+    }
 }

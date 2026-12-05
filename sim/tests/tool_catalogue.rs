@@ -1,15 +1,3 @@
-//! tool_catalogue — what humd hands a nurse with a prompt, and where a
-//! bloom's `bash` lands.
-//!
-//! The prompt a nurse receives carries in `tools` everything its bloom may
-//! reach: `bash` when the bloom builds somewhere, every attendant's tools,
-//! then the forager's own, each name once. A bloom builds where its `cwd`
-//! says, `hum://<humdid>/<path>` or `hum:///<path>` for the forager's own
-//! humd, or at the forager's humd's home when its hello says `builds`.
-//! Anywhere else, `bash` is answered unserved, unless the forager offered
-//! a `bash` of its own; a `cwd` that is not `hum://` is dropped with an
-//! advisory.
-
 use std::sync::Arc;
 use std::time::Duration;
 

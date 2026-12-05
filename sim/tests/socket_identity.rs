@@ -1,9 +1,3 @@
-//! Socket hello identity binding.
-//!
-//! A bee nestles only by signing its hello with a key its hive entered.
-//! These tests drive the Hello arm through the installed sink, so they
-//! cover the decision humd actually makes, not a re-implementation of it.
-
 use std::time::Duration;
 
 use ed25519_dalek::Signer;

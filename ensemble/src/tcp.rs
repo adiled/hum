@@ -1,10 +1,3 @@
-//! NDJSON over TCP. Framing and the frame ceiling live in [`crate::framing`].
-//! Identity is settled one layer up by the signed `chi:"hello"` exchange.
-//!
-//! An inbound `accept()` yields an endpoint whose peer id is a
-//! placeholder. The ensemble drainer overwrites it once it has parsed
-//! the peer's signed hello.
-
 use std::net::SocketAddr;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};

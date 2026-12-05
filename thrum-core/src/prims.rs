@@ -1,12 +1,3 @@
-//! Primitives — sigil, rid, dusk, echo.
-//!
-//! A sigil is the deterministic identity of a session, the same on every
-//! humd. It survives restarts, reconnects and forks. It is derived, not
-//! assigned: the lowercase hex of the first 6 sha256 bytes.
-//!
-//! The echo frame is `{ chi, rid, ok, error? }` — the rest of the
-//! envelope is intentionally absent.
-
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde_json::{json, Map, Value};

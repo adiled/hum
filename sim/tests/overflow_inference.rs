@@ -1,7 +1,3 @@
-//! A prompt goes to a nurse with room. humd hosts no cells; each nurse
-//! claims its own headroom, and a full one is passed over for one with
-//! room on a peer.
-
 use std::time::Duration;
 
 const MODEL: &str = "claude-haiku-4-5";

@@ -1206,8 +1206,13 @@ Between humds the stream opens with an Ed25519 handshake: each humd
 sounds a `hello` signed by its key, carrying `humd_id`, `proto_version`,
 `hosts` and `can_relay`. That hello has the peer's own shape, not the
 bee's, and is not yet in the range. Everything after it is tones from the
-range, and `hum.thrum` marks which may cross (`CARRIES ensemble`); a
-liveness lease keeps the connection honest, and the [send
+range, and `hum.thrum` marks which may cross (`CARRIES ensemble`), with
+one exception: the stream's own check that a peer is still there. Every
+10 s a humd sends each peer a `peer-ping`, and the peer answers with a
+`peer-pong`. They are shaped like tones but belong to the stream, not
+the range: the ensemble answers them itself, humd never hears them, and
+thehum does not sustain them. Any traffic renews the peer's liveness
+lease, which keeps the connection honest, and the [send
 deadline](#carrying) bounds every write.
 
 ### The link

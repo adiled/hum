@@ -1,39 +1,3 @@
-//! Single source of truth for every on-disk path hum reads or writes.
-//!
-//! Call `init()` once at process startup before any other call here.
-//! It sets any unset XDG env vars to HOME-relative defaults, so every
-//! subsequent call in the process resolves without fallback logic.
-//!
-//! Layout follows the XDG Base Directory spec:
-//!
-//! | root | holds |
-//! |---|---|
-//! | `$XDG_STATE_HOME/hum` | keys, snapshots, the thrum socket, the rendezvous file |
-//! | `$XDG_CONFIG_HOME/hum` | user-editable config: `hum.json`, `peers.json` |
-//! | `$XDG_DATA_HOME/hum` | installed source clone |
-//! | `$XDG_CACHE_HOME/hum` | derived caches, e.g. foreign hive clones |
-//! | `$XDG_RUNTIME_DIR/hum` | non-essential per-boot runtime files |
-//!
-//! [`layout`] declares every entry hum keeps under those roots, and
-//! nothing else belongs there: while humd runs it moves a stray into its
-//! root's `tmp/`. Writes go through [`write_atomic`], which stages in that
-//! `tmp/` and renames into place.
-//!
-//! The `*_BASENAME` constants are the single source of truth for every
-//! filename hum reads or writes. Tests and any code building paths under
-//! a non-default root compose these against their own directory, never
-//! hardcoding the strings.
-//!
-//! [`Revocations`] is the withdrawn-bee list. It lives here rather than
-//! in humd so `humctl` can edit the list without the daemon's dependency
-//! tree. humd reads it once at boot, so a change takes effect on the
-//! next start.
-//!
-//! An absent or unparseable revocation file yields an empty list rather
-//! than an error. Failing closed would lock every bee out of the socket,
-//! and a daemon that admits nobody is a worse failure than one that
-//! admits a revoked bee — the operator can act on the parse warning.
-
 use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
@@ -281,19 +245,11 @@ pub fn thehum_dir() -> PathBuf {
     state_dir().join(layout::THEHUM_SUBDIR)
 }
 
-pub const THEHUM_SEQ_BASENAME: &str = "seq.bin";
-pub const THEHUM_SNAPSHOTS_SUBDIR: &str = "snapshots";
-pub const THEHUM_ROOT_BASENAME: &str = "root.txt";
+pub const THEHUM_LOCK_BASENAME: &str = "humd.lock";
 pub const THEHUM_NDJSON_EXT: &str = "ndjson";
 
-pub fn thehum_seq_file(dir: &std::path::Path) -> PathBuf {
-    dir.join(THEHUM_SEQ_BASENAME)
-}
-pub fn thehum_snapshots_dir(dir: &std::path::Path) -> PathBuf {
-    dir.join(THEHUM_SNAPSHOTS_SUBDIR)
-}
-pub fn thehum_root_file(dir: &std::path::Path) -> PathBuf {
-    dir.join(THEHUM_ROOT_BASENAME)
+pub fn thehum_lock_file(dir: &std::path::Path) -> PathBuf {
+    dir.join(THEHUM_LOCK_BASENAME)
 }
 
 pub fn src_dir() -> PathBuf {

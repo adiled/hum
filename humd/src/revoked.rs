@@ -1,28 +1,3 @@
-//! Revoked bee identities, as consulted at hello time.
-//!
-//! A bee's hid is the hash of its public key. That gives pseudonymity and
-//! no accountability — there is no authority behind a name, and nothing
-//! to withdraw when one behaves badly. This is the local half of that:
-//! an operator lists a hid and the socket refuses it.
-//!
-//! Local, not global. It binds this daemon, not the mesh. A bee refused
-//! here can still reach a different humd. Closing that gap needs the
-//! on-chain registry to carry revocations, which is a contract change
-//! rather than a code one — see `ensemble/src/onchain.rs`.
-//!
-//! What revocation does bind to is the identity binding from the socket
-//! handshake. A revoked hid is refused whether or not the bee proved the
-//! hid, so dropping its signature to slip past the check does not help.
-//!
-//! The on-disk format lives in [`hum_paths::Revocations`] so `humctl` can
-//! edit the list without depending on the daemon. This wrapper is the
-//! daemon-side handle.
-//!
-//! The set is read once at boot, never per hello. Re-reading would put
-//! disk on the admission path, and admission is the one path that must
-//! not stall. A revocation therefore takes effect on the next daemon
-//! start, which `humctl revoke` says out loud.
-
 use std::path::Path;
 use std::sync::Arc;
 

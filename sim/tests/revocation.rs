@@ -1,9 +1,3 @@
-//! Revocation at the socket.
-//!
-//! A revoked hid is refused the socket, not merely hidden from discovery.
-//! The interesting case is the one where revocation would be easy to
-//! evade: a bee that drops its signature to slip past the check.
-
 use std::time::Duration;
 
 use hum_identity::BeeKey;

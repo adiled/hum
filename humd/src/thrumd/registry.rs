@@ -1,18 +1,3 @@
-//! Connection registry — who is currently reachable, and how.
-//!
-//! Each [`Reach`] holds the sids its client prompted or attached under,
-//! whether a breath has admitted its hello, and the chi scope its client
-//! declared in its hello.
-//! An empty scope means unspecified, not "wants nothing": a client that
-//! declared nothing accepts every chi. That is the only answer available
-//! to every bee written before the field existed, and narrowing it would
-//! be a wire break.
-//!
-//! Closing a [`Reach`] ends its connection: the reader stops, what was
-//! already queued for the client (a refusal, say) is written, and the
-//! socket closes. Taking a client out of the registry alone would leave
-//! its socket open and its tones still read.
-
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};

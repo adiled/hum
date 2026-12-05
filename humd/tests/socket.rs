@@ -1,6 +1,3 @@
-//! A connection on humd's socket is heard only once a breath admits its
-//! hello, and a bee's newer connection replaces its older one.
-
 mod common;
 
 use common::*;

@@ -1,14 +1,3 @@
-//! End-to-end test of the TLS-pinned TCP transport.
-//!
-//! Two paths:
-//! 1. Happy path — generate a self-signed cert with rcgen, bind a TLS
-//!    listener with it, dial with the matching SHA-256 fingerprint,
-//!    send a tone across, verify it arrives.
-//! 2. Wrong-fingerprint path — dial the same listener with a tampered
-//!    fingerprint, verify the TLS handshake fails before any tone
-//!    flows. This is the heart of the T2 trust model: the dialer's
-//!    pinned verifier rejects any cert it doesn't already know.
-
 use std::sync::Arc;
 use std::time::Duration;
 

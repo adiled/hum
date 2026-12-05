@@ -1,21 +1,3 @@
-//! Persistent humd identity.
-//!
-//! A humd's [`Hid`] is derived from an Ed25519 public key; the
-//! corresponding signing key has to survive restarts or the humd's
-//! identity churns every boot. This module pins the key to a single file
-//! under `$XDG_STATE_HOME/hum/humd.key` (32 raw bytes, mode 0o600).
-//!
-//! - First boot mints a fresh keypair and persists it.
-//! - Subsequent boots load the bytes back and reconstruct `HumdKey`.
-//! - Anyone but the daemon user reading the file is a security failure,
-//!   hence the strict perm + atomic write-and-rename.
-//!
-//! Real key management (rotation, cert chains, hardware-backed storage)
-//! lives at T2+. This is just the floor: stable identity across boots.
-//!
-//! The file format is raw 32-byte little-endian Ed25519 secret seed,
-//! exactly what [`ed25519_dalek::SigningKey::from_bytes`] expects.
-
 use std::fs;
 use std::path::PathBuf;
 

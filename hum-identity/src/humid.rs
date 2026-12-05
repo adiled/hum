@@ -1,22 +1,3 @@
-//! HumId — the one canonical identifier hum mints.
-//!
-//! 256-bit, Crockford-base32 encoded (52 chars). Foreign formats are
-//! projections via deterministic transform (`to_uuid_v5`).
-//!
-//! Three flavors, indistinguishable at the type level:
-//! - `HumId::mint()` — ts-prefixed random (sessions, requests, calls)
-//! - `HumId::from_hash(b)` — pure hash encoding (identity-derived)
-//! - `HumId::from_foreign(s)` — deterministic hash of a foreign id
-//!   (e.g. OC plugin's uuid → stable HumId without a bridge map)
-//!
-//! Layout: `[ ts (6 bytes, BE) ][ random (26 bytes) ] = 32 bytes`
-//! Text:   52 chars Crockford base32 (260 bits → 4-bit zero pad on LSB end).
-//!
-//! Properties:
-//! - lexicographically sortable by mint time at millisecond precision
-//! - 208 bits of cryptographically secure randomness
-//! - alphabet omits I, L, O, U (Crockford); uppercase only
-
 use std::fmt;
 use std::str::FromStr;
 use std::time::{SystemTime, UNIX_EPOCH};

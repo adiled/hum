@@ -1,12 +1,3 @@
-//! What the thrum declares a tone may carry.
-//!
-//! Every chi's body is the struct of the same name in `views`, and every
-//! tone may carry the envelope. A key on the wire that is neither is
-//! undeclared: no humd may rely on it and no bee should send it. A bee's
-//! private data belongs under `ext`. The declared names are read from the
-//! structs' own serde shape, so the views are the spec and cannot drift
-//! from it; a new chi does not compile until it has a view.
-
 use serde::de::{self, Deserialize, Deserializer, Visitor};
 use serde_json::Value;
 

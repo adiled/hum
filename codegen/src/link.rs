@@ -1,18 +1,3 @@
-//! The client in every language: the link's constants, rendered into
-//! each language's client template.
-//!
-//! A bee in TS, Python, Go or C reaches humd through `hum bee link`
-//! (hum-thrum's link), so its client is only the other end of two pipes.
-//! What that end must agree on is read here from where it is defined:
-//! the link's version, exit codes and `hum` lookup from
-//! `hum-thrum/src/link.rs`, the hello fields the client owns from
-//! `hum-thrum/src/core.rs`, and the advisories, with who raises each,
-//! from `hum.thrum`. Each language's client is a template in
-//! `codegen/templates/<lang>/`, protocol-free transport only, and the
-//! constants land at its `@constants` line. A template without that
-//! line is emitted as it is, under the generated header, so every source
-//! file of every client is codegen's.
-
 use std::fs;
 use std::path::Path;
 

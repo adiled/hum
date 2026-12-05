@@ -90,7 +90,7 @@ carries over.
 |---|---|
 | **humd** | the daemon process, one per machine install. A coordination node: it admits bees, routes between them and gossips with its peers. It hosts no cells. |
 | **hid** | who a party is: the sha256 of its Ed25519 public key, prefixed by what it is, `bee_` for a bee and `humd_` for a humd. A tone crossing humds names them by hid in `from` and `to`. |
-| **thehum** | the chi log a humd keeps, signed, sequenced and hash-chained: every tone it heard or sounded, by author. A peer catches up with a `backfill`, one `backfill-event` per line. |
+| **thehum** | the chi log a humd sustains, signed, sequenced and hash-chained: every tone it heard or sounded, by humd. A peer catches up with a `backfill`, one `backfill-event` per line. |
 
 ## The nest
 

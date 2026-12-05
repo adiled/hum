@@ -1,20 +1,3 @@
-//! Source-tree paths owned by codegen.
-//!
-//! Every literal path to `hum.thrum`, under `thrum-core/src/...` and
-//! `thrum-clients/...` lives in this file. Callers (build.rs, the CLI,
-//! the emitters in lib.rs) MUST go through these constants and
-//! functions, never hand-write the layout. Otherwise the registry will
-//! drift the moment somebody renames a directory.
-//!
-//! Anchored to this crate's `CARGO_MANIFEST_DIR`. `codegen/` and the
-//! source/output trees are workspace siblings, so `<codegen>/..` is
-//! the repo root.
-//!
-//! The `*_REL` constants are the repo-relative strings. Generated-file
-//! headers reference them by name, so the @generated comments stay
-//! truthful through renames. The `*()` functions resolve them to
-//! absolute paths for disk I/O.
-
 use std::path::PathBuf;
 
 

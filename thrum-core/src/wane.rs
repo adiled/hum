@@ -1,10 +1,3 @@
-//! WaneTracker — per-sigil monotonic drift counter.
-//!
-//! Both ends of the thrum keep their own wane per sigil; divergence
-//! between local and remote wane is the drift signal that triggers a
-//! resync. Internally guarded by a parking_lot Mutex for fast,
-//! non-async access from hot paths.
-
 use std::collections::HashMap;
 
 use parking_lot::Mutex;

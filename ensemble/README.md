@@ -290,11 +290,12 @@ Peers list each other in `$XDG_CONFIG_HOME/hum/peers.json`. Done.
 ## Scenario: federation (T2/T3)
 
 Two organizations want their agents to talk. Each side's humd has its
-own Ed25519 identity; they exchange fingerprints out-of-band (slack
-DM, signal, scrap of paper) and pin them in `peers.json`. From that
-point forward, signed `chi:"hello"` handshakes admit each side to the
-other's ensemble. Unsigned or tampered hellos are rejected, because the
-ensemble is strict by default.
+own Ed25519 identity; they exchange addresses out-of-band (slack DM,
+signal, scrap of paper) and list each other in `peers.json`, which is
+whom a humd dials. Any humd whose signed `chi:"hello"` verifies is
+admitted to the ensemble, listed or not: humds are a high-trust
+society, and a signed peer is a full peer. Unsigned or tampered hellos
+are rejected, because the ensemble is strict by default.
 
 ## Scenario: agents on the open internet (T4)
 

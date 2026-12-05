@@ -1,26 +1,3 @@
-//! Per-connection task: reader splits NDJSON, writer drains the outbound
-//! channel. On hello we record the announcement; on every valid tone we
-//! auto-echo (unless chi is echo/log) then hand to the sink.
-//!
-//! The order of checks on an incoming tone matters. Envelope first: a
-//! tone without a non-empty `chi` is dropped before anything else looks
-//! at it. Then dusk: a tone past its expiry gets a not-ok echo and is
-//! dropped. Then admission: until a breath admits the client's hello,
-//! humd hears nothing from it but a hello, and refuses anything else
-//! under its rid. Then auto-echo, which skips `echo` itself and the
-//! chatty `log` frames. Only then does the tone reach the sink.
-//!
-//! A hello holds no sid by itself. The sink holds one for the client
-//! once it prompts or attaches under it.
-//!
-//! Errors and panics inside the sink are the sink's problem. This loop
-//! keeps reading either way, until the client is closed: a refused
-//! hello closes it, and then the reader stops, the refusal already
-//! queued is written, and the socket closes.
-//!
-//! The `Thrum` accessors at the bottom live here rather than in
-//! `lib.rs` to keep that surface clean.
-
 use std::sync::Arc;
 
 use serde_json::{json, Value};
@@ -52,7 +29,7 @@ pub(crate) async fn run(thrum: Thrum, sock: UnixStream) {
         write_loop(write_half, rx).await;
     });
 
-    let _ = reach.send(breath_tone(json!([])));
+    thrum.sound_on(&reach, breath_tone(json!([])));
     trace!(client_id = %short(&client_id), version = %THRUM_VERSION, "thrum.breath.sent");
 
     read_loop(&thrum, &client_id, &reach, read_half).await;
@@ -128,8 +105,9 @@ async fn dispatch(thrum: &Thrum, client_id: &str, reach: &Arc<Reach>, tone: Valu
 
     if tone_is_dusk(&tone) {
         trace!(chi = %chi, rid = rid.as_deref().unwrap_or(""), "thrum.tone.dusk");
+        thrum.sustain(&tone);
         if let Some(rid) = rid.as_deref() {
-            let _ = reach.send(echo_tone(rid, false, Some("past dusk")));
+            thrum.sound_on(reach, echo_tone(rid, false, Some("past dusk")));
         }
         return;
     }
@@ -139,11 +117,12 @@ async fn dispatch(thrum: &Thrum, client_id: &str, reach: &Arc<Reach>, tone: Valu
             warn!(client_id = %short(client_id), chi = %chi, "thrum.tone.before-hello — refused; humd hears nothing but a hello until a breath admits it");
             *warned = true;
         }
+        thrum.sustain(&tone);
         if chi != "echo"
             && chi != "log"
             && let Some(rid) = rid.as_deref()
         {
-            let _ = reach.send(echo_tone(rid, false, Some("not nestled: say hello first")));
+            thrum.sound_on(reach, echo_tone(rid, false, Some("not nestled: say hello first")));
         }
         return;
     }
@@ -152,7 +131,7 @@ async fn dispatch(thrum: &Thrum, client_id: &str, reach: &Arc<Reach>, tone: Valu
         && chi != "log"
         && let Some(rid) = rid.as_deref()
     {
-        let _ = reach.send(echo_tone(rid, true, None));
+        thrum.sound_on(reach, echo_tone(rid, true, None));
     }
 
     if chi == "hello" {

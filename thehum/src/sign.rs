@@ -1,5 +1,3 @@
-//! ed25519 signing + verification over canonical event bytes.
-
 use anyhow::{anyhow, Context, Result};
 use ed25519_dalek::{Signature, Signer, SigningKey, Verifier, VerifyingKey};
 use sha2::{Digest, Sha256};

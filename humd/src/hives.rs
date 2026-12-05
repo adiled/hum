@@ -1,13 +1,3 @@
-//! The hives installed on this humd.
-//!
-//! A bee is anything that says hello, but a humd understands only the
-//! kinds it has been taught, so a hello naming any other hive is refused
-//! and a remote bee of an unknown kind is never routed to.
-//!
-//! A hive once seen is remembered and only a miss looks at disk, so a
-//! hive installed while humd runs is recognised without a restart, while
-//! forgetting one takes a restart, the bargain the revocation list makes.
-
 use std::collections::HashSet;
 use std::sync::Arc;
 

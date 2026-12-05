@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Check that the kernel speaks in code.
 
-hum's rule: `//` and `///` are forbidden in the kernel's own Rust. `//!`
-is the module header and is the only comment form allowed. The name of
-every thing should carry its meaning, so a reader never has to scroll
-past a wall of prose to find out what a function does.
+hum's rule: no comment of any kind in the kernel's own Rust, not `//`,
+not `///`, not `//!`, not a block. The name of every thing carries its
+meaning, so what a module, a type or a function is and does is read off
+the code itself and nothing beside it.
 
 The hives are exempt. Each one is a separate workspace and a kind any
 third party may write in any language, so they are held to their own
@@ -110,9 +110,7 @@ def scan(src):
             j = i
             while j < n and src[j] != "\n":
                 j += 1
-            text = src[i:j]
-            if not text.startswith("//!"):
-                found.append((line, text.strip()))
+            found.append((line, src[i:j].strip()))
             i = j
             continue
         i += 1

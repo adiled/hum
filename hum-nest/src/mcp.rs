@@ -1,26 +1,3 @@
-//! The MCP a nurse's cells reach their tools through.
-//!
-//! A cell that is an agent CLI takes its tools only over MCP, so the nest
-//! serves it one: JSON-RPC over HTTP on 127.0.0.1, one path per sigil,
-//! `/s/<sid>`. `tools/list` answers with the tools of that sigil's latest
-//! prompt, which humd filled with everything its bloom may reach.
-//! `tools/call` becomes a `chi:"tendril-reach"` from the nurse, and the
-//! `chi:"tendril-result"` that answers it, matched by `callId`, becomes
-//! the call's result, while a `chi:"tendril-info"` tells the forager the
-//! whole of it. MCP stops at the nest: past it, a tool call is a tendril.
-//!
-//! A call keeps the id its cell gave it, when the nurse can read one from
-//! the call (`Nurse::call_id`), so a caller, the forager and the cell's
-//! own record all name a call alike; otherwise the nest names it.
-//!
-//! A tool with no name is dropped, and one with no usable schema is given
-//! an empty object, because a cell's MCP client rejects the whole list
-//! over a single `inputSchema: null`. `parameters`, the older spelling of
-//! `inputSchema`, is read too.
-//!
-//! A call waits as long as the longest `bash` may run, and a little more,
-//! before it gives up on its result.
-
 use std::collections::HashMap;
 use std::net::SocketAddr;
 use std::num::NonZeroUsize;

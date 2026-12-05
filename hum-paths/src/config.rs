@@ -1,26 +1,3 @@
-//! hum.json loader (0.3).
-//!
-//! Namespaced daemon policy: `humd` / `fs`. Missing sections fill with
-//! defaults. Validity is defined by `hum.schema.json`
-//! ([`SCHEMA`]); [`validate_or_exit`] gates daemon startup on it, so an
-//! invalid config is fatal rather than silently coerced.
-//!
-//! A hive's own runtime — binary, models, flags — is owned by the hive
-//! process through its service env, not by humd. A `hives` block in
-//! hum.json is the wrong place, and is a lint finding rather than a
-//! silent no-op.
-//!
-//! serde tolerates unknown keys, so validity is enforced by the schema
-//! rather than by the deserializer.
-//!
-//! Keys a released humd wrote and a later one no longer reads are
-//! [`RETIRED`]. A daemon that dies because the file carries a key it has
-//! moved on from turns every upgrade into an outage, so a retired key is
-//! dropped on sight instead of failing validation. A key that was never
-//! known is still a violation. humd hosts no cells, so the whole `nest`
-//! section is retired: a hive that hosts cells keeps their limits in its
-//! own config.
-
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
@@ -122,11 +99,19 @@ impl std::fmt::Display for FsDenial {
 
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct TheHumSection {
+    #[serde(default, rename = "letGoAfterDays", skip_serializing_if = "Option::is_none")]
+    pub let_go_after_days: Option<u32>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct HumConfig {
     #[serde(default)]
     pub humd: HumdSection,
     #[serde(default)]
     pub fs: FsSection,
+    #[serde(default)]
+    pub thehum: TheHumSection,
 }
 
 

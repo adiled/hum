@@ -1,36 +1,31 @@
-//! Canonical serialization for hashing + signing.
-//!
-//! Determinism rule: two peers serializing the same logical Event must
-//! produce identical bytes. `serde_json` doesn't sort keys by default,
-//! so we walk the Value, copy maps into BTreeMap (alphabetic), and
-//! re-emit as compact JSON.
-
 use serde_json::Value;
 use std::collections::BTreeMap;
 
-pub fn canonical_bytes(event_without_sig: &Value) -> Vec<u8> {
-    let sorted = sort_value(event_without_sig);
-    serde_json::to_vec(&sorted).expect("canonical serialization")
+pub fn canonical_bytes(line: &Value) -> Vec<u8> {
+    let signed: BTreeMap<&str, Value> = match line {
+        Value::Object(fields) => fields
+            .iter()
+            .filter(|(key, _)| key.as_str() != "sig")
+            .map(|(key, value)| (key.as_str(), sorted(value)))
+            .collect(),
+        other => return serde_json::to_vec(&sorted(other)).expect("canonical serialization"),
+    };
+    serde_json::to_vec(&signed).expect("canonical serialization")
 }
 
-fn sort_value(v: &Value) -> Value {
-    match v {
-        Value::Object(map) => {
-            let mut sorted = BTreeMap::new();
-            for (k, vv) in map {
-                if k == "sig" { continue; }
-                sorted.insert(k.clone(), sort_value(vv));
-            }
-            Value::Object(sorted.into_iter().collect())
+fn sorted(value: &Value) -> Value {
+    match value {
+        Value::Object(fields) => {
+            let by_key: BTreeMap<&String, Value> = fields.iter().map(|(key, v)| (key, sorted(v))).collect();
+            Value::Object(by_key.into_iter().map(|(key, v)| (key.clone(), v)).collect())
         }
-        Value::Array(arr) => Value::Array(arr.iter().map(sort_value).collect()),
+        Value::Array(items) => Value::Array(items.iter().map(sorted).collect()),
         other => other.clone(),
     }
 }
 
-pub fn canonical_bytes_of(event: &crate::Event) -> Vec<u8> {
-    let v = serde_json::to_value(event).expect("event → value");
-    canonical_bytes(&v)
+pub fn canonical_bytes_of(sustained: &crate::Sustained) -> Vec<u8> {
+    canonical_bytes(&serde_json::to_value(sustained).expect("a sustained tone is JSON"))
 }
 
 #[cfg(test)]
@@ -55,10 +50,17 @@ mod tests {
     }
 
     #[test]
-    fn sig_is_stripped() {
+    fn its_own_sig_is_left_out() {
         let with_sig = canonical_bytes(&json!({"a": 1, "sig": "deadbeef"}));
         let without = canonical_bytes(&json!({"a": 1}));
         assert_eq!(with_sig, without);
+    }
+
+    #[test]
+    fn a_sig_inside_the_tone_is_signed_like_anything_else() {
+        let one = canonical_bytes(&json!({"tone": {"sig": "aa"}, "sig": "x"}));
+        let other = canonical_bytes(&json!({"tone": {"sig": "bb"}, "sig": "x"}));
+        assert_ne!(one, other);
     }
 
     #[test]

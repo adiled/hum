@@ -1,9 +1,3 @@
-//! End-to-end test of the TCP transport: bind a listener, dial it from
-//! a peer, wire both endpoints into separate `Ensemble`s, and route a
-//! `chi:"ping"` tone across the wire. Asserts both sides perform the
-//! signed handshake and the routed tone reaches the receiving
-//! subscriber.
-
 use std::time::Duration;
 
 use ensemble::{Ensemble, HumdAddr, HumdKey, PeerCapabilities, TcpEndpoint, TcpListener};

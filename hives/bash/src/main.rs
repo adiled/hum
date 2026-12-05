@@ -17,7 +17,7 @@
 //! with the sigil's `chi:"cleanup"`, or after [`IDLE`] of quiet.
 //!
 //! Lending a shell is the most a humd can give: every bloom that builds
-//! here, from this humd or a peer it trusts, runs as the user this
+//! here, from this humd or from any of its peers, runs as the user this
 //! builder runs as. A humd lends its host only when this hive is
 //! installed there.
 

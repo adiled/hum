@@ -1,6 +1,3 @@
-//! A humd in the test's own process, with its bees as synthetic
-//! connections or as real ones on its socket.
-
 #![allow(dead_code)]
 
 use std::path::{Path, PathBuf};

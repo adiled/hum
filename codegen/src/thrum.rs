@@ -1,19 +1,3 @@
-//! The thrum, read from `hum.thrum`.
-//!
-//! One declaration per line, KEYWORD first; a DOC line documents the
-//! line above it; a line whose first character is `#` is a comment. The
-//! grammar is the file's own header. What comes out is the whole
-//! definition: the envelope, the range of chis with who sounds and hears
-//! each, the shapes and kinds their bodies carry, the patterns tones
-//! make, and the advisories. Everything codegen emits is a projection
-//! of it: [`Thrum::chi_spec`] for the registries, [`Thrum::protocol_spec`]
-//! for the views, [`Thrum::advisories`] for the link's codes.
-//!
-//! The parser keeps each block raw until the file ends, since a field's
-//! type may name a kind or a shape declared below it. `finish` resolves
-//! every name, checks every rule the file states, and names the item at
-//! fault.
-
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;

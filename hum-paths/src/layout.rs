@@ -1,24 +1,3 @@
-//! The layout: every entry hum keeps under its roots, and nothing else.
-//!
-//! Each root (state, config, data, cache, runtime) holds exactly the
-//! entries [`LAYOUT`] declares. A declared directory is either free, its
-//! contents its owner's business (the source clone, thehum, a hive's own
-//! state), or shaped, each child a name the shape admits (bee keys by id,
-//! hive installations by hive name). Anything else is a stray. While humd
-//! runs, its guard moves a stray into its root's `tmp/`, so whoever wrote
-//! it finds it beside where it wrote it, and moves what has sat in `tmp/`
-//! a week to `~/.hum-archive/<date>/<root>/`.
-//!
-//! Writes stage in the root's `tmp/` too: [`write_atomic`] writes a hidden
-//! `.write-*` file there and renames it into place, so a half-written file
-//! never appears under a declared name or as a stray, and the rename never
-//! leaves the root's filesystem. A path under no root stages beside
-//! itself.
-//!
-//! The config root is yours to edit, and an editor leaves swap and backup
-//! files beside what it edits, so a stray there moves only once it has
-//! been untouched for [`Root::settle`].
-
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};

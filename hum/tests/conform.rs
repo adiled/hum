@@ -1,30 +1,3 @@
-//! One client, five languages: the conformance run.
-//!
-//! The thrum client is hum-thrum's, and every language reaches it the
-//! same way, so every language must behave the same way. This run holds
-//! them to it against a real humd and the real link: an echo bee in Rust
-//! (in this process), TS, Python, Go and C, each on its own client, and
-//! for every one of them:
-//!
-//! - it nestles;
-//! - a prompt from another bee reaches it through humd, and its answer
-//!   comes back;
-//! - a sigil it follows by sid gets its next tone (a cancel) before
-//!   any chi handler does;
-//! - a tone it sends with a key the thrum does not declare still goes,
-//!   the bee hears an advisory, and humd records one against it;
-//! - humd restarting under it is an `astray` and then a `nestled`, and
-//!   prompts reach it again;
-//! - closing it ends the link cleanly;
-//! - a bee of a hive this humd does not have is refused, and its client
-//!   says so and exits 3.
-//!
-//! A language whose toolchain is missing is skipped with a note, unless
-//! `THRUM_CONFORM_REQUIRE` names it (CI names them all). The echo bees
-//! are `thrum-clients/<lang>/examples`. The run starts `hum` once before
-//! it times anything: macOS assesses a freshly linked binary on its first
-//! launch, which can take longer than a bee is given to nestle.
-
 use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, Command, Stdio};

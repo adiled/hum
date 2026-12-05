@@ -1,22 +1,3 @@
-//! CLI front for the codegen library. Manual regen:
-//!
-//!   cargo run -p codegen                # regen all targets (ts, python, go, c)
-//!   cargo run -p codegen -- ts          # one target
-//!   cargo run -p codegen -- --check     # exit nonzero if any target drifted
-//!
-//! Every run first holds thrum-core's Rust to `hum.thrum` and stops on
-//! a difference: the file is the thrum, and a client emitted while the
-//! Rust disagrees would be a client of two thrums. The same logic runs
-//! from `thrum-core/build.rs` on every cargo build, so manual invocation
-//! should rarely be needed. Output locations live in `codegen::paths`;
-//! never hand-write them here.
-//!
-//! A target is the files it owns: the registry and the views projected
-//! from `hum.thrum`, and the client itself, each language's template
-//! from `codegen/templates/` with the link's constants read from
-//! hum-thrum. Every source file of every client is generated. After the
-//! targets, THRUM.md's marked regions are filled from the same file.
-
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 

@@ -1,189 +1,165 @@
 ---
 title: "thehum"
-description: "per-humd authored chi log — a signed append-only NDJSON ring of every event the humd observes or authors"
+description: "the chi log a humd sustains: every tone it hears or sounds, signed, sequenced and hash-chained, recollected with what is missing named"
 ---
 
 # thehum
 
-> _per-humd authored chi log — a signed append-only NDJSON ring of
-> every event the humd observes or authors_
+> _the chi log a humd sustains: every tone it hears or sounds, signed,
+> sequenced and hash-chained, recollected with what is missing named_
 
-`thehum` is the sustained signal underneath a humd. Every chi that
-crosses the daemon, whether the humd authored it or heard it from a
-peer, lands here first as a signed, sequenced, hash-chained line.
-Nothing else in hum is authoritative. `bees.json`, sid → bee routes,
-session state, nest occupancy, ensemble's peer table — every one of
-them is a projection rebuilt by replaying the log.
+`thehum` is the sustained signal underneath a humd. A tone sounds once
+and passes; thehum sustains it. Every tone the humd hears, from its
+bees or from a peer, and every tone it sounds itself (breaths, echoes,
+errors, advisories, refusals) is sustained as one signed, sequenced,
+hash-chained line. A sustained tone names the bee that sounded it in
+`bee`. A tone humd sounded itself names none.
 
 ## The architectural law
 
 > _identities and config are local; everything else is the log._
 
-The humd's signing key lives on disk. Its `hum.json` lives on disk.
-That is the entire local-only surface. State that anyone else might
-ever care about — what happened in a bloom, which bee answered, what
-the wane was, which tools fired — is a chi event in the log and
-nowhere else. Crash, reboot, swap machines: open the log, `replay()`,
-state returns.
+The humd's signing key and its `hum.json` live on disk. State anyone
+else might care about, such as what happened in a bloom, which bee
+answered and which tendrils were reached, belongs in thehum. A humd
+that opens thehum and replays it should come back as it was.
 
-This makes the daemon a deterministic function of its log. It also
-makes a humd's history portable: copy the directory, copy the key,
-and the same humd lives on a new host.
+Today replay rebuilds one thing: the bees that said hello. The comb,
+routing, revocations and advisories are still held in their own files
+beside the log.
 
-## Retention modes
+## One humd to a log
 
-A humd chooses one of three modes in `hum.json`. The mode controls
-what disk holds; the in-memory tail is always live.
+The humd that opens a log holds it through `humd.lock`. A second humd
+opening the same directory is refused with `SustainedByAnotherHumd`,
+and humd will not run beside the humd that holds it. Only its owner
+may enter the log's directory (mode 700): it holds every prompt whole.
 
-| mode | what it keeps | when to pick it |
-|---|---|---|
-| **archive** | every daily file, forever | research humds, on-chain anchors, audit operators |
-| **rolling** | daily files within the last N days (default 30) plus all snapshots | the default — most desktop and server humds |
-| **light** | only the latest daily file plus snapshots | phones, embedded boards, kiosk frontends |
+## Sustaining
 
-Older daily files are pruned by `enforce_retention()`, which is
-called from a humd timer. Snapshots survive every mode; replay can
-always seed from the most recent snapshot instead of from genesis.
+One writer thread owns the chain. It gives each tone the next `seq`,
+links it to the tone before by `prev_hash`, signs it and writes it.
+Tones handed in together are written as whole lines, one write per day
+file, and synced once (`sync_each_batch`). Concurrent tones never fork
+the chain or share a line.
 
-## Three flavors of write
+The chain resumes from the log itself. On open, the newest tone on disk
+is the tip, and a last line torn by a crash is sealed before the next
+line is written.
 
-Every line in the log was written by one of these three paths.
-They share the same on-disk shape; only the provenance differs.
+| call | what it does |
+|---|---|
+| `sustain(&tone)` | hands a tone in and returns at once |
+| `sustain_from(bee, &tone)` | the same, naming the bee that sounded it |
+| `sustained(&tone).await` | hands a tone in and waits for its `seq` |
+| `sustained_from(bee, &tone).await` | the same, naming the bee |
+| `flush().await` | waits until every tone handed in is on disk |
+| `tail()` | every tone as it is sustained |
+| `range(humd, first)` | one humd's chain from a `seq` |
+| `replay(handler)` | every sustained tone, in chain order |
+| `enforce_retention()` | lets go of the days `hum.json` says need not be sustained |
 
-- **Authored.** This humd appends its own chi as the event happens.
-  `event.author` is this humd's hid; `sig` is over the canonical
-  bytes with the humd's key.
-- **Replicated.** A peer's signed events arrive via `chi:"backfill"`.
-  Each event is verified locally — signature, hash chain, monotone
-  seq under that author — and then stored alongside the humd's own.
-- **Snapshot.** Periodically, the humd hashes its current state-view
-  Merkle-style and emits a `chi:"snapshot"` event into the log
-  itself. Snapshots are ordinary events; replay treats them as a
-  resume point rather than a primitive.
+## A sustained tone
 
-## Event shape
-
-One JSON object per line, NDJSON throughout.
+One JSON object per line: the tone whole, and its place in thehum.
 
 ```json
 {
-  "chi": "prompt",
-  "sid": "<HumId>",
-  "rid": "<HumId>",
-  "body": { },
-  "author": "humd_<hex>",
+  "humd": "humd_<hex>",
   "seq": 102945,
   "ts_ms": 1719793480123,
-  "prev_hash": "<32-byte hex>",
-  "sig": "<ed25519 hex>"
+  "bee": "<hid of the bee that sounded it>",
+  "tone": { "chi": "prompt", "sid": "<HumId>", "rid": "<HumId>", "text": "…" },
+  "prev_hash": "<sha256 of the tone before's canonical bytes>",
+  "sig": "<ed25519 over this line's canonical bytes>"
 }
 ```
 
-`seq` is strictly monotonic per author. A gap is a missing event,
-which is what triggers the next `chi:"backfill"`. `prev_hash` chains
-each line to the canonical bytes of the previous one under the same
-author — any tampered or reordered line fails verification.
+| field | its place in thehum |
+|---|---|
+| `humd` | whose hum it is: the humd that sustained and signed it |
+| `seq` | where in that humd's chain it sits |
+| `ts_ms` | when it entered thehum |
+| `bee` | who sounded it, when a bee did |
+| `prev_hash` | what came just before it |
+| `sig` | its humd's word that it is unchanged |
 
-## Config
+The canonical bytes are the line as sorted-key JSON without its own
+`sig`. A `sig` inside the tone is signed like anything else. The first
+tone of a chain has `seq` 1 and a `prev_hash` of zeros.
 
-`hum.json` — the `thehum` section:
+Lines sustained before these names carry the tone under `body`, the
+humd under `author`, and copies of the tone's `chi`, `sid` and `rid`
+beside it. They read back, verify and are chained onto exactly as they
+were signed.
+
+## Recollection
+
+Hearing back never stops at a flaw. `read::all(dir)` returns a
+`HeardBack`: every tone it could read, sustained, and every line it
+could not, muffled, with its file, line and why. A line holding two
+tones glued together yields both.
+
+`recollect(&heard, &keys)` sorts the sustained tones into one chain per
+humd and names, for each chain:
+
+| finding | meaning |
+|---|---|
+| gaps | seqs not sustained here, such as a lost day file or a humd that died. That is the real world, not a violation. |
+| repeats | two different tones with the same `seq` |
+| breaks | a tone whose `prev_hash` is not the hash of any tone sustained at the `seq` before it. When no tone is sustained there, that is a gap, not a break. |
+| altered | a tone whose signature no longer holds: it was changed after it was signed. This is the only violation. |
+
+A chain whose humd's key is not given is recollected unchecked
+(`signatures_checked: false`). `hum thehum verify` prints every finding
+and fails only on an altered tone.
+
+## Retention
+
+A humd sustains every day by default. `hum.json` may let old days go:
 
 ```json
-{
-  "mode": "rolling",
-  "days": 30,
-  "snapshot_every_events": 1000,
-  "snapshot_every_seconds": 600,
-  "encrypt_at_rest": false,
-  "fsync_per_event": true
-}
+{ "thehum": { "letGoAfterDays": 90 } }
 ```
 
-| key | meaning |
-|---|---|
-| `mode` | `archive` \| `rolling` \| `light` |
-| `days` | rolling-mode horizon, in days |
-| `snapshot_every_events` | emit a snapshot after this many appends |
-| `snapshot_every_seconds` | emit a snapshot at least this often |
-| `encrypt_at_rest` | XChaCha20-Poly1305 with a key derived from the humd's signing key |
-| `fsync_per_event` | flush every append; cost is durability vs. throughput |
+humd then lets go of day files older than that, once an hour. A day let
+go is gone from the record for good.
 
-## API surface
+## Across humds
 
-```rust
-TheHum::open(dir, signing_key, Config) -> Result<Self>
-
-thehum.append(chi, sid, rid, body)        -> Future<Seq>
-thehum.tail()                             -> broadcast::Receiver<Event>
-thehum.range(author, from_seq)            -> Vec<Event>
-thehum.replay(handler)                    -> ()
-thehum.snapshot(state_leaves)             -> StateRoot
-thehum.enforce_retention()                -> RetentionReport
-thehum.anchor(&backend, &root, height)    -> AnchorReceipt
-```
-
-`append` returns the seq assigned to the new event. `tail` is the
-live broadcast every projection subscribes to. `range` answers a
-`chi:"backfill"` from a peer. `replay` walks every stored event in
-seq order, handing each one to a pure handler.
+The thrum's `backfill` asks a humd for one humd's chain from a `seq`,
+and humd answers with one `backfill-event` per tone. Today only a bee's
+`backfill` is answered. One from a peer humd is answered to no one, and
+a humd sustains a peer's tones only as tones it heard, so each humd
+holds only its own chain.
 
 ## Determinism rule
 
-Materialized state derives purely from event content.
+Materialized state derives purely from what is sustained.
 
 ```text
-handler(prior_state, event) -> next_state
+handler(prior_state, sustained) -> next_state
 ```
 
-No `now()`, no `rand`, no env reads, no filesystem peeks. The
-author's `ts_ms` is the only time source — set once at append, never
-re-derived. Any humd replaying the same range of events arrives at
-the same state. Two humds disagreeing on derived state means they
-hold different events, not different code.
+No `now()`, no `rand`, no env reads, no filesystem peeks. The humd's
+`ts_ms` is the only time source, set once when the tone is sustained
+and never re-derived. Any humd replaying the same tones arrives at the
+same state. Two humds disagreeing on derived state sustain different
+tones, not different code.
 
-## On-chain anchor
-
-When a humd is on a network that adopts an anchor contract, it can
-periodically publish its state root for discoverability, trust-free
-timestamping, and dispute settlement.
-
-```solidity
-function anchor(
-    bytes32 hid,
-    bytes32 root,
-    uint256 height,
-    bytes   calldata sig
-) external;
-```
-
-Anchoring is a `trait AnchorBackend`; an `EvmAnchor` scaffold prepares
-the calldata so a wallet (or a delegated signer) can submit the
-transaction. The log doesn't sign chain transactions itself — it
-hands the calldata up. The receipt comes back as a `chi:"anchor"`
-event, written into the log like any other.
-
-## File layout
+## Files
 
 ```
-$XDG_STATE_HOME/hum/thehum/
-  2026-05-31.ndjson         # today's authored + replicated events
-  2026-05-30.ndjson         # yesterday's
+$XDG_STATE_HOME/hum/thehum/     mode 700
+  2026-05-31.ndjson     one file per UTC day of ts_ms
+  2026-05-30.ndjson
   …
-  seq.bin                   # last-persisted seq counter
-  snapshots/
-    <height>.bin            # one snapshot per height
-    root.txt                # hex of the most recent state root
+  humd.lock             held by the one humd sustaining this log
 ```
-
-Daily files are the unit of retention; snapshots are the unit of
-fast restart. Both are addressable by name alone, so a humd can
-ship a single day, a single snapshot, or its whole history with no
-extra index files.
 
 ## See also
 
-- [`ensemble/`](../ensemble) — carries `chi:"backfill"` between humds.
-- [`humd/`](../humd) — owns the `TheHum` instance and feeds it.
-- [THRUM.md](../THRUM.md) — the chi values that ride the log.
-- [`ids/`](../ids) — `HumId`, the content-addressed handle used for
-  authors and sids.
+- [`humd/`](../humd) sustains every tone it hears and sounds.
+- `hum thehum` and `humctl thehum` hear it back.
+- [THRUM.md](../THRUM.md) lists the chi values that ride the log.
+- [`hum-identity/`](../hum-identity) holds `HumId` and the hid.

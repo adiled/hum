@@ -1,7 +1,3 @@
-//! Roam.
-//!
-//! The prose spec is [`scenarios/phone-laptop-roam.md`](../../../scenarios/phone-laptop-roam.md).
-
 use std::time::Duration;
 
 #[tokio::test(flavor = "multi_thread")]

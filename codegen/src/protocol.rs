@@ -1,11 +1,3 @@
-//! The views: the envelope and every chi's body, emitted for TS, Python,
-//! Go and C from `hum.thrum`'s projection (`Thrum::protocol_spec`).
-//!
-//! `rust_types` parses `thrum-core/src/views.rs` and `envelope.rs` with
-//! `syn` into the same `TypeSpec` shape, so `rust::check` can hold the
-//! Rust to the file field by field. Same constraint as the rest of
-//! codegen: no dependency on `thrum-core`, only its source text.
-
 use std::fs;
 use std::path::Path;
 

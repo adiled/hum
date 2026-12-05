@@ -44,8 +44,8 @@ fmt:
 fmt-file file:
     rustfmt --edition 2024 {{file}}
 
-# The kernel speaks in code: no `//` and no `///` in the kernel's own
-# Rust. `//!` is the module header and is the only comment allowed.
+# The kernel speaks in code: no comment of any kind in the kernel's own
+# Rust, not `//`, `///`, `//!` nor a block.
 # The hives are exempt — each is a separate workspace, and a kind any
 # third party may write in any language.
 speech:

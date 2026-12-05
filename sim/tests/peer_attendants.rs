@@ -1,12 +1,3 @@
-//! peer_attendants — an attendant on one humd serves the blooms of a peer
-//! that trusts remote attendants.
-//!
-//! The laptop's bloom is handed the tools a peer's attendants serve, after
-//! its own attendants' and its forager's, and a reach for one goes to that
-//! peer and comes back with what it grasped. Without that trust, or for a
-//! hive the laptop was never taught, the peer's tools are neither offered
-//! nor reached: the reach is answered unserved here.
-
 use std::time::Duration;
 
 use serde_json::{Value, json};

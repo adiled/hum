@@ -1,34 +1,3 @@
-//! `hum` — main user-facing CLI.
-//!
-//! Subcommands:
-//!   hum                    health summary
-//!   hum status             daemon + config + service state
-//!   hum logs               tail journalctl (Linux) / launchd logs (macOS)
-//!   hum doctor             one-shot full diagnostic dump (run this first)
-//!   hum hive --list          the hives in the catalogue and installed here
-//!   hum hive <ref> install   teach this humd a hive (runs its hive-install)
-//!   hum hive <ref> uninstall forget a hive
-//!   hum bee --list           the bees entered here, and which have nestled
-//!   hum bee enter --hive <h> sign a bee in under a hive (--as <label>); prints its id
-//!   hum bee <id> exit        sign it out (reenter signs it back in)
-//!   hum config               show the paths hum keeps
-//!   hum comb [hive]          show the comb: lifetime measures
-//!   hum thehum <verb>      inspect the persistent chi log
-//!                          (status | tail | range | verify | replay)
-//!   hum update             self-update from latest GitHub release
-//!   hum uninstall          remove service + binary (state preserved)
-//!   hum version            print version
-//!   hum help               print this surface
-//!
-//! A bee is a participant and a hive is its kind; `hives` and `bees`
-//! hold what that means here. A hive ref is the same dialect a bee
-//! advertises as its `source`: a bundled name, a local path, or a github
-//! tree URL. Our own repo maps to the local checkout; a foreign repo is
-//! shallow-cloned to a cache.
-//!
-//! Live peer state lives in the running daemon, which has no
-//! admin-tone RPC yet — `hum ensemble` reads the on-disk files.
-
 mod bees;
 mod hives;
 mod orchfile;
@@ -128,15 +97,17 @@ whose hive is installed. hum starts no process.
         #[arg(help = "Hive to report on (default: every hive)")]
         hive: Option<String>,
     },
-    #[command(about = "Inspect the persistent chi log (thehum).")]
-    #[command(long_about = "Inspect the persistent chi log (thehum).
+    #[command(about = "Hear back the chi log this humd sustains (thehum).")]
+    #[command(long_about = "Hear back the chi log this humd sustains (thehum): every tone its bees
+sounded, every tone it heard from a peer, every tone it sounded itself.
 
-  hum thehum status               dir, file count, seq, snapshot
-  hum thehum tail [-n N]          most recent daily file (default 20)
-  hum thehum range --author <hid> filter by author + seq range
+  hum thehum status                what thehum sustains: day files, tones, chains
+  hum thehum tail [-n N]           the newest sustained tones (default 20)
+  hum thehum range --humd <hid>    one humd's chain, by seq
                    --from <seq> [--to <seq>]
-  hum thehum verify               check hash chain + signatures
-  hum thehum replay               count events by chi kind")]
+  hum thehum verify                recollect: name every gap, repeat and break;
+                                   fail only on a tone whose signature no longer holds
+  hum thehum replay                count the sustained tones, by chi")]
     #[command(verbatim_doc_comment)]
     Thehum {
         #[command(subcommand)]
@@ -203,19 +174,19 @@ Existing entries with the same humd_id are replaced (idempotent).")]
 
 #[derive(Subcommand)]
 enum ThehumVerb {
-    #[command(about = "Print dir, file count, total seq, latest snapshot height + ts")]
+    #[command(about = "Print what thehum sustains: day files, tones, muffled lines, chains")]
     Status,
-    #[command(about = "Tail the most recent daily file as compact JSON, one event per line")]
+    #[command(about = "Print the newest sustained tones as compact JSON, one per line")]
     Tail {
-        #[arg(help = "Number of trailing events to show")]
+        #[arg(help = "Number of trailing tones to show")]
         #[arg(short = 'n', long, default_value_t = 20)]
         n: usize,
     },
-    #[command(about = "Filter events by author hid and seq range")]
+    #[command(about = "Print one humd's chain between two seqs")]
     Range {
-        #[arg(help = "Author humd hid (hex)")]
+        #[arg(help = "The hid of the humd whose chain it is")]
         #[arg(long)]
-        author: String,
+        humd: String,
         #[arg(help = "Inclusive lower bound on seq")]
         #[arg(long)]
         from: u64,
@@ -223,9 +194,9 @@ enum ThehumVerb {
         #[arg(long)]
         to: Option<u64>,
     },
-    #[command(about = "Verify hash chain + signatures across the whole log")]
+    #[command(about = "Recollect the hum: name its gaps, repeats and breaks; fail only on an altered tone")]
     Verify,
-    #[command(about = "Replay the log, counting events by chi kind")]
+    #[command(about = "Count the sustained tones, by chi")]
     Replay,
 }
 
@@ -981,162 +952,182 @@ fn thehum_cmd(verb: ThehumVerb) -> Result<()> {
     match verb {
         ThehumVerb::Status => thehum_status(),
         ThehumVerb::Tail { n } => thehum_tail(n),
-        ThehumVerb::Range { author, from, to } => thehum_range(&author, from, to),
+        ThehumVerb::Range { humd, from, to } => thehum_range(&humd, from, to),
         ThehumVerb::Verify => thehum_verify(),
         ThehumVerb::Replay => thehum_replay(),
     }
 }
 
-fn thehum_ndjson_files(dir: &Path) -> Result<Vec<PathBuf>> {
-    let mut files: Vec<PathBuf> = std::fs::read_dir(dir)
-        .with_context(|| format!("readdir {}", dir.display()))?
-        .filter_map(|e| e.ok())
-        .map(|e| e.path())
-        .filter(|p| p.extension().and_then(|x| x.to_str()) == Some("ndjson"))
-        .collect();
-    files.sort();
-    Ok(files)
+fn thehum_heard_back() -> Result<(PathBuf, thehum::read::HeardBack)> {
+    let dir = hum_paths::thehum_dir();
+    if !dir.exists() {
+        return Ok((dir, thehum::read::HeardBack::default()));
+    }
+    let heard = thehum::read::all(&dir)?;
+    Ok((dir, heard))
 }
 
-fn thehum_load_all(dir: &Path) -> Result<Vec<thehum::Event>> {
-    let mut out = Vec::new();
-    for path in thehum_ndjson_files(dir)? {
-        let content = std::fs::read_to_string(&path)
-            .with_context(|| format!("read {}", path.display()))?;
-        for (i, line) in content.lines().enumerate() {
-            let line = line.trim();
-            if line.is_empty() { continue; }
-            let ev: thehum::Event = serde_json::from_str(line)
-                .with_context(|| format!("{}:{}: malformed event", path.display(), i + 1))?;
-            out.push(ev);
-        }
+fn this_humds_key() -> Result<ed25519_dalek::VerifyingKey> {
+    let key_path = hum_paths::humd_key();
+    let bytes = std::fs::read(&key_path).with_context(|| format!("read {}", key_path.display()))?;
+    let seed: [u8; 32] = bytes
+        .as_slice()
+        .try_into()
+        .map_err(|_| anyhow::anyhow!("humd.key is {} bytes, expected 32", bytes.len()))?;
+    Ok(ed25519_dalek::SigningKey::from_bytes(&seed).verifying_key())
+}
+
+fn humd_of(key: &ed25519_dalek::VerifyingKey) -> String {
+    hum_identity::Hid::from_pubkey(hum_identity::HidPrefix::Humd, &key.to_bytes()).to_hex()
+}
+
+fn print_muffled(muffled: &[thehum::read::Muffled]) {
+    for m in muffled.iter().take(10) {
+        println!("  muffled  {}:{}  {}", m.file, m.line, m.why);
     }
-    Ok(out)
+    if muffled.len() > 10 {
+        println!("  … and {} more muffled line(s)", muffled.len() - 10);
+    }
+}
+
+fn chains_heard(heard: &thehum::read::HeardBack) -> std::collections::BTreeMap<&str, (u64, u64, usize)> {
+    let mut chains: std::collections::BTreeMap<&str, (u64, u64, usize)> = std::collections::BTreeMap::new();
+    for s in &heard.sustained {
+        let (first, last, sustained) = chains.entry(s.humd.as_str()).or_insert((s.seq, s.seq, 0));
+        *first = (*first).min(s.seq);
+        *last = (*last).max(s.seq);
+        *sustained += 1;
+    }
+    chains
 }
 
 fn thehum_status() -> Result<()> {
-    let dir = hum_paths::thehum_dir();
-    if !dir.exists() {
-        println!("thehum dir:    {} (does not exist yet)", dir.display());
-        return Ok(());
-    }
-    let files = thehum_ndjson_files(&dir)?;
-    let seq = std::fs::read(hum_paths::thehum_seq_file(&dir)).ok().and_then(|b| {
-        if b.len() == 8 {
-            let mut a = [0u8; 8];
-            a.copy_from_slice(&b);
-            Some(u64::from_le_bytes(a))
-        } else { None }
-    }).unwrap_or(0);
-
-    let mut latest_height: Option<u64> = None;
-    let mut latest_ts_ms: Option<i64> = None;
-    let events = thehum_load_all(&dir).unwrap_or_default();
-    for e in &events {
-        if e.chi == "snapshot" {
-            latest_height = e.body.get("height").and_then(|v| v.as_u64()).or(latest_height);
-            latest_ts_ms = Some(e.ts_ms);
-        }
-    }
-
+    let (dir, heard) = thehum_heard_back()?;
+    let files = if dir.exists() { thehum::read::day_files(&dir)?.len() } else { 0 };
+    let chains = chains_heard(&heard);
     println!("thehum dir:        {}", dir.display());
-    println!("daily files:       {}", files.len());
-    println!("total seq:         {seq}");
-    match (latest_height, latest_ts_ms) {
-        (Some(h), Some(ts)) => println!("latest snapshot:   height={h} ts_ms={ts} ({})", fmt_ts_ms(ts)),
-        _ => println!("latest snapshot:   (none)"),
+    println!("day files:         {files}");
+    println!("tones sustained:   {}", heard.sustained.len());
+    println!("muffled lines:     {}", heard.muffled.len());
+    println!("chains:            {}", chains.len());
+    for (humd, (first, last, sustained)) in &chains {
+        println!("  {humd}  seq {first}..{last}  {sustained} sustained");
+    }
+    if let Some(s) = heard.sustained.iter().max_by_key(|s| s.ts_ms) {
+        println!("newest tone:       {} seq {} at {}", s.chi(), s.seq, fmt_ts_ms(s.ts_ms));
     }
     Ok(())
 }
 
 fn thehum_tail(n: usize) -> Result<()> {
     let dir = hum_paths::thehum_dir();
-    let files = thehum_ndjson_files(&dir)?;
+    let files = if dir.exists() { thehum::read::day_files(&dir)? } else { Vec::new() };
     let Some(last) = files.last() else {
-        println!("(no ndjson files in {})", dir.display());
+        println!("(no day files in {})", dir.display());
         return Ok(());
     };
-    let content = std::fs::read_to_string(last)
-        .with_context(|| format!("read {}", last.display()))?;
-    let lines: Vec<&str> = content.lines().filter(|l| !l.trim().is_empty()).collect();
-    let start = lines.len().saturating_sub(n);
-    for line in &lines[start..] {
-        match serde_json::from_str::<thehum::Event>(line) {
-            Ok(ev) => println!("{}", serde_json::to_string(&ev).unwrap_or_else(|_| (*line).to_string())),
-            Err(_) => println!("{line}"),
-        }
+    let heard = thehum::read::one_day(last);
+    let start = heard.sustained.len().saturating_sub(n);
+    for s in &heard.sustained[start..] {
+        println!("{}", serde_json::to_string(s)?);
     }
+    print_muffled(&heard.muffled);
     Ok(())
 }
 
-fn thehum_range(author: &str, from: u64, to: Option<u64>) -> Result<()> {
-    let dir = hum_paths::thehum_dir();
-    let events = thehum_load_all(&dir)?;
-    let mut matched: Vec<&thehum::Event> = events.iter()
-        .filter(|e| e.author == author && e.seq >= from && to.map(|hi| e.seq <= hi).unwrap_or(true))
+fn thehum_range(humd: &str, from: u64, to: Option<u64>) -> Result<()> {
+    let (_, heard) = thehum_heard_back()?;
+    let mut matched: Vec<&thehum::Sustained> = heard
+        .sustained
+        .iter()
+        .filter(|s| s.humd == humd && s.seq >= from && to.is_none_or(|hi| s.seq <= hi))
         .collect();
-    matched.sort_by_key(|e| e.seq);
+    matched.sort_by_key(|s| s.seq);
     if matched.is_empty() {
-        println!("(no events matching author={author} from={from}{})",
+        println!("(no tones sustained by humd={humd} from={from}{})",
             to.map(|t| format!(" to={t}")).unwrap_or_default());
         return Ok(());
     }
-    println!("  {:>8}  {:<10}  {:<13}  {}", "SEQ", "CHI", "TS_MS", "RID");
-    for e in &matched {
-        println!("  {:>8}  {:<10}  {:<13}  {}", e.seq, e.chi, e.ts_ms, e.rid);
+    println!("  {:>8}  {:<14}  {:<13}  {}", "SEQ", "CHI", "TS_MS", "BEE");
+    for s in &matched {
+        println!("  {:>8}  {:<14}  {:<13}  {}", s.seq, s.chi(), s.ts_ms, s.bee.as_deref().unwrap_or("-"));
     }
-    println!("\n{} event(s).", matched.len());
+    println!("\n{} tone(s).", matched.len());
     Ok(())
 }
 
+fn spans(spans: &[(u64, u64)]) -> String {
+    let shown: Vec<String> = spans
+        .iter()
+        .take(6)
+        .map(|(a, b)| if a == b { a.to_string() } else { format!("{a}..{b}") })
+        .collect();
+    let more = spans.len().saturating_sub(6);
+    if more > 0 { format!("{} … +{more}", shown.join(", ")) } else { shown.join(", ") }
+}
+
+fn seqs(seqs: &[u64]) -> String {
+    let shown: Vec<String> = seqs.iter().take(8).map(u64::to_string).collect();
+    let more = seqs.len().saturating_sub(8);
+    if more > 0 { format!("{} … +{more}", shown.join(", ")) } else { shown.join(", ") }
+}
+
 fn thehum_verify() -> Result<()> {
-    let dir = hum_paths::thehum_dir();
-    let mut events = thehum_load_all(&dir)?;
-    events.sort_by_key(|e| (e.author.clone(), e.seq));
-    if events.is_empty() {
-        println!("OK (empty log)");
+    let (_, heard) = thehum_heard_back()?;
+    if heard.sustained.is_empty() && heard.muffled.is_empty() {
+        println!("nothing sustained yet");
         return Ok(());
     }
+    let key = this_humds_key()?;
+    let keys = std::collections::HashMap::from([(humd_of(&key), key)]);
+    let recalled = thehum::recollect(&heard, &keys);
 
-    let key_path = hum_paths::humd_key();
-    let bytes = std::fs::read(&key_path)
-        .with_context(|| format!("read {}", key_path.display()))?;
-    if bytes.len() != 32 {
-        anyhow::bail!("humd.key is {} bytes, expected 32", bytes.len());
+    for (humd, chain) in &recalled.chains {
+        let checked = if chain.signatures_checked { "signatures checked" } else { "no key here: signatures not checked" };
+        println!("chain of {humd}");
+        println!("  seq {}..{}, {} sustained, {checked}", chain.first, chain.last, chain.sustained);
+        if !chain.gaps.is_empty() {
+            println!("  gaps     {} — not sustained here: {}", chain.gaps.len(), spans(&chain.gaps));
+        }
+        if !chain.repeats.is_empty() {
+            println!("  repeats  {} — a seq sustained twice: {}", chain.repeats.len(), seqs(&chain.repeats));
+        }
+        if !chain.breaks.is_empty() {
+            println!("  breaks   {} — not following the tone before: {}", chain.breaks.len(), seqs(&chain.breaks));
+        }
+        if !chain.altered.is_empty() {
+            println!("  ALTERED  {} — the signature no longer holds: {}", chain.altered.len(), seqs(&chain.altered));
+        }
+        if chain.is_whole() {
+            println!("  whole");
+        }
     }
-    let mut seed = [0u8; 32];
-    seed.copy_from_slice(&bytes);
-    let signing = ed25519_dalek::SigningKey::from_bytes(&seed);
-    let pubkey = signing.verifying_key();
+    if !recalled.muffled.is_empty() {
+        println!("muffled lines {}", recalled.muffled.len());
+        print_muffled(&recalled.muffled);
+    }
 
-    match thehum::read::verify_chain(&events, &pubkey) {
-        Ok(()) => {
-            println!("OK ({} events verified)", events.len());
-            Ok(())
-        }
-        Err(e) => {
-            println!("VIOLATION: {e}");
-            Err(e)
-        }
+    let altered = recalled.altered().count();
+    if altered > 0 {
+        anyhow::bail!("{altered} tone(s) altered since their humd signed them");
     }
+    println!("{}", if recalled.is_whole() { "whole" } else { "recollected, with what is missing named above" });
+    Ok(())
 }
 
 fn thehum_replay() -> Result<()> {
     use std::collections::BTreeMap;
-    let dir = hum_paths::thehum_dir();
-    let mut events = thehum_load_all(&dir)?;
-    events.sort_by_key(|e| (e.author.clone(), e.seq));
-
-    let mut counts: BTreeMap<String, u64> = BTreeMap::new();
-    for e in &events {
-        *counts.entry(e.chi.clone()).or_default() += 1;
+    let (_, heard) = thehum_heard_back()?;
+    let mut counts: BTreeMap<&str, u64> = BTreeMap::new();
+    for s in &heard.sustained {
+        *counts.entry(s.chi()).or_default() += 1;
     }
-
     println!("  {:<16}  {}", "CHI", "COUNT");
     for (chi, n) in &counts {
         println!("  {:<16}  {}", chi, n);
     }
-    println!("\n{} event(s) across {} kind(s).", events.len(), counts.len());
+    println!("\n{} tone(s) across {} kind(s); {} muffled line(s).",
+        heard.sustained.len(), counts.len(), heard.muffled.len());
     Ok(())
 }
 

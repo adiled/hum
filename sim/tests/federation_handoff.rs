@@ -1,7 +1,3 @@
-//! Federation handoff.
-//!
-//! The prose spec is [`scenarios/federation-handoff.md`](../../../scenarios/federation-handoff.md).
-
 use std::time::Duration;
 
 use ensemble::HumdKey;

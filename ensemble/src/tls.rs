@@ -1,18 +1,3 @@
-//! TLS-over-TCP transport for the ensemble. Sibling of [`crate::tcp`]:
-//! same framing, same contracts, wrapped in a [`tokio_rustls::TlsStream`].
-//!
-//! Trust model: pinned fingerprints, no CA, no chain, no SNI, no expiry.
-//! The dialer accepts exactly one cert — the SHA-256 of its DER bytes
-//! written down out of band in `peers.json`. See [`PinnedFingerprintVerifier`].
-//!
-//! Two consequences of pinning rather than chaining. SNI is never
-//! checked, so the connector is given a syntactically valid
-//! `ServerName` it does not look at — the fingerprint match is the only
-//! check that matters. And the handshake signature is not verified
-//! against a chain, because the pin already binds the connection to the
-//! exact cert holder; rustls still checks the transcript against the
-//! cert's own public key.
-
 use std::net::SocketAddr;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};

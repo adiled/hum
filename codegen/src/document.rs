@@ -1,14 +1,3 @@
-//! THRUM.md's generated regions, read out of the thrum as Markdown.
-//!
-//! THRUM.md is prose, hand-written, with regions between
-//! `<!-- thrum: NAME -->` and `<!-- /thrum -->` that codegen fills from
-//! `hum.thrum`: the envelope, the range, the roles, each chi, the
-//! shapes, the kinds, the patterns and the advisories. `fill` rewrites
-//! what lies between the markers and leaves every other line as it was,
-//! so the prose stays the document's and the tables stay the file's.
-//! Every region must appear exactly once, so nothing the file declares
-//! goes unsaid, and `--check` holds the document to the file.
-
 use std::fs;
 use std::path::Path;
 

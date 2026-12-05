@@ -1,10 +1,3 @@
-//! eggs-on-the-hum — the role-distributed bloom.
-//!
-//! The prose spec is [`scenarios/eggs-on-the-hum.md`](../../../scenarios/eggs-on-the-hum.md).
-//! A forager on the laptop opens a bloom that builds on the workstation;
-//! the nurse that grows it is on the server; the phone watches. The
-//! nurse's `bash` crosses to the workstation's builder and comes back.
-
 use std::sync::Arc;
 use std::time::Duration;
 

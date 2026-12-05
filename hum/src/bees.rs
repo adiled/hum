@@ -1,13 +1,3 @@
-//! Bees: the participants a humd hears from.
-//!
-//! hum starts no bee. A hive enters one, minting its key and signing it
-//! in under the hive by a label of its choosing when it wants to find the
-//! same bee again, and whatever acts as that bee signs its hello with the
-//! key. Exiting signs it out; humd refuses its next hello.
-//!
-//! What humd advised a bee (THRUM.md, Advisories) is listed with it, and
-//! `hum doctor` says what each advisory means.
-
 use anyhow::{Result, bail};
 use hum_identity::Hid;
 use serde_json::Value;

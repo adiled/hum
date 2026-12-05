@@ -1,36 +1,3 @@
-//! thrumd — the NDJSON unix-socket server.
-//!
-//! One listener, many breaths. Each connected bee gets a `Reach`: a
-//! client id, an outbound channel, and the sids it holds. Tones
-//! arrive line-delimited over the socket; we validate the envelope (chi
-//! must be a non-empty string), check for dusk, refuse all but a hello
-//! until a breath admits the client, auto-echo on receipt, then hand the
-//! tone to the caller's `ToneSink`. `inject_tone` is the in-process way
-//! in, for the ensemble, whose peers are admitted by their own signed
-//! hello, and for simulators.
-//!
-//! Outbound: callers reach in via `thrum_to(client_id, tone)` or
-//! `thrum_broadcast(sid, tone)` — both are sync, lock-and-send, no await.
-//! A broadcast reaches only the connections holding the sid, those that
-//! prompted or attached under it; a sid no connection holds reaches no
-//! one. The per-connection writer task drains the channel and writes to
-//! the socket; back-pressure is bounded by the channel's capacity.
-//!
-//! Delivery respects the chi scope a client declared in its hello. A
-//! client that declared nothing accepts every chi — see
-//! [`registry::Reach::accepts_chi`].
-//!
-//! The envelope is loose here: `chi` must be a present, non-empty
-//! string, and the body is whatever JSON the sender packed in. Handlers
-//! deserialize into typed shapes from thrum-core when they want.
-//!
-//! [`ToneSink::forget`] fires when a client's connection drops, with the
-//! sids it held. The sink should release per-client state keyed by
-//! `client_id` — humd evicts the bee's manifest there, so its tools stop
-//! being advertised the instant it disconnects rather than lingering
-//! until a same-hid re-hello — and what each sid held once no connection
-//! holds it.
-
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -73,6 +40,8 @@ struct ThrumInner {
     clients: RwLock<registry::Registry>,
     sink: RwLock<Option<Arc<dyn ToneSink>>>,
     audit: Arc<audit::Audit>,
+    log: RwLock<Option<Arc<thehum::TheHum>>>,
+    humd: RwLock<Option<String>>,
 }
 
 impl Thrum {
@@ -82,12 +51,41 @@ impl Thrum {
                 clients: RwLock::new(registry::Registry::new()),
                 sink: RwLock::new(None),
                 audit: Arc::default(),
+                log: RwLock::new(None),
+                humd: RwLock::new(None),
             }),
         }
     }
 
     pub fn set_sink(&self, sink: Arc<dyn ToneSink>) {
         *self.inner.sink.write() = Some(sink);
+    }
+
+    pub fn sustain_every_tone_in(&self, log: Arc<thehum::TheHum>) {
+        *self.inner.log.write() = Some(log);
+    }
+
+    pub fn sound_as(&self, humd: String) {
+        *self.inner.humd.write() = Some(humd);
+    }
+
+    pub fn sustain(&self, tone: &Value) {
+        if let Some(log) = self.inner.log.read().as_ref() {
+            log.sustain(tone);
+        }
+    }
+
+    pub fn sustain_from(&self, bee: &str, tone: &Value) {
+        if let Some(log) = self.inner.log.read().as_ref() {
+            log.sustain_from(bee, tone);
+        }
+    }
+
+    fn sounded_by_this_humd(&self, mut tone: Tone) -> Tone {
+        if let (Some(humd), Some(fields)) = (self.inner.humd.read().as_ref(), tone.as_object_mut()) {
+            fields.insert("from".into(), json!(humd));
+        }
+        tone
     }
 
     pub fn set_wire_check(&self, mode: WireCheck) {
@@ -116,38 +114,45 @@ impl Thrum {
 
     pub fn thrum_to(&self, client_id: &str, tone: Tone) {
         let reg = self.inner.clients.read();
-        if let Some(reach) = reg.get(client_id) {
-            let chi = chi_of(&tone).unwrap_or("?").to_string();
-            if reach.send(tone).is_err() {
-                trace!(client_id = %short(client_id), chi = %chi, "thrum.send.dropped");
-            }
-        } else {
-            trace!(client_id = %short(client_id), "thrum.send.unknown-client");
+        match reg.get(client_id) {
+            Some(reach) => deliver_or_say_dropped(reach, tone),
+            None => trace!(client_id = %short(client_id), "thrum.send.unknown-client"),
         }
     }
 
-    pub fn thrum_broadcast(&self, sid: &str, mut tone: Tone) {
-        let sigil = thrum_core::sigil(sid);
-        if let Some(obj) = tone.as_object_mut() {
-            obj.entry("sid").or_insert(json!(sid));
-            obj.entry("sigil").or_insert(json!(sigil));
-            obj.insert("from".into(), json!("daemon"));
-        }
+    pub fn sound_to(&self, client_id: &str, tone: Tone) {
+        let tone = self.sounded_by_this_humd(tone);
+        self.sustain(&tone);
+        self.thrum_to(client_id, tone);
+    }
+
+    pub(crate) fn sound_on(&self, reach: &Reach, tone: Tone) {
+        let tone = self.sounded_by_this_humd(tone);
+        self.sustain(&tone);
+        deliver_or_say_dropped(reach, tone);
+    }
+
+    pub fn thrum_broadcast(&self, sid: &str, tone: Tone) {
+        self.deliver_to_holders_of(sid, addressed_to_holders_of(sid, tone));
+    }
+
+    pub fn sound_broadcast(&self, sid: &str, tone: Tone) {
+        let tone = self.sounded_by_this_humd(addressed_to_holders_of(sid, tone));
+        self.sustain(&tone);
+        self.deliver_to_holders_of(sid, tone);
+    }
+
+    fn deliver_to_holders_of(&self, sid: &str, tone: Tone) {
         let chi = chi_of(&tone).unwrap_or("").to_string();
         let reg = self.inner.clients.read();
         let mut sent = false;
         for reach in reg.iter() {
             if reach.holds(sid) && reach.accepts_chi(&chi) {
-                let _ = reach.send(tone.clone());
+                deliver_or_say_dropped(reach, tone.clone());
                 sent = true;
             }
         }
-        trace!(
-            sid = %sid,
-            chi = %chi_of(&tone).unwrap_or("?"),
-            sent,
-            "thrum.broadcast"
-        );
+        trace!(sid = %sid, chi = %chi, sent, "thrum.broadcast");
     }
 
     pub fn thrum_all(&self, tone: Tone) {
@@ -155,7 +160,7 @@ impl Thrum {
         let reg = self.inner.clients.read();
         for reach in reg.iter() {
             if reach.accepts_chi(&chi) {
-                let _ = reach.send(tone.clone());
+                deliver_or_say_dropped(reach, tone.clone());
             }
         }
     }
@@ -233,6 +238,25 @@ impl Thrum {
         } else {
             trace!(client_id = %short(client_id), "thrum.inject.no-sink");
         }
+    }
+}
+
+fn addressed_to_holders_of(sid: &str, mut tone: Tone) -> Tone {
+    if let Some(obj) = tone.as_object_mut() {
+        obj.entry("sid").or_insert(json!(sid));
+        obj.entry("sigil").or_insert(json!(thrum_core::sigil(sid)));
+    }
+    tone
+}
+
+fn deliver_or_say_dropped(reach: &Reach, tone: Tone) {
+    let chi = chi_of(&tone).unwrap_or("?").to_string();
+    if reach.send(tone).is_err() {
+        warn!(
+            client_id = %short(&reach.client_id),
+            chi = %chi,
+            "thrum.send.dropped — the bee's queue is full or closed; this tone never reached it"
+        );
     }
 }
 
@@ -324,7 +348,6 @@ pub(crate) fn tone_is_dusk(tone: &Value) -> bool {
 pub fn breath_tone(sigils: Value) -> Tone {
     json!({
         "chi": "breath",
-        "from": "daemon",
         "sigils": sigils,
         "protoVersion": THRUM_VERSION,
     })
