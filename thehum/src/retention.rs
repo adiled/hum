@@ -5,8 +5,8 @@ use crate::{RetentionMode, TheHum, read};
 
 #[derive(Debug, Clone, Default)]
 pub struct RetentionReport {
-    pub removed_files: u32,
-    pub kept_files: u32,
+    pub days_let_go: u32,
+    pub days_sustained: u32,
 }
 
 impl TheHum {
@@ -30,9 +30,9 @@ impl TheHum {
             };
             if day < cutoff {
                 std::fs::remove_file(&path).with_context(|| format!("remove {}", path.display()))?;
-                report.removed_files += 1;
+                report.days_let_go += 1;
             } else {
-                report.kept_files += 1;
+                report.days_sustained += 1;
             }
         }
         Ok(report)
@@ -61,7 +61,7 @@ mod tests {
     #[test]
     fn archive_holds_every_day() {
         let (_tmp, t) = with_days(RetentionMode::Archive);
-        assert_eq!(t.enforce_retention().unwrap().removed_files, 0);
+        assert_eq!(t.enforce_retention().unwrap().days_let_go, 0);
         assert_eq!(read::day_files(t.dir()).unwrap().len(), 3);
     }
 
@@ -69,6 +69,6 @@ mod tests {
     fn rolling_lets_go_of_old_days() {
         let (_tmp, t) = with_days(RetentionMode::Rolling);
         let r = t.enforce_retention().unwrap();
-        assert_eq!((r.removed_files, r.kept_files), (2, 1));
+        assert_eq!((r.days_let_go, r.days_sustained), (2, 1));
     }
 }

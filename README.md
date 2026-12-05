@@ -68,7 +68,7 @@ Refer to hum.schema.json
 | **Multi-party gamification** | ✅ (multiple nestlers per bloom via `observers[sid]` roster) | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | **Distributed orchestration** | ✅ (`Ensemble` gossip + `Kad` + headroom-aware routing to nurses with room) | ❌ (static routes) | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | **Zero-trust access control** | ❌ (high-trust by design: a signed peer is a full peer; bees are revoked by hid) | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| **Agent-human consensus** | ❌ (each humd keeps its own signed, hash-chained `thehum`; nothing is agreed on) | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| **Agent-human consensus** | ❌ (each humd sustains its own signed, hash-chained `thehum`; nothing is agreed on) | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 
 **Bottom line:** routers proxy; hum composes. Each hum hive is a sovereign capability, inference, tool use, payment, UX, that gossips into the ensemble. An LLM gateway routes requests; hum routes *biodiverse primitives* into a harmonized flow.
 

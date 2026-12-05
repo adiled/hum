@@ -3,34 +3,34 @@ use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result};
 
-use crate::{Event, Hash32, PubKey, Seq, TheHum, canon, sign};
+use crate::{Hash32, PubKey, Seq, Sustained, TheHum, canon, sign};
 
 #[derive(Debug, Default)]
-pub struct Held {
-    pub events: Vec<Event>,
-    pub unreadable: Vec<Unreadable>,
+pub struct HeardBack {
+    pub sustained: Vec<Sustained>,
+    pub muffled: Vec<Muffled>,
 }
 
 #[derive(Debug, Clone)]
-pub struct Unreadable {
+pub struct Muffled {
     pub file: String,
     pub line: usize,
     pub why: String,
 }
 
 impl TheHum {
-    pub fn range(&self, author: &str, first: Seq) -> Result<Vec<Event>> {
-        let mut events = read_all_held(self.dir())?.events;
-        events.retain(|e| e.author == author && e.seq >= first);
-        events.sort_by_key(|e| e.seq);
-        Ok(events)
+    pub fn range(&self, humd: &str, first: Seq) -> Result<Vec<Sustained>> {
+        let mut sustained = all(self.dir())?.sustained;
+        sustained.retain(|s| s.humd == humd && s.seq >= first);
+        sustained.sort_by_key(|s| s.seq);
+        Ok(sustained)
     }
 
-    pub fn replay<F: FnMut(&Event)>(&self, mut handler: F) -> Result<()> {
-        let mut events = read_all_held(self.dir())?.events;
-        events.sort_by(|a, b| (&a.author, a.seq).cmp(&(&b.author, b.seq)));
-        for e in &events {
-            handler(e);
+    pub fn replay<F: FnMut(&Sustained)>(&self, mut handler: F) -> Result<()> {
+        let mut sustained = all(self.dir())?.sustained;
+        sustained.sort_by(|a, b| (&a.humd, a.seq).cmp(&(&b.humd, b.seq)));
+        for s in &sustained {
+            handler(s);
         }
         Ok(())
     }
@@ -47,18 +47,18 @@ pub fn day_files(dir: &Path) -> Result<Vec<PathBuf>> {
     Ok(files)
 }
 
-pub fn read_all_held(dir: &Path) -> Result<Held> {
-    let mut held = Held::default();
+pub fn all(dir: &Path) -> Result<HeardBack> {
+    let mut heard = HeardBack::default();
     for path in day_files(dir)? {
-        let file = read_day_file(&path);
-        held.events.extend(file.events);
-        held.unreadable.extend(file.unreadable);
+        let day = one_day(&path);
+        heard.sustained.extend(day.sustained);
+        heard.muffled.extend(day.muffled);
     }
-    Ok(held)
+    Ok(heard)
 }
 
-pub fn read_day_file(path: &Path) -> Held {
-    let mut held = Held::default();
+pub fn one_day(path: &Path) -> HeardBack {
+    let mut heard = HeardBack::default();
     let name = path
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())
@@ -66,40 +66,40 @@ pub fn read_day_file(path: &Path) -> Held {
     let content = match std::fs::read_to_string(path) {
         Ok(c) => c,
         Err(e) => {
-            held.unreadable.push(Unreadable { file: name, line: 0, why: e.to_string() });
-            return held;
+            heard.muffled.push(Muffled { file: name, line: 0, why: e.to_string() });
+            return heard;
         }
     };
     for (at, line) in content.lines().enumerate() {
         if line.trim().is_empty() {
             continue;
         }
-        for event in every_event_on_the_line(line) {
-            match event {
-                Ok(e) => held.events.push(e),
+        for read in every_tone_on_the_line(line) {
+            match read {
+                Ok(s) => heard.sustained.push(s),
                 Err(e) => {
-                    held.unreadable.push(Unreadable { file: name.clone(), line: at + 1, why: e.to_string() });
+                    heard.muffled.push(Muffled { file: name.clone(), line: at + 1, why: e.to_string() });
                     break;
                 }
             }
         }
     }
-    held
+    heard
 }
 
-fn every_event_on_the_line(line: &str) -> impl Iterator<Item = serde_json::Result<Event>> + '_ {
-    serde_json::Deserializer::from_str(line).into_iter::<Event>()
+fn every_tone_on_the_line(line: &str) -> impl Iterator<Item = serde_json::Result<Sustained>> + '_ {
+    serde_json::Deserializer::from_str(line).into_iter::<Sustained>()
 }
 
 #[derive(Debug, Default)]
 pub struct Recollection {
-    pub unreadable: Vec<Unreadable>,
+    pub muffled: Vec<Muffled>,
     pub chains: BTreeMap<String, Chain>,
 }
 
 #[derive(Debug, Default)]
 pub struct Chain {
-    pub kept: usize,
+    pub sustained: usize,
     pub first: Seq,
     pub last: Seq,
     pub gaps: Vec<(Seq, Seq)>,
@@ -119,44 +119,44 @@ impl Recollection {
     pub fn altered(&self) -> impl Iterator<Item = (&str, Seq)> {
         self.chains
             .iter()
-            .flat_map(|(author, chain)| chain.altered.iter().map(move |seq| (author.as_str(), *seq)))
+            .flat_map(|(humd, chain)| chain.altered.iter().map(move |seq| (humd.as_str(), *seq)))
     }
 
     pub fn is_whole(&self) -> bool {
-        self.unreadable.is_empty() && self.chains.values().all(Chain::is_whole)
+        self.muffled.is_empty() && self.chains.values().all(Chain::is_whole)
     }
 }
 
-pub fn recollect(held: &Held, keys: &HashMap<String, PubKey>) -> Recollection {
-    let mut by_author: BTreeMap<&str, Vec<&Event>> = BTreeMap::new();
-    for e in &held.events {
-        by_author.entry(e.author.as_str()).or_default().push(e);
+pub fn recollect(heard: &HeardBack, keys: &HashMap<String, PubKey>) -> Recollection {
+    let mut by_humd: BTreeMap<&str, Vec<&Sustained>> = BTreeMap::new();
+    for s in &heard.sustained {
+        by_humd.entry(s.humd.as_str()).or_default().push(s);
     }
-    let chains = by_author
+    let chains = by_humd
         .into_iter()
-        .map(|(author, events)| (author.to_string(), chain_as_held(events, keys.get(author))))
+        .map(|(humd, sustained)| (humd.to_string(), chain_as_heard(sustained, keys.get(humd))))
         .collect();
-    Recollection { unreadable: held.unreadable.clone(), chains }
+    Recollection { muffled: heard.muffled.clone(), chains }
 }
 
-fn chain_as_held(mut events: Vec<&Event>, key: Option<&PubKey>) -> Chain {
-    events.sort_by_key(|e| e.seq);
+fn chain_as_heard(mut sustained: Vec<&Sustained>, key: Option<&PubKey>) -> Chain {
+    sustained.sort_by_key(|s| s.seq);
     let mut chain = Chain {
-        kept: events.len(),
-        first: events.first().map(|e| e.seq).unwrap_or(0),
-        last: events.last().map(|e| e.seq).unwrap_or(0),
+        sustained: sustained.len(),
+        first: sustained.first().map(|s| s.seq).unwrap_or(0),
+        last: sustained.last().map(|s| s.seq).unwrap_or(0),
         signatures_checked: key.is_some(),
         ..Default::default()
     };
     let mut hashes_at: BTreeMap<Seq, Vec<Hash32>> = BTreeMap::new();
-    for e in &events {
-        let canonical = canon::canonical_bytes_of(e);
+    for s in &sustained {
+        let canonical = canon::canonical_bytes_of(s);
         if let Some(key) = key
-            && sign::verify_canonical(key, &canonical, &e.sig).is_err()
+            && sign::verify_canonical(key, &canonical, &s.sig).is_err()
         {
-            chain.altered.push(e.seq);
+            chain.altered.push(s.seq);
         }
-        hashes_at.entry(e.seq).or_default().push(sign::hash256(&canonical));
+        hashes_at.entry(s.seq).or_default().push(sign::hash256(&canonical));
     }
     if chain.first > 1 {
         chain.gaps.push((1, chain.first - 1));
@@ -171,16 +171,16 @@ fn chain_as_held(mut events: Vec<&Event>, key: Option<&PubKey>) -> Chain {
         }
         expected = seq + 1;
     }
-    for e in &events {
-        let follows = match e.seq {
-            1 => e.prev_hash == hex::encode([0u8; 32]),
+    for s in &sustained {
+        let follows = match s.seq {
+            1 => s.prev_hash == hex::encode([0u8; 32]),
             seq => match hashes_at.get(&(seq - 1)) {
-                Some(before) => before.iter().any(|h| hex::encode(h) == e.prev_hash),
+                Some(before) => before.iter().any(|h| hex::encode(h) == s.prev_hash),
                 None => true,
             },
         };
         if !follows {
-            chain.breaks.push(e.seq);
+            chain.breaks.push(s.seq);
         }
     }
     chain
@@ -200,65 +200,65 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn replay_visits_events_in_chain_order() {
+    async fn replay_visits_tones_in_chain_order() {
         let tmp = TempDir::new().unwrap();
         let t = TheHum::open(tmp.path(), SigningKey::generate(&mut OsRng), Config::default()).unwrap();
         for n in 1..=5 {
-            t.kept(&tone(n)).await.unwrap();
+            t.sustained(&tone(n)).await.unwrap();
         }
         let mut seen = Vec::new();
         t.replay(|e| seen.push(e.seq)).unwrap();
         assert_eq!(seen, vec![1, 2, 3, 4, 5]);
-        assert_eq!(t.range(t.author(), 3).unwrap().iter().map(|e| e.seq).collect::<Vec<_>>(), vec![3, 4, 5]);
+        assert_eq!(t.range(t.humd(), 3).unwrap().iter().map(|s| s.seq).collect::<Vec<_>>(), vec![3, 4, 5]);
     }
 
     #[tokio::test]
-    async fn a_missing_event_is_a_gap_and_an_altered_one_the_only_violation() {
+    async fn a_missing_tone_is_a_gap_and_an_altered_one_the_only_violation() {
         let tmp = TempDir::new().unwrap();
         let key = SigningKey::generate(&mut OsRng);
-        let author = {
+        let humd = {
             let t = TheHum::open(tmp.path(), key.clone(), Config::default()).unwrap();
             for n in 1..=4 {
-                t.kept(&tone(n)).await.unwrap();
+                t.sustained(&tone(n)).await.unwrap();
             }
-            t.author().to_string()
+            t.humd().to_string()
         };
         let path = day_files(tmp.path()).unwrap().pop().unwrap();
         let lines: Vec<String> = std::fs::read_to_string(&path).unwrap().lines().map(String::from).collect();
         let mut third: serde_json::Value = serde_json::from_str(&lines[2]).unwrap();
-        third["body"]["n"] = json!(999);
-        let kept = [lines[0].clone(), serde_json::to_string(&third).unwrap(), lines[3].clone()];
-        std::fs::write(&path, kept.join("\n") + "\n").unwrap();
+        third["tone"]["n"] = json!(999);
+        let left = [lines[0].clone(), serde_json::to_string(&third).unwrap(), lines[3].clone()];
+        std::fs::write(&path, left.join("\n") + "\n").unwrap();
 
-        let keys = HashMap::from([(author.clone(), key.verifying_key())]);
-        let chain = &recollect(&read_all_held(tmp.path()).unwrap(), &keys).chains[&author];
-        assert_eq!(chain.gaps, vec![(2, 2)], "a removed event is a gap");
-        assert_eq!(chain.altered, vec![3], "a changed event is a change");
-        assert_eq!(chain.breaks, vec![4], "the event after a changed one no longer follows it");
+        let keys = HashMap::from([(humd.clone(), key.verifying_key())]);
+        let chain = &recollect(&all(tmp.path()).unwrap(), &keys).chains[&humd];
+        assert_eq!(chain.gaps, vec![(2, 2)], "a removed tone is a gap");
+        assert_eq!(chain.altered, vec![3], "a changed tone is altered");
+        assert_eq!(chain.breaks, vec![4], "the tone after a changed one no longer follows it");
     }
 
     #[tokio::test]
-    async fn without_its_authors_key_a_chain_is_recollected_unchecked() {
+    async fn without_its_humds_key_a_chain_is_recollected_unchecked() {
         let tmp = TempDir::new().unwrap();
         let t = TheHum::open(tmp.path(), SigningKey::generate(&mut OsRng), Config::default()).unwrap();
-        t.kept(&tone(1)).await.unwrap();
-        let chain = &recollect(&read_all_held(tmp.path()).unwrap(), &HashMap::new()).chains[t.author()];
+        t.sustained(&tone(1)).await.unwrap();
+        let chain = &recollect(&all(tmp.path()).unwrap(), &HashMap::new()).chains[t.humd()];
         assert!(!chain.signatures_checked);
         assert!(chain.is_whole());
     }
 
     #[test]
-    fn two_events_on_one_line_are_both_read() {
+    fn two_tones_glued_on_one_line_are_both_read() {
         let tmp = TempDir::new().unwrap();
         let path = tmp.path().join("2026-10-24.ndjson");
-        let event = |seq: u64| {
-            json!({"chi": "hello", "rid": HumId::mint().to_string(), "body": {}, "author": "humd_a",
-                   "seq": seq, "ts_ms": 0, "prev_hash": "00", "sig": ""})
+        let sustained = |seq: u64| {
+            json!({"humd": "humd_a", "seq": seq, "ts_ms": 0, "tone": {"chi": "hello", "rid": HumId::mint().to_string()},
+                   "prev_hash": "00", "sig": ""})
         };
-        std::fs::write(&path, format!("{}{}\n\n{{\"chi\":\n", event(1), event(2))).unwrap();
-        let held = read_day_file(&path);
-        assert_eq!(held.events.iter().map(|e| e.seq).collect::<Vec<_>>(), vec![1, 2]);
-        assert_eq!(held.unreadable.len(), 1);
-        assert_eq!(held.unreadable[0].line, 3);
+        std::fs::write(&path, format!("{}{}\n\n{{\"humd\":\n", sustained(1), sustained(2))).unwrap();
+        let heard = one_day(&path);
+        assert_eq!(heard.sustained.iter().map(|s| s.seq).collect::<Vec<_>>(), vec![1, 2]);
+        assert_eq!(heard.muffled.len(), 1);
+        assert_eq!(heard.muffled[0].line, 3);
     }
 }

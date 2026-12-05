@@ -41,6 +41,7 @@ struct ThrumInner {
     sink: RwLock<Option<Arc<dyn ToneSink>>>,
     audit: Arc<audit::Audit>,
     log: RwLock<Option<Arc<thehum::TheHum>>>,
+    humd: RwLock<Option<String>>,
 }
 
 impl Thrum {
@@ -51,6 +52,7 @@ impl Thrum {
                 sink: RwLock::new(None),
                 audit: Arc::default(),
                 log: RwLock::new(None),
+                humd: RwLock::new(None),
             }),
         }
     }
@@ -59,20 +61,31 @@ impl Thrum {
         *self.inner.sink.write() = Some(sink);
     }
 
-    pub fn keep_every_tone_in(&self, log: Arc<thehum::TheHum>) {
+    pub fn sustain_every_tone_in(&self, log: Arc<thehum::TheHum>) {
         *self.inner.log.write() = Some(log);
     }
 
-    pub fn keep(&self, tone: &Value) {
+    pub fn sound_as(&self, humd: String) {
+        *self.inner.humd.write() = Some(humd);
+    }
+
+    pub fn sustain(&self, tone: &Value) {
         if let Some(log) = self.inner.log.read().as_ref() {
-            log.keep(tone);
+            log.sustain(tone);
         }
     }
 
-    pub fn keep_from(&self, bee: &str, tone: &Value) {
+    pub fn sustain_from(&self, bee: &str, tone: &Value) {
         if let Some(log) = self.inner.log.read().as_ref() {
-            log.keep_from(bee, tone);
+            log.sustain_from(bee, tone);
         }
+    }
+
+    fn sounded_by_this_humd(&self, mut tone: Tone) -> Tone {
+        if let (Some(humd), Some(fields)) = (self.inner.humd.read().as_ref(), tone.as_object_mut()) {
+            fields.insert("from".into(), json!(humd));
+        }
+        tone
     }
 
     pub fn set_wire_check(&self, mode: WireCheck) {
@@ -108,12 +121,14 @@ impl Thrum {
     }
 
     pub fn sound_to(&self, client_id: &str, tone: Tone) {
-        self.keep(&tone);
+        let tone = self.sounded_by_this_humd(tone);
+        self.sustain(&tone);
         self.thrum_to(client_id, tone);
     }
 
     pub(crate) fn sound_on(&self, reach: &Reach, tone: Tone) {
-        self.keep(&tone);
+        let tone = self.sounded_by_this_humd(tone);
+        self.sustain(&tone);
         deliver_or_say_dropped(reach, tone);
     }
 
@@ -122,8 +137,8 @@ impl Thrum {
     }
 
     pub fn sound_broadcast(&self, sid: &str, tone: Tone) {
-        let tone = addressed_to_holders_of(sid, tone);
-        self.keep(&tone);
+        let tone = self.sounded_by_this_humd(addressed_to_holders_of(sid, tone));
+        self.sustain(&tone);
         self.deliver_to_holders_of(sid, tone);
     }
 
@@ -230,7 +245,6 @@ fn addressed_to_holders_of(sid: &str, mut tone: Tone) -> Tone {
     if let Some(obj) = tone.as_object_mut() {
         obj.entry("sid").or_insert(json!(sid));
         obj.entry("sigil").or_insert(json!(thrum_core::sigil(sid)));
-        obj.insert("from".into(), json!("daemon"));
     }
     tone
 }
@@ -334,7 +348,6 @@ pub(crate) fn tone_is_dusk(tone: &Value) -> bool {
 pub fn breath_tone(sigils: Value) -> Tone {
     json!({
         "chi": "breath",
-        "from": "daemon",
         "sigils": sigils,
         "protoVersion": THRUM_VERSION,
     })

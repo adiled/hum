@@ -105,7 +105,7 @@ async fn dispatch(thrum: &Thrum, client_id: &str, reach: &Arc<Reach>, tone: Valu
 
     if tone_is_dusk(&tone) {
         trace!(chi = %chi, rid = rid.as_deref().unwrap_or(""), "thrum.tone.dusk");
-        thrum.keep(&tone);
+        thrum.sustain(&tone);
         if let Some(rid) = rid.as_deref() {
             thrum.sound_on(reach, echo_tone(rid, false, Some("past dusk")));
         }
@@ -117,7 +117,7 @@ async fn dispatch(thrum: &Thrum, client_id: &str, reach: &Arc<Reach>, tone: Valu
             warn!(client_id = %short(client_id), chi = %chi, "thrum.tone.before-hello — refused; humd hears nothing but a hello until a breath admits it");
             *warned = true;
         }
-        thrum.keep(&tone);
+        thrum.sustain(&tone);
         if chi != "echo"
             && chi != "log"
             && let Some(rid) = rid.as_deref()

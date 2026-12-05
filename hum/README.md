@@ -107,16 +107,16 @@ signs it back in. `hum bee --list` shows every entered bee and whether
 it has nestled. hum starts no process.
 
 ### `thehum`
-The chi log this humd keeps: every tone its bees sounded, every tone it
-heard from a peer, every tone it sounded itself.
+The chi log this humd sustains: every tone its bees sounded, every tone
+it heard from a peer, every tone it sounded itself.
 
 | verb | effect |
 |------|--------|
-| `status` | what is held: day files, events, unreadable lines, each chain's seq span |
-| `tail [-n N]` | the newest events (default 20) |
-| `range --author <hid> --from <seq> [--to <seq>]` | one author's chain, by seq, with the bee that sounded each tone |
-| `verify` | recollect: name every gap, repeat and break; fail only on an event whose signature no longer holds |
-| `replay` | count the events held, by chi |
+| `status` | what thehum sustains: day files, tones, muffled lines, each chain's seq span |
+| `tail [-n N]` | the newest sustained tones (default 20) |
+| `range --humd <hid> --from <seq> [--to <seq>]` | one humd's chain, by seq, with the bee that sounded each tone |
+| `verify` | recollect: name every gap, repeat and break; fail only on a tone whose signature no longer holds |
+| `replay` | count the sustained tones, by chi |
 
 The chi log is the only authoritative record of what crossed the
 daemon. Verifying it after a crash or after a migration is the first

@@ -254,8 +254,11 @@ where
         Some(t) => (t, false),
         None => (Thrum::new(), true),
     };
+    if let Some(key) = cfg.humd_key.as_ref() {
+        thrum.sound_as(key.hid().to_hex());
+    }
     if let Some(log) = thehum_handle.as_ref() {
-        thrum.keep_every_tone_in(log.clone());
+        thrum.sustain_every_tone_in(log.clone());
     }
     let observers: Observers = Arc::new(RwLock::new(HashMap::new()));
     let manifests: Manifests = Arc::new(parking_lot::RwLock::new(HashMap::new()));
@@ -264,15 +267,15 @@ where
         let manifests_for_replay = manifests.clone();
         let hives_for_replay = cfg.hives.clone();
         let bees_for_replay = cfg.bees.clone();
-        if let Err(e) = thehum.replay(|event| {
-            let body = &event.body;
+        if let Err(e) = thehum.replay(|sustained| {
+            let body = &sustained.tone;
             let client_id = body
                 .get("client_id")
                 .and_then(Value::as_str)
                 .or_else(|| body.get("from").and_then(Value::as_str))
                 .map(str::to_string);
             let Some(client_id) = client_id else { return };
-            match event.chi.as_str() {
+            match sustained.chi() {
                 "hello" => {
                     let hive = hives::hive_of(body);
                     let entered = body
@@ -472,18 +475,26 @@ fn open_the_log(cfg: &DaemonConfig) -> Result<Option<Arc<thehum::TheHum>>> {
         return Ok(None);
     };
     let dir = hum_paths::thehum_dir();
-    match thehum::TheHum::open(&dir, key.0.clone(), cfg.thehum_cfg.clone().unwrap_or_default()) {
+    let how_long = cfg.thehum_cfg.clone().unwrap_or_else(|| as_hum_json_says(&cfg.hum_cfg.thehum));
+    match thehum::TheHum::open(&dir, key.0.clone(), how_long) {
         Ok(log) => {
-            info!(author = %log.author(), dir = %log.dir().display(), "thehum.opened");
+            info!(humd = %log.humd(), dir = %log.dir().display(), "thehum.opened");
             Ok(Some(Arc::new(log)))
         }
-        Err(e) if e.downcast_ref::<thehum::HeldByAnotherHumd>().is_some() => {
-            Err(e.context("humd will not run beside the humd already keeping this state's log"))
+        Err(e) if e.downcast_ref::<thehum::SustainedByAnotherHumd>().is_some() => {
+            Err(e.context("humd will not run beside the humd already sustaining this state's log"))
         }
         Err(e) => {
-            warn!(err = %e, "thehum.open.failed — humd runs without keeping a log");
+            warn!(err = %e, "thehum.open.failed — humd runs without sustaining a log");
             Ok(None)
         }
+    }
+}
+
+fn as_hum_json_says(section: &hum_paths::config::TheHumSection) -> thehum::Config {
+    match section.let_go_after_days {
+        Some(days) => thehum::Config { mode: thehum::RetentionMode::Rolling, days, ..Default::default() },
+        None => thehum::Config::default(),
     }
 }
 
@@ -493,7 +504,7 @@ async fn let_go_hourly_of_what_the_log_need_not_hold(log: Arc<thehum::TheHum>) {
     loop {
         hourly.tick().await;
         match log.enforce_retention() {
-            Ok(r) => trace!(removed = r.removed_files, kept = r.kept_files, "thehum.retention.ok"),
+            Ok(r) => trace!(let_go = r.days_let_go, sustained = r.days_sustained, "thehum.retention.ok"),
             Err(e) => warn!(err = %e, "thehum.retention.failed"),
         }
     }
@@ -1204,14 +1215,14 @@ impl HumdSink {
         self.thrum.thrum_close(client_id);
     }
 
-    fn keep_as_heard(&self, client_id: &str, tone: &Value) {
+    fn sustain_as_heard(&self, client_id: &str, tone: &Value) {
         if client_id == "ensemble" {
-            self.thrum.keep(tone);
+            self.thrum.sustain(tone);
             return;
         }
         match self.bee_sounding_on(client_id, tone) {
-            Some(bee) => self.thrum.keep_from(&bee.to_hex(), tone),
-            None => self.thrum.keep(tone),
+            Some(bee) => self.thrum.sustain_from(&bee.to_hex(), tone),
+            None => self.thrum.sustain(tone),
         }
     }
 
@@ -1231,7 +1242,7 @@ impl HumdSink {
             obj.insert("to".into(), Value::String(peer.to_hex()));
             obj.insert("from".into(), Value::String(ens.me().to_hex()));
         }
-        self.thrum.keep(&tone);
+        self.thrum.sustain(&tone);
         ens.route(tone).await
     }
 
@@ -1319,7 +1330,7 @@ impl ToneSink for HumdSink {
         self.comb
             .record(&chi_str, bee.as_deref(), tone.get("nectar"));
 
-        self.keep_as_heard(client_id, &tone);
+        self.sustain_as_heard(client_id, &tone);
 
         if client_id == "ensemble"
             && matches!(chi, Some(Chi::TendrilReach))
@@ -1866,10 +1877,6 @@ impl ToneSink for HumdSink {
                     .and_then(Value::as_str)
                     .unwrap_or("")
                     .to_string();
-                if let Some(rid) = tone.get("rid").and_then(Value::as_str) {
-                    self.thrum
-                        .sound_to(client_id, thrumd::echo_tone(rid, true, None));
-                }
                 let origin = if client_id == "ensemble" {
                     tone.get("from")
                         .and_then(Value::as_str)
@@ -2228,14 +2235,13 @@ impl ToneSink for HumdSink {
                     return;
                 }
                 match thehum.range(&author, from) {
-                    Ok(events) => {
-                        trace!(client_id, %author, from, count = events.len(), "backfill.serve");
-                        for ev in events {
-                            let body = serde_json::to_value(&ev).unwrap_or_default();
+                    Ok(sustained) => {
+                        trace!(client_id, %author, from, count = sustained.len(), "backfill.serve");
+                        for s in sustained {
                             let reply = serde_json::json!({
                                 "chi": "backfill-event",
-                                "rid": ev.rid,
-                                "event": body,
+                                "rid": s.rid().map(str::to_string).unwrap_or_else(|| hum_identity::HumId::mint().to_string()),
+                                "event": serde_json::to_value(&s).unwrap_or_default(),
                             });
                             self.thrum.sound_to(client_id, reply);
                         }

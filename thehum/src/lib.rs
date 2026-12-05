@@ -10,36 +10,16 @@ pub mod canon;
 pub mod read;
 pub mod retention;
 pub mod sign;
+pub mod sustained;
 pub mod writer;
 
 pub use ed25519_dalek::{SigningKey as Key, VerifyingKey as PubKey};
 pub use hum_identity::HumId;
 pub use read::{Recollection, recollect};
+pub use sustained::Sustained;
 
 pub type Seq = u64;
 pub type Hash32 = [u8; 32];
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct Event {
-    pub chi: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub sid: Option<HumId>,
-    pub rid: HumId,
-    pub body: Value,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub bee: Option<String>,
-    pub author: String,
-    pub seq: Seq,
-    pub ts_ms: i64,
-    pub prev_hash: String,
-    pub sig: String,
-}
-
-impl Event {
-    pub fn hash(&self) -> Hash32 {
-        sign::hash256(&canon::canonical_bytes_of(self))
-    }
-}
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -73,22 +53,22 @@ impl Default for Config {
 }
 
 #[derive(Debug)]
-pub struct HeldByAnotherHumd(pub PathBuf);
+pub struct SustainedByAnotherHumd(pub PathBuf);
 
-impl std::fmt::Display for HeldByAnotherHumd {
+impl std::fmt::Display for SustainedByAnotherHumd {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "another humd keeps the log in {}", self.0.display())
+        write!(f, "another humd sustains the log in {}", self.0.display())
     }
 }
 
-impl std::error::Error for HeldByAnotherHumd {}
+impl std::error::Error for SustainedByAnotherHumd {}
 
 pub struct TheHum {
     dir: PathBuf,
-    author: String,
+    humd: String,
     cfg: Config,
     writer: writer::Writer,
-    live: broadcast::Sender<Event>,
+    live: broadcast::Sender<Sustained>,
     _held: std::fs::File,
 }
 
@@ -96,45 +76,58 @@ impl TheHum {
     pub fn open(dir: &Path, signing_key: SigningKey, cfg: Config) -> Result<Self> {
         std::fs::create_dir_all(dir)
             .with_context(|| format!("create thehum dir {}", dir.display()))?;
+        only_its_owner_may_enter(dir)?;
         let held = hold_exclusively(dir)?;
-        let author = hum_identity::Hid::from_pubkey(
+        let humd = hum_identity::Hid::from_pubkey(
             hum_identity::HidPrefix::Humd,
             &signing_key.verifying_key().to_bytes(),
         )
         .to_hex();
-        let (live, _) = broadcast::channel::<Event>(1024);
-        let writer = writer::Writer::start(dir, signing_key, author.clone(), cfg.sync_each_batch, live.clone())
+        let (live, _) = broadcast::channel::<Sustained>(1024);
+        let writer = writer::Writer::start(dir, signing_key, humd.clone(), cfg.sync_each_batch, live.clone())
             .context("start the writer")?;
-        Ok(Self { dir: dir.to_path_buf(), author, cfg, writer, live, _held: held })
+        Ok(Self { dir: dir.to_path_buf(), humd, cfg, writer, live, _held: held })
     }
 
-    pub fn keep(&self, tone: &Value) {
-        self.writer.keep(tone.clone(), None);
+    pub fn sustain(&self, tone: &Value) {
+        self.writer.sustain(tone.clone(), None);
     }
 
-    pub fn keep_from(&self, bee: &str, tone: &Value) {
-        self.writer.keep(tone.clone(), Some(bee.to_string()));
+    pub fn sustain_from(&self, bee: &str, tone: &Value) {
+        self.writer.sustain(tone.clone(), Some(bee.to_string()));
     }
 
-    pub async fn kept(&self, tone: &Value) -> Result<Seq> {
-        self.writer.kept(tone.clone(), None).await
+    pub async fn sustained(&self, tone: &Value) -> Result<Seq> {
+        self.writer.sustained(tone.clone(), None).await
     }
 
-    pub async fn kept_from(&self, bee: &str, tone: &Value) -> Result<Seq> {
-        self.writer.kept(tone.clone(), Some(bee.to_string())).await
+    pub async fn sustained_from(&self, bee: &str, tone: &Value) -> Result<Seq> {
+        self.writer.sustained(tone.clone(), Some(bee.to_string())).await
     }
 
     pub async fn flush(&self) {
         self.writer.flush().await;
     }
 
-    pub fn tail(&self) -> broadcast::Receiver<Event> {
+    pub fn tail(&self) -> broadcast::Receiver<Sustained> {
         self.live.subscribe()
     }
 
-    pub fn author(&self) -> &str { &self.author }
+    pub fn humd(&self) -> &str { &self.humd }
     pub fn dir(&self) -> &Path { &self.dir }
     pub fn cfg(&self) -> &Config { &self.cfg }
+}
+
+#[cfg(unix)]
+fn only_its_owner_may_enter(dir: &Path) -> Result<()> {
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700))
+        .with_context(|| format!("let only its owner enter {}", dir.display()))
+}
+
+#[cfg(not(unix))]
+fn only_its_owner_may_enter(_dir: &Path) -> Result<()> {
+    Ok(())
 }
 
 fn hold_exclusively(dir: &Path) -> Result<std::fs::File> {
@@ -147,7 +140,7 @@ fn hold_exclusively(dir: &Path) -> Result<std::fs::File> {
         .with_context(|| format!("open {}", path.display()))?;
     match file.try_lock() {
         Ok(()) => Ok(file),
-        Err(std::fs::TryLockError::WouldBlock) => Err(HeldByAnotherHumd(dir.to_path_buf()).into()),
+        Err(std::fs::TryLockError::WouldBlock) => Err(SustainedByAnotherHumd(dir.to_path_buf()).into()),
         Err(std::fs::TryLockError::Error(e)) => Err(e).with_context(|| format!("hold {}", path.display())),
     }
 }

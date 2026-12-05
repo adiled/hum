@@ -99,11 +99,19 @@ impl std::fmt::Display for FsDenial {
 
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct TheHumSection {
+    #[serde(default, rename = "letGoAfterDays", skip_serializing_if = "Option::is_none")]
+    pub let_go_after_days: Option<u32>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct HumConfig {
     #[serde(default)]
     pub humd: HumdSection,
     #[serde(default)]
     pub fs: FsSection,
+    #[serde(default)]
+    pub thehum: TheHumSection,
 }
 
 

@@ -97,17 +97,17 @@ whose hive is installed. hum starts no process.
         #[arg(help = "Hive to report on (default: every hive)")]
         hive: Option<String>,
     },
-    #[command(about = "Read back the chi log this humd keeps (thehum).")]
-    #[command(long_about = "Read back the chi log this humd keeps (thehum): every tone its bees
+    #[command(about = "Hear back the chi log this humd sustains (thehum).")]
+    #[command(long_about = "Hear back the chi log this humd sustains (thehum): every tone its bees
 sounded, every tone it heard from a peer, every tone it sounded itself.
 
-  hum thehum status                what is held: day files, events, chains
-  hum thehum tail [-n N]           the newest events (default 20)
-  hum thehum range --author <hid>  one author's chain, by seq
+  hum thehum status                what thehum sustains: day files, tones, chains
+  hum thehum tail [-n N]           the newest sustained tones (default 20)
+  hum thehum range --humd <hid>    one humd's chain, by seq
                    --from <seq> [--to <seq>]
   hum thehum verify                recollect: name every gap, repeat and break;
-                                   fail only on an event whose signature no longer holds
-  hum thehum replay                count the events held, by chi")]
+                                   fail only on a tone whose signature no longer holds
+  hum thehum replay                count the sustained tones, by chi")]
     #[command(verbatim_doc_comment)]
     Thehum {
         #[command(subcommand)]
@@ -174,19 +174,19 @@ Existing entries with the same humd_id are replaced (idempotent).")]
 
 #[derive(Subcommand)]
 enum ThehumVerb {
-    #[command(about = "Print what is held: day files, events, unreadable lines, chains")]
+    #[command(about = "Print what thehum sustains: day files, tones, muffled lines, chains")]
     Status,
-    #[command(about = "Print the newest events as compact JSON, one per line")]
+    #[command(about = "Print the newest sustained tones as compact JSON, one per line")]
     Tail {
-        #[arg(help = "Number of trailing events to show")]
+        #[arg(help = "Number of trailing tones to show")]
         #[arg(short = 'n', long, default_value_t = 20)]
         n: usize,
     },
-    #[command(about = "Print one author's chain between two seqs")]
+    #[command(about = "Print one humd's chain between two seqs")]
     Range {
-        #[arg(help = "The author: the hid of the humd whose chain it is")]
+        #[arg(help = "The hid of the humd whose chain it is")]
         #[arg(long)]
-        author: String,
+        humd: String,
         #[arg(help = "Inclusive lower bound on seq")]
         #[arg(long)]
         from: u64,
@@ -194,9 +194,9 @@ enum ThehumVerb {
         #[arg(long)]
         to: Option<u64>,
     },
-    #[command(about = "Recollect the hum: name its gaps, repeats and breaks; fail only on an altered event")]
+    #[command(about = "Recollect the hum: name its gaps, repeats and breaks; fail only on an altered tone")]
     Verify,
-    #[command(about = "Count the events held, by chi")]
+    #[command(about = "Count the sustained tones, by chi")]
     Replay,
 }
 
@@ -952,19 +952,19 @@ fn thehum_cmd(verb: ThehumVerb) -> Result<()> {
     match verb {
         ThehumVerb::Status => thehum_status(),
         ThehumVerb::Tail { n } => thehum_tail(n),
-        ThehumVerb::Range { author, from, to } => thehum_range(&author, from, to),
+        ThehumVerb::Range { humd, from, to } => thehum_range(&humd, from, to),
         ThehumVerb::Verify => thehum_verify(),
         ThehumVerb::Replay => thehum_replay(),
     }
 }
 
-fn thehum_held() -> Result<(PathBuf, thehum::read::Held)> {
+fn thehum_heard_back() -> Result<(PathBuf, thehum::read::HeardBack)> {
     let dir = hum_paths::thehum_dir();
     if !dir.exists() {
-        return Ok((dir, thehum::read::Held::default()));
+        return Ok((dir, thehum::read::HeardBack::default()));
     }
-    let held = thehum::read::read_all_held(&dir)?;
-    Ok((dir, held))
+    let heard = thehum::read::all(&dir)?;
+    Ok((dir, heard))
 }
 
 fn this_humds_key() -> Result<ed25519_dalek::VerifyingKey> {
@@ -977,44 +977,44 @@ fn this_humds_key() -> Result<ed25519_dalek::VerifyingKey> {
     Ok(ed25519_dalek::SigningKey::from_bytes(&seed).verifying_key())
 }
 
-fn author_of(key: &ed25519_dalek::VerifyingKey) -> String {
+fn humd_of(key: &ed25519_dalek::VerifyingKey) -> String {
     hum_identity::Hid::from_pubkey(hum_identity::HidPrefix::Humd, &key.to_bytes()).to_hex()
 }
 
-fn print_unreadable(unreadable: &[thehum::read::Unreadable]) {
-    for u in unreadable.iter().take(10) {
-        println!("  unreadable  {}:{}  {}", u.file, u.line, u.why);
+fn print_muffled(muffled: &[thehum::read::Muffled]) {
+    for m in muffled.iter().take(10) {
+        println!("  muffled  {}:{}  {}", m.file, m.line, m.why);
     }
-    if unreadable.len() > 10 {
-        println!("  … and {} more unreadable line(s)", unreadable.len() - 10);
+    if muffled.len() > 10 {
+        println!("  … and {} more muffled line(s)", muffled.len() - 10);
     }
 }
 
-fn chains_held(held: &thehum::read::Held) -> std::collections::BTreeMap<&str, (u64, u64, usize)> {
+fn chains_heard(heard: &thehum::read::HeardBack) -> std::collections::BTreeMap<&str, (u64, u64, usize)> {
     let mut chains: std::collections::BTreeMap<&str, (u64, u64, usize)> = std::collections::BTreeMap::new();
-    for e in &held.events {
-        let (first, last, kept) = chains.entry(e.author.as_str()).or_insert((e.seq, e.seq, 0));
-        *first = (*first).min(e.seq);
-        *last = (*last).max(e.seq);
-        *kept += 1;
+    for s in &heard.sustained {
+        let (first, last, sustained) = chains.entry(s.humd.as_str()).or_insert((s.seq, s.seq, 0));
+        *first = (*first).min(s.seq);
+        *last = (*last).max(s.seq);
+        *sustained += 1;
     }
     chains
 }
 
 fn thehum_status() -> Result<()> {
-    let (dir, held) = thehum_held()?;
+    let (dir, heard) = thehum_heard_back()?;
     let files = if dir.exists() { thehum::read::day_files(&dir)?.len() } else { 0 };
-    let chains = chains_held(&held);
+    let chains = chains_heard(&heard);
     println!("thehum dir:        {}", dir.display());
     println!("day files:         {files}");
-    println!("events held:       {}", held.events.len());
-    println!("unreadable lines:  {}", held.unreadable.len());
+    println!("tones sustained:   {}", heard.sustained.len());
+    println!("muffled lines:     {}", heard.muffled.len());
     println!("chains:            {}", chains.len());
-    for (author, (first, last, kept)) in &chains {
-        println!("  {author}  seq {first}..{last}  {kept} kept");
+    for (humd, (first, last, sustained)) in &chains {
+        println!("  {humd}  seq {first}..{last}  {sustained} sustained");
     }
-    if let Some(e) = held.events.iter().max_by_key(|e| e.ts_ms) {
-        println!("newest event:      {} seq {} at {}", e.chi, e.seq, fmt_ts_ms(e.ts_ms));
+    if let Some(s) = heard.sustained.iter().max_by_key(|s| s.ts_ms) {
+        println!("newest tone:       {} seq {} at {}", s.chi(), s.seq, fmt_ts_ms(s.ts_ms));
     }
     Ok(())
 }
@@ -1026,33 +1026,33 @@ fn thehum_tail(n: usize) -> Result<()> {
         println!("(no day files in {})", dir.display());
         return Ok(());
     };
-    let held = thehum::read::read_day_file(last);
-    let start = held.events.len().saturating_sub(n);
-    for e in &held.events[start..] {
-        println!("{}", serde_json::to_string(e)?);
+    let heard = thehum::read::one_day(last);
+    let start = heard.sustained.len().saturating_sub(n);
+    for s in &heard.sustained[start..] {
+        println!("{}", serde_json::to_string(s)?);
     }
-    print_unreadable(&held.unreadable);
+    print_muffled(&heard.muffled);
     Ok(())
 }
 
-fn thehum_range(author: &str, from: u64, to: Option<u64>) -> Result<()> {
-    let (_, held) = thehum_held()?;
-    let mut matched: Vec<&thehum::Event> = held
-        .events
+fn thehum_range(humd: &str, from: u64, to: Option<u64>) -> Result<()> {
+    let (_, heard) = thehum_heard_back()?;
+    let mut matched: Vec<&thehum::Sustained> = heard
+        .sustained
         .iter()
-        .filter(|e| e.author == author && e.seq >= from && to.is_none_or(|hi| e.seq <= hi))
+        .filter(|s| s.humd == humd && s.seq >= from && to.is_none_or(|hi| s.seq <= hi))
         .collect();
-    matched.sort_by_key(|e| e.seq);
+    matched.sort_by_key(|s| s.seq);
     if matched.is_empty() {
-        println!("(no events matching author={author} from={from}{})",
+        println!("(no tones sustained by humd={humd} from={from}{})",
             to.map(|t| format!(" to={t}")).unwrap_or_default());
         return Ok(());
     }
     println!("  {:>8}  {:<14}  {:<13}  {}", "SEQ", "CHI", "TS_MS", "BEE");
-    for e in &matched {
-        println!("  {:>8}  {:<14}  {:<13}  {}", e.seq, e.chi, e.ts_ms, e.bee.as_deref().unwrap_or("-"));
+    for s in &matched {
+        println!("  {:>8}  {:<14}  {:<13}  {}", s.seq, s.chi(), s.ts_ms, s.bee.as_deref().unwrap_or("-"));
     }
-    println!("\n{} event(s).", matched.len());
+    println!("\n{} tone(s).", matched.len());
     Ok(())
 }
 
@@ -1073,27 +1073,27 @@ fn seqs(seqs: &[u64]) -> String {
 }
 
 fn thehum_verify() -> Result<()> {
-    let (_, held) = thehum_held()?;
-    if held.events.is_empty() && held.unreadable.is_empty() {
-        println!("nothing held yet");
+    let (_, heard) = thehum_heard_back()?;
+    if heard.sustained.is_empty() && heard.muffled.is_empty() {
+        println!("nothing sustained yet");
         return Ok(());
     }
     let key = this_humds_key()?;
-    let keys = std::collections::HashMap::from([(author_of(&key), key)]);
-    let recalled = thehum::recollect(&held, &keys);
+    let keys = std::collections::HashMap::from([(humd_of(&key), key)]);
+    let recalled = thehum::recollect(&heard, &keys);
 
-    for (author, chain) in &recalled.chains {
+    for (humd, chain) in &recalled.chains {
         let checked = if chain.signatures_checked { "signatures checked" } else { "no key here: signatures not checked" };
-        println!("chain of {author}");
-        println!("  seq {}..{}, {} kept, {checked}", chain.first, chain.last, chain.kept);
+        println!("chain of {humd}");
+        println!("  seq {}..{}, {} sustained, {checked}", chain.first, chain.last, chain.sustained);
         if !chain.gaps.is_empty() {
-            println!("  gaps     {} — not held here: {}", chain.gaps.len(), spans(&chain.gaps));
+            println!("  gaps     {} — not sustained here: {}", chain.gaps.len(), spans(&chain.gaps));
         }
         if !chain.repeats.is_empty() {
-            println!("  repeats  {} — a seq held twice: {}", chain.repeats.len(), seqs(&chain.repeats));
+            println!("  repeats  {} — a seq sustained twice: {}", chain.repeats.len(), seqs(&chain.repeats));
         }
         if !chain.breaks.is_empty() {
-            println!("  breaks   {} — not following the event before: {}", chain.breaks.len(), seqs(&chain.breaks));
+            println!("  breaks   {} — not following the tone before: {}", chain.breaks.len(), seqs(&chain.breaks));
         }
         if !chain.altered.is_empty() {
             println!("  ALTERED  {} — the signature no longer holds: {}", chain.altered.len(), seqs(&chain.altered));
@@ -1102,14 +1102,14 @@ fn thehum_verify() -> Result<()> {
             println!("  whole");
         }
     }
-    if !recalled.unreadable.is_empty() {
-        println!("unreadable lines {}", recalled.unreadable.len());
-        print_unreadable(&recalled.unreadable);
+    if !recalled.muffled.is_empty() {
+        println!("muffled lines {}", recalled.muffled.len());
+        print_muffled(&recalled.muffled);
     }
 
     let altered = recalled.altered().count();
     if altered > 0 {
-        anyhow::bail!("{altered} event(s) altered since their author signed them");
+        anyhow::bail!("{altered} tone(s) altered since their humd signed them");
     }
     println!("{}", if recalled.is_whole() { "whole" } else { "recollected, with what is missing named above" });
     Ok(())
@@ -1117,17 +1117,17 @@ fn thehum_verify() -> Result<()> {
 
 fn thehum_replay() -> Result<()> {
     use std::collections::BTreeMap;
-    let (_, held) = thehum_held()?;
+    let (_, heard) = thehum_heard_back()?;
     let mut counts: BTreeMap<&str, u64> = BTreeMap::new();
-    for e in &held.events {
-        *counts.entry(e.chi.as_str()).or_default() += 1;
+    for s in &heard.sustained {
+        *counts.entry(s.chi()).or_default() += 1;
     }
     println!("  {:<16}  {}", "CHI", "COUNT");
     for (chi, n) in &counts {
         println!("  {:<16}  {}", chi, n);
     }
-    println!("\n{} event(s) across {} kind(s); {} unreadable line(s).",
-        held.events.len(), counts.len(), held.unreadable.len());
+    println!("\n{} tone(s) across {} kind(s); {} muffled line(s).",
+        heard.sustained.len(), counts.len(), heard.muffled.len());
     Ok(())
 }
 

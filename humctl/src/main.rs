@@ -182,20 +182,20 @@ fn thehum() -> Result<()> {
         .and_then(|d| d.file_stem())
         .map(|s| s.to_string_lossy().into_owned())
         .unwrap_or_else(|| "(none)".to_string());
-    let held = if dir.exists() { thehum::read::read_all_held(&dir)? } else { thehum::read::Held::default() };
+    let heard = if dir.exists() { thehum::read::all(&dir)? } else { thehum::read::HeardBack::default() };
 
     println!("day files:     {}", days.len());
     println!("latest day:    {latest}");
-    println!("events held:   {}", held.events.len());
-    println!("unreadable:    {}", held.unreadable.len());
+    println!("sustained:     {}", heard.sustained.len());
+    println!("muffled:       {}", heard.muffled.len());
     let mut chains: std::collections::BTreeMap<&str, (u64, u64)> = std::collections::BTreeMap::new();
-    for e in &held.events {
-        let (first, last) = chains.entry(e.author.as_str()).or_insert((e.seq, e.seq));
-        *first = (*first).min(e.seq);
-        *last = (*last).max(e.seq);
+    for s in &heard.sustained {
+        let (first, last) = chains.entry(s.humd.as_str()).or_insert((s.seq, s.seq));
+        *first = (*first).min(s.seq);
+        *last = (*last).max(s.seq);
     }
-    for (author, (first, last)) in &chains {
-        println!("chain:         {author} seq {first}..{last}");
+    for (humd, (first, last)) in &chains {
+        println!("chain:         {humd} seq {first}..{last}");
     }
     println!("total bytes:   {total_bytes}");
     Ok(())

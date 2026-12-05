@@ -11,12 +11,12 @@ use parking_lot::Mutex;
 use serde_json::Value;
 use tokio::sync::{broadcast, oneshot};
 
-use crate::{Event, Hash32, HumId, Seq, canon, read, sign};
+use crate::{Hash32, Seq, Sustained, canon, read, sign};
 
 const MOST_IN_A_BATCH: usize = 1024;
 
 enum Order {
-    Keep { tone: Value, bee: Option<String>, told: Option<oneshot::Sender<Result<Seq>>> },
+    Sustain { tone: Value, bee: Option<String>, told: Option<oneshot::Sender<Result<Seq>>> },
     Flush(oneshot::Sender<()>),
 }
 
@@ -29,16 +29,16 @@ impl Writer {
     pub(crate) fn start(
         dir: &Path,
         key: SigningKey,
-        author: String,
+        humd: String,
         sync_each_batch: bool,
-        live: broadcast::Sender<Event>,
+        live: broadcast::Sender<Sustained>,
     ) -> Result<Self> {
-        let tip = Tip::of_the_newest_event_on_disk(dir)?;
+        let tip = Tip::of_the_newest_tone_on_disk(dir)?;
         let (orders, handed) = mpsc::channel();
         let mut appender = SoleAppender {
             dir: dir.to_path_buf(),
             key,
-            author,
+            humd,
             sync_each_batch,
             live,
             tip,
@@ -51,14 +51,14 @@ impl Writer {
         Ok(Self { orders: Mutex::new(Some(orders)), thread: Mutex::new(Some(thread)) })
     }
 
-    pub(crate) fn keep(&self, tone: Value, bee: Option<String>) {
-        self.order(Order::Keep { tone, bee, told: None });
+    pub(crate) fn sustain(&self, tone: Value, bee: Option<String>) {
+        self.order(Order::Sustain { tone, bee, told: None });
     }
 
-    pub(crate) async fn kept(&self, tone: Value, bee: Option<String>) -> Result<Seq> {
+    pub(crate) async fn sustained(&self, tone: Value, bee: Option<String>) -> Result<Seq> {
         let (tx, rx) = oneshot::channel();
-        self.order(Order::Keep { tone, bee, told: Some(tx) });
-        rx.await.map_err(|_| anyhow!("the writer stopped before keeping it"))?
+        self.order(Order::Sustain { tone, bee, told: Some(tx) });
+        rx.await.map_err(|_| anyhow!("the writer stopped before sustaining it"))?
     }
 
     pub(crate) async fn flush(&self) {
@@ -94,15 +94,14 @@ struct Tip {
 }
 
 impl Tip {
-    fn of_the_newest_event_on_disk(dir: &Path) -> Result<Self> {
+    fn of_the_newest_tone_on_disk(dir: &Path) -> Result<Self> {
         for path in read::day_files(dir)?.iter().rev() {
-            let held = read::read_day_file(path);
-            let last = held
-                .events
-                .iter()
+            let last = read::one_day(path)
+                .sustained
+                .into_iter()
                 .enumerate()
-                .max_by_key(|(at, e)| (e.seq, *at))
-                .map(|(_, e)| e);
+                .max_by_key(|(at, s)| (s.seq, *at))
+                .map(|(_, s)| s);
             if let Some(last) = last {
                 return Ok(Self { seq: last.seq, hash: last.hash() });
             }
@@ -110,35 +109,22 @@ impl Tip {
         Ok(Self { seq: 0, hash: [0u8; 32] })
     }
 
-    fn sign_the_next(&mut self, tone: Value, bee: Option<String>, key: &SigningKey, author: &str) -> Event {
-        let text = |k: &str| tone.get(k).and_then(Value::as_str).map(str::to_string);
-        let id = |s: String| HumId::parse(&s).unwrap_or_else(|_| HumId::from_foreign(&s));
+    fn sign_the_next(&mut self, tone: Value, bee: Option<String>, key: &SigningKey, humd: &str) -> Sustained {
         self.seq += 1;
-        let mut event = Event {
-            chi: text("chi").unwrap_or_default(),
-            sid: text("sid").map(id),
-            rid: text("rid").map(id).unwrap_or_else(HumId::mint),
-            body: tone,
-            bee,
-            author: author.to_string(),
-            seq: self.seq,
-            ts_ms: Utc::now().timestamp_millis(),
-            prev_hash: hex::encode(self.hash),
-            sig: String::new(),
-        };
-        let canonical = canon::canonical_bytes_of(&event);
-        event.sig = sign::sign_canonical(key, &canonical);
+        let mut sustained = Sustained::unsigned(tone, bee, humd, self.seq, Utc::now().timestamp_millis(), self.hash);
+        let canonical = canon::canonical_bytes_of(&sustained);
+        sustained.sig = sign::sign_canonical(key, &canonical);
         self.hash = sign::hash256(&canonical);
-        event
+        sustained
     }
 }
 
 struct SoleAppender {
     dir: PathBuf,
     key: SigningKey,
-    author: String,
+    humd: String,
     sync_each_batch: bool,
-    live: broadcast::Sender<Event>,
+    live: broadcast::Sender<Sustained>,
     tip: Tip,
     sealed: BTreeSet<PathBuf>,
 }
@@ -159,30 +145,30 @@ impl SoleAppender {
 
     fn append_batch_or_leave_the_tip(&mut self, batch: Vec<Order>) {
         let before = self.tip;
-        let mut events = Vec::new();
+        let mut signed = Vec::new();
         let mut flushed = Vec::new();
         for order in batch {
             match order {
-                Order::Keep { tone, bee, told } => {
-                    events.push((self.tip.sign_the_next(tone, bee, &self.key, &self.author), told));
+                Order::Sustain { tone, bee, told } => {
+                    signed.push((self.tip.sign_the_next(tone, bee, &self.key, &self.humd), told));
                 }
                 Order::Flush(told) => flushed.push(told),
             }
         }
-        let written = self.write_whole_lines_then_sync(events.iter().map(|(e, _)| e));
+        let written = self.write_whole_lines_then_sync(signed.iter().map(|(s, _)| s));
         if let Err(e) = &written {
             self.tip = before;
-            tracing::warn!(target: "thehum", err = %e, lost = events.len(), "writer.write.failed — the batch was not kept");
+            tracing::warn!(target: "thehum", err = %e, lost = signed.len(), "writer.write.failed — the batch was not sustained");
         }
-        for (event, told) in events {
+        for (sustained, told) in signed {
             if let Some(told) = told {
                 let _ = told.send(match &written {
-                    Ok(()) => Ok(event.seq),
-                    Err(e) => Err(anyhow!("not kept: {e}")),
+                    Ok(()) => Ok(sustained.seq),
+                    Err(e) => Err(anyhow!("not sustained: {e}")),
                 });
             }
             if written.is_ok() {
-                let _ = self.live.send(event);
+                let _ = self.live.send(sustained);
             }
         }
         for told in flushed {
@@ -190,12 +176,12 @@ impl SoleAppender {
         }
     }
 
-    fn write_whole_lines_then_sync<'a>(&mut self, events: impl Iterator<Item = &'a Event>) -> Result<()> {
+    fn write_whole_lines_then_sync<'a>(&mut self, signed: impl Iterator<Item = &'a Sustained>) -> Result<()> {
         let mut by_day: BTreeMap<PathBuf, Vec<u8>> = BTreeMap::new();
-        for event in events {
-            let mut line = serde_json::to_vec(event).context("serialize event")?;
+        for sustained in signed {
+            let mut line = serde_json::to_vec(sustained).context("serialize a sustained tone")?;
             line.push(b'\n');
-            by_day.entry(day_file(&self.dir, event.ts_ms)).or_default().extend(line);
+            by_day.entry(day_file(&self.dir, sustained.ts_ms)).or_default().extend(line);
         }
         for (path, lines) in by_day {
             let mut file = OpenOptions::new()
@@ -241,7 +227,7 @@ pub(crate) fn day_file(dir: &Path, ts_ms: i64) -> PathBuf {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{Config, TheHum};
+    use crate::{Config, HumId, TheHum};
     use rand::rngs::OsRng;
     use serde_json::json;
     use std::collections::HashMap;
@@ -252,18 +238,18 @@ mod tests {
     }
 
     fn whole(dir: &Path, t: &TheHum, key: &SigningKey) -> bool {
-        let keys = HashMap::from([(t.author().to_string(), key.verifying_key())]);
-        crate::recollect(&read::read_all_held(dir).unwrap(), &keys).chains[t.author()].is_whole()
+        let keys = HashMap::from([(t.humd().to_string(), key.verifying_key())]);
+        crate::recollect(&read::all(dir).unwrap(), &keys).chains[t.humd()].is_whole()
     }
 
     #[tokio::test]
-    async fn each_kept_tone_takes_the_next_seq() {
+    async fn each_sustained_tone_takes_the_next_seq() {
         let tmp = TempDir::new().unwrap();
         let t = TheHum::open(tmp.path(), SigningKey::generate(&mut OsRng), Config::default()).unwrap();
         let seqs = [
-            t.kept(&tone("prompt", 1)).await.unwrap(),
-            t.kept(&tone("unfurl", 2)).await.unwrap(),
-            t.kept(&tone("wilt", 3)).await.unwrap(),
+            t.sustained(&tone("prompt", 1)).await.unwrap(),
+            t.sustained(&tone("unfurl", 2)).await.unwrap(),
+            t.sustained(&tone("wilt", 3)).await.unwrap(),
         ];
         assert_eq!(seqs, [1, 2, 3]);
     }
@@ -278,7 +264,7 @@ mod tests {
             let t = t.clone();
             tasks.push(tokio::spawn(async move {
                 for n in 0..25u64 {
-                    t.keep_from("bee_many", &tone("hello", task * 100 + n));
+                    t.sustain_from("bee_many", &tone("hello", task * 100 + n));
                 }
             }));
         }
@@ -286,10 +272,10 @@ mod tests {
             task.await.unwrap();
         }
         t.flush().await;
-        let held = read::read_all_held(tmp.path()).unwrap();
-        assert_eq!(held.events.len(), 800);
-        assert!(held.unreadable.is_empty(), "every line is whole: {:?}", held.unreadable);
-        assert!(held.events.iter().all(|e| e.bee.as_deref() == Some("bee_many")));
+        let heard = read::all(tmp.path()).unwrap();
+        assert_eq!(heard.sustained.len(), 800);
+        assert!(heard.muffled.is_empty(), "every line is whole: {:?}", heard.muffled);
+        assert!(heard.sustained.iter().all(|s| s.bee.as_deref() == Some("bee_many")));
         assert!(whole(tmp.path(), &t, &key));
     }
 
@@ -299,12 +285,28 @@ mod tests {
         let key = SigningKey::generate(&mut OsRng);
         {
             let t = TheHum::open(tmp.path(), key.clone(), Config::default()).unwrap();
-            t.kept(&tone("hello", 1)).await.unwrap();
-            t.kept(&tone("prompt", 2)).await.unwrap();
+            t.sustained(&tone("hello", 1)).await.unwrap();
+            t.sustained(&tone("prompt", 2)).await.unwrap();
         }
         let t = TheHum::open(tmp.path(), key.clone(), Config::default()).unwrap();
-        assert_eq!(t.kept(&tone("wilt", 3)).await.unwrap(), 3);
+        assert_eq!(t.sustained(&tone("wilt", 3)).await.unwrap(), 3);
         assert!(whole(tmp.path(), &t, &key));
+    }
+
+    #[tokio::test]
+    async fn a_chain_written_under_the_older_names_resumes_unbroken() {
+        let tmp = TempDir::new().unwrap();
+        let key = SigningKey::generate(&mut OsRng);
+        let humd = hum_identity::Hid::from_pubkey(hum_identity::HidPrefix::Humd, &key.verifying_key().to_bytes()).to_hex();
+        let mut older = json!({"chi": "hello", "rid": HumId::mint().to_string(), "body": tone("hello", 1),
+                               "author": humd, "seq": 1, "ts_ms": Utc::now().timestamp_millis(),
+                               "prev_hash": hex::encode([0u8; 32])});
+        older["sig"] = json!(sign::sign_canonical(&key, &canon::canonical_bytes(&older)));
+        std::fs::write(day_file(tmp.path(), Utc::now().timestamp_millis()), format!("{older}\n")).unwrap();
+
+        let t = TheHum::open(tmp.path(), key.clone(), Config::default()).unwrap();
+        assert_eq!(t.sustained(&tone("prompt", 2)).await.unwrap(), 2);
+        assert!(whole(tmp.path(), &t, &key), "the older line verifies, and the next follows it");
     }
 
     #[tokio::test]
@@ -314,25 +316,37 @@ mod tests {
         let today = day_file(tmp.path(), Utc::now().timestamp_millis());
         {
             let t = TheHum::open(tmp.path(), key.clone(), Config::default()).unwrap();
-            t.kept(&tone("hello", 1)).await.unwrap();
+            t.sustained(&tone("hello", 1)).await.unwrap();
         }
         let mut f = OpenOptions::new().append(true).open(&today).unwrap();
-        f.write_all(br#"{"chi":"unfurl","rid":"#).unwrap();
+        f.write_all(br#"{"humd":"humd_a","tone":"#).unwrap();
         drop(f);
 
         let t = TheHum::open(tmp.path(), key, Config::default()).unwrap();
-        assert_eq!(t.kept(&tone("wilt", 2)).await.unwrap(), 2);
-        let held = read::read_all_held(tmp.path()).unwrap();
-        assert_eq!(held.events.len(), 2, "the torn line costs only itself");
-        assert_eq!(held.unreadable.len(), 1);
+        assert_eq!(t.sustained(&tone("wilt", 2)).await.unwrap(), 2);
+        let heard = read::all(tmp.path()).unwrap();
+        assert_eq!(heard.sustained.len(), 2, "the torn line costs only itself");
+        assert_eq!(heard.muffled.len(), 1);
     }
 
     #[tokio::test]
-    async fn a_second_humd_cannot_open_a_log_another_keeps() {
+    async fn a_second_humd_cannot_open_a_log_another_sustains() {
         let tmp = TempDir::new().unwrap();
         let _first = TheHum::open(tmp.path(), SigningKey::generate(&mut OsRng), Config::default()).unwrap();
         let second = TheHum::open(tmp.path(), SigningKey::generate(&mut OsRng), Config::default());
         let err = second.err().expect("the second open is refused");
-        assert!(err.downcast_ref::<crate::HeldByAnotherHumd>().is_some(), "{err:#}");
+        assert!(err.downcast_ref::<crate::SustainedByAnotherHumd>().is_some(), "{err:#}");
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn only_its_owner_may_enter_the_log() {
+        use std::os::unix::fs::PermissionsExt;
+        let tmp = TempDir::new().unwrap();
+        let dir = tmp.path().join("thehum");
+        std::fs::create_dir(&dir).unwrap();
+        std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let _t = TheHum::open(&dir, SigningKey::generate(&mut OsRng), Config::default()).unwrap();
+        assert_eq!(std::fs::metadata(&dir).unwrap().permissions().mode() & 0o777, 0o700);
     }
 }
