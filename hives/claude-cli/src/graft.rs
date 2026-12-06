@@ -12,11 +12,17 @@ use crate::reach::ToolResult;
 use crate::stream::{CONTINUE, said};
 use crate::transcript::{answer_of, entry_type, iso_now, last_uuid, parts_of};
 
-pub const GRAFTED_MODEL: &str = "claude-sonnet-4-5-20250929";
 pub const GRAFTED_VERSION: &str = "2.1.86";
 pub const OWN_TOOLS: &[&str] = &[
     "Agent", "Task", "TaskCreate", "TaskGet", "TaskList", "TaskUpdate", "TaskOutput", "TaskStop", "TodoWrite", "WebSearch", "WebFetch",
 ];
+
+pub struct Transcript<'a> {
+    pub path: &'a Path,
+    pub session_id: &'a str,
+    pub cwd: &'a Path,
+    pub model: &'a str,
+}
 
 pub fn tool_name_for_claude(name: &str) -> String {
     if OWN_TOOLS.contains(&name) { name.to_owned() } else { format!("mcp__{}__{name}", crate::reach::SERVER) }
@@ -186,37 +192,37 @@ fn late_answers(history: &[Value], held: &[Value]) -> Vec<Value> {
     vec![turn("assistant", calls), turn("user", answers)]
 }
 
-pub fn graft(prior: &[Value], path: &Path, session_id: &str, cwd: &Path) -> Result<usize> {
+pub fn graft(prior: &[Value], into: &Transcript) -> Result<usize> {
     let history = match prior.last() {
         Some(last) if turn_opens(last) => &prior[..prior.len() - 1],
         _ => prior,
     };
-    let held = crate::transcript::read_entries(path);
+    let held = crate::transcript::read_entries(into.path);
     let held_turns = completed_turns(held.iter().map(|e| (entry_opens(e), entry_type(e) == "assistant")));
     let grafted_turns = completed_turns(history.iter().map(|t| (turn_opens(t), role_of(t) == "assistant")));
     if held_turns > grafted_turns {
         return Ok(0);
     }
     if held_turns == grafted_turns {
-        return stitch(path, session_id, &late_answers(history, &held), cwd);
+        return stitch(into, &late_answers(history, &held));
     }
     let unheld = history.iter().enumerate().filter(|(_, t)| turn_opens(t)).nth(held_turns).map_or(history.len(), |(i, _)| i);
-    stitch(path, session_id, &history[unheld..], cwd)
+    stitch(into, &history[unheld..])
 }
 
-fn entry_of(turn: &Value, uuid: &str, parent: Option<&str>, session_id: &str, cwd: &str) -> Value {
+fn entry_of(turn: &Value, uuid: &str, parent: Option<&str>, into: &Transcript) -> Value {
     let content = content_of(turn);
     let mut entry = json!({
         "uuid": uuid,
         "parentUuid": parent,
-        "sessionId": session_id,
+        "sessionId": into.session_id,
         "isSidechain": false,
         "timestamp": iso_now(),
         "userType": "external",
         "entrypoint": "sdk-cli",
         "version": GRAFTED_VERSION,
         "gitBranch": "main",
-        "cwd": cwd,
+        "cwd": into.cwd.to_string_lossy(),
     });
     let said = if role_of(turn) == "assistant" {
         let id = uuid.replace('-', "");
@@ -224,7 +230,7 @@ fn entry_of(turn: &Value, uuid: &str, parent: Option<&str>, session_id: &str, cw
             "type": "assistant",
             "requestId": format!("req_01{id}"),
             "message": {
-                "model": GRAFTED_MODEL,
+                "model": into.model,
                 "id": format!("msg_01{id}"),
                 "type": "message",
                 "role": "assistant",
@@ -248,17 +254,16 @@ fn entry_of(turn: &Value, uuid: &str, parent: Option<&str>, session_id: &str, cw
     entry
 }
 
-fn stitch(path: &Path, session_id: &str, turns: &[Value], cwd: &Path) -> Result<usize> {
+fn stitch(into: &Transcript, turns: &[Value]) -> Result<usize> {
     if !turns.iter().any(|t| role_of(t) == "assistant") {
         return Ok(0);
     }
-    let mut file = OpenOptions::new().create(true).append(true).open(path).with_context(|| format!("open {}", path.display()))?;
-    let cwd = cwd.to_string_lossy();
-    let mut parent = last_uuid(path);
+    let mut file = OpenOptions::new().create(true).append(true).open(into.path).with_context(|| format!("open {}", into.path.display()))?;
+    let mut parent = last_uuid(into.path);
     let mut replies = 0;
     for turn in turns.iter().filter(|t| !content_of(t).is_empty()) {
         let uuid = Uuid::new_v4().to_string();
-        writeln!(file, "{}", entry_of(turn, &uuid, parent.as_deref(), session_id, &cwd))?;
+        writeln!(file, "{}", entry_of(turn, &uuid, parent.as_deref(), into))?;
         replies += usize::from(role_of(turn) == "assistant");
         parent = Some(uuid);
     }

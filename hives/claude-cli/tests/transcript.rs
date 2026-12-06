@@ -60,7 +60,6 @@ fn the_last_model_is_the_last_real_reply_s() {
     let path = home.path().join("models.jsonl");
     let lines = [
         json!({ "type": "assistant", "message": { "model": "claude-haiku-4-5" } }),
-        json!({ "type": "assistant", "message": { "model": claude_cli::graft::GRAFTED_MODEL } }),
         json!({ "type": "assistant", "message": { "model": claude_cli::transcript::SYNTHETIC_MODEL } }),
     ];
     fs::write(&path, lines.iter().map(|l| format!("{l}\n")).collect::<String>()).unwrap();

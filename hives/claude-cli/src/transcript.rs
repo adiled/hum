@@ -73,7 +73,7 @@ pub fn last_model(path: &Path) -> Option<String> {
         .rev()
         .filter(|entry| entry_type(entry) == "assistant")
         .filter_map(|entry| entry.pointer("/message/model").and_then(Value::as_str))
-        .find(|model| *model != SYNTHETIC_MODEL && *model != crate::graft::GRAFTED_MODEL)
+        .find(|model| *model != SYNTHETIC_MODEL)
         .map(str::to_owned)
 }
 

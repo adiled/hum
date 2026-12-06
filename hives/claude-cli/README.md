@@ -21,14 +21,14 @@ A `trellis` is `--json-schema`, `"json"` being any object, and the bloom's words
 ```json
 {
   "thinking": { "interleaved": true, "adaptive": true, "shown": true },
-  "builtIns": ["Agent", "TaskCreate", "TaskGet", "TaskList", "TaskUpdate", "WebSearch"]
+  "builtIns": ["Agent", "TaskCreate", "TaskGet", "TaskList", "TaskUpdate", "WebFetch", "WebSearch"]
 }
 ```
 
 - `thinking.interleaved`: claude thinks between tool calls. Off sets `DISABLE_INTERLEAVED_THINKING`.
 - `thinking.adaptive`: claude decides how much to think. Off sets `CLAUDE_CODE_DISABLE_ADAPTIVE_THINKING`.
 - `thinking.shown`: a sepal carries thinking's words. Off leaves Claude Code's own display, which streams none.
-- `builtIns`: the Claude Code tools a cell keeps, passed as `--tools`; `[]` keeps none.
+- `builtIns`: the Claude Code tools a cell keeps, passed as `--tools`; `[]` keeps none. Claude fetches a page through its `web-fetch` agent, which needs `WebFetch` here.
 
 The values above are the defaults.
 
@@ -36,9 +36,13 @@ The values above are the defaults.
 
 Each content block unfurls as one petal, numbered through the bloom. A call to the bloom's tools reaches as a tendril; a call to one of claude's own is told by `tendril-info` once answered, a subagent's report included, and what a subagent does inside stays inside it. An init listing tools not told before is a `cell-ready` pulse.
 
-A result's `output`, or a `result` that is an array of `text` and `pollen` petals, reaches claude; an image grain with `data` reaches it as an image. Any other `result` reaches it as its JSON. Words past 45,000 bytes, measured as JSON, keep their first third and last two thirds with a line saying how many chars were cut, so Claude Code never saves them to a file the cell cannot read.
+A result's `output`, or a `result` that is an array of `text` and `pollen` petals, reaches claude; an image grain with `data` reaches it as an image. Any other `result` reaches it as its JSON. Words past 45,000 bytes, measured as JSON, keep their first third and last two thirds with a line saying which lines were cut, so Claude Code never saves them to a file the cell cannot read. The cell keeps the whole of its last 16 cut results and serves them itself as `read_result`, a page of lines at a time from the offset the cut names; a bloom's own tool of that name comes first.
 
 When a later bloom offers other tools, the cell tells claude its tool list changed before the bloom's words. A cancel interrupts claude's turn, which wilts with reason `cancel`; calls it left unanswered are forgotten, and the cell grows the sid's next bloom.
+
+## Questions
+
+A bloom offering a tool named `AskUserQuestion` lets claude ask its own questions: the cell runs claude with that tool and `--permission-prompt-tool stdio`, and a question claude asks reaches as a tendril of that name, its args claude's `questions` (each a `question`, `header`, `options` of `label` and `description`, and `multiSelect`). Answer with a `result` mapping each question to its choice, several comma-separated, or with words, which answer a lone question. A failed answer tells claude no one answered. Any other permission claude asks for is denied.
 
 ## Background
 

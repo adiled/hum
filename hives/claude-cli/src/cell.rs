@@ -25,6 +25,7 @@ const LEAVING_CHECK: Duration = Duration::from_millis(250);
 struct Kept {
     feed: mpsc::Sender<Value>,
     left: watch::Receiver<bool>,
+    model: String,
 }
 
 static KEPT: LazyLock<std::sync::Mutex<HashMap<String, Kept>>> = LazyLock::new(Default::default);
@@ -36,6 +37,10 @@ pub fn session_lock(session_id: &str) -> Arc<Mutex<()>> {
 
 fn kept() -> std::sync::MutexGuard<'static, HashMap<String, Kept>> {
     KEPT.lock().unwrap_or_else(|held| held.into_inner())
+}
+
+pub fn kept_model(session_id: &str) -> Option<String> {
+    kept().get(session_id).map(|k| k.model.clone())
 }
 
 pub async fn let_go(session_id: &str, within: Duration) -> bool {
@@ -112,6 +117,7 @@ impl Telling {
                 }
                 return vec![line];
             }
+            Some(Grasped::Allowed(line)) => return vec![line],
             Some(Grasped::Dropped) => return vec![],
             None => {}
         }
@@ -186,6 +192,7 @@ impl Hearing {
                         gives_up_in_time(&self.reaching, &self.answers, call_id);
                         self.says.send(tendril).await.is_ok()
                     }
+                    Asked::Ask(tendril) => self.says.send(tendril).await.is_ok(),
                     Asked::Background { started, tendril } => {
                         self.turning.backgrounded.fetch_add(1, Ordering::SeqCst);
                         let _ = self.answers.send(started);
@@ -270,7 +277,8 @@ pub async fn raise(spec: Egg) -> Result<Cell> {
         {
             told = Some(system.to_owned());
         }
-        let grafted = graft::graft(&prior, &path, &derived, &cwd)?;
+        let into = graft::Transcript { path: &path, session_id: &derived, cwd: &cwd, model: &spec.model_id };
+        let grafted = graft::graft(&prior, &into)?;
         trace!(sid = %spec.sid, blooms = blooms.len(), grafted, "nurse.graft.stitched");
     }
     let session = match foreign.as_deref() {
@@ -325,7 +333,7 @@ pub async fn raise(spec: Egg) -> Result<Cell> {
     let (rx_exit, silence) = hum_nest::process::tend(child);
     let (exit, emerged) = oneshot::channel();
     let (gone, left) = watch::channel(false);
-    kept().insert(running.clone(), Kept { feed: feed.clone(), left });
+    kept().insert(running.clone(), Kept { feed: feed.clone(), left, model: spec.model_id.clone() });
     let kept_feed = feed.clone();
     tokio::spawn(async move {
         let code = rx_exit.await.unwrap_or(1);

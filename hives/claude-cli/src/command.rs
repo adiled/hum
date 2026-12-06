@@ -4,7 +4,7 @@ use hum_nest::Egg;
 
 use crate::Settings;
 
-pub const BUILT_INS: &[&str] = &["Agent", "TaskCreate", "TaskGet", "TaskList", "TaskUpdate", "WebSearch"];
+pub const BUILT_INS: &[&str] = &["Agent", "TaskCreate", "TaskGet", "TaskList", "TaskUpdate", "WebFetch", "WebSearch"];
 
 pub enum Session<'a> {
     Resume(&'a str),
@@ -34,7 +34,12 @@ pub fn build_argv(spec: &Egg, session: Session<'_>, settings: &Settings) -> Vec<
     .map(str::to_owned)
     .to_vec();
     argv.extend(["--model".into(), spec.model_id.clone()]);
-    argv.extend(["--tools".into(), settings.built_ins.join(",")]);
+    let asks = spec.prompt.tools.iter().flatten().any(|tool| tool.get("name").and_then(Value::as_str) == Some(crate::reach::ASK));
+    let built_ins: Vec<&str> = settings.built_ins.iter().map(String::as_str).chain(asks.then_some(crate::reach::ASK)).collect();
+    argv.extend(["--tools".into(), built_ins.join(",")]);
+    if asks {
+        argv.extend(["--permission-prompt-tool".into(), "stdio".into()]);
+    }
     if let Some(allowed) = spec.prompt.allowed_tools.as_ref().filter(|a| !a.is_empty()) {
         argv.extend(["--allowed-tools".into(), allowed.join(" ")]);
     }
@@ -172,5 +177,17 @@ mod tests {
         assert_eq!(set(&env, "DISABLE_INTERLEAVED_THINKING").as_deref(), Some("1"));
         assert_eq!(set(&env, "CLAUDE_CODE_DISABLE_ADAPTIVE_THINKING").as_deref(), Some("1"));
         assert_eq!(set(&env, "CLAUDE_CODE_THINKING_DISPLAY_UPDATES"), None, "the display is left to claude");
+    }
+
+    #[test]
+    fn claude_may_ask_its_questions_only_when_the_bloom_offers_an_asker() {
+        let plain = argv_of(&egg(), Session::Begin("s"));
+        assert!(!after(&plain, "--tools").contains(crate::reach::ASK));
+        assert!(!plain.iter().any(|a| a == "--permission-prompt-tool"));
+        let mut spec = egg();
+        spec.prompt.tools = Some(vec![serde_json::json!({ "name": crate::reach::ASK })]);
+        let asking = argv_of(&spec, Session::Begin("s"));
+        assert!(after(&asking, "--tools").ends_with(&format!(",{}", crate::reach::ASK)));
+        assert_eq!(after(&asking, "--permission-prompt-tool"), "stdio");
     }
 }

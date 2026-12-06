@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::time::Duration;
 
 use serde_json::{Value, json};
@@ -8,7 +8,10 @@ pub const SERVER: &str = "hum";
 pub const WAIT: Duration = Duration::from_millis(thrum_core::BASH_TIMEOUT_MOST_MS + 30_000);
 pub const WORDS_MOST: usize = 45_000;
 pub const TOKENS_MOST: usize = 4 * WORDS_MOST;
-const CUT_NOTE_ROOM: usize = 48;
+const CUT_NOTE_ROOM: usize = 240;
+pub const READ_RESULT: &str = "read_result";
+pub const KEPT_RESULTS_MOST: usize = 16;
+pub const ASK: &str = "AskUserQuestion";
 const PROTOCOL_VERSION: &str = "2024-11-05";
 const INTRODUCED: &str = "hum-introduced";
 pub const BACKGROUND: &str = "run_in_background";
@@ -81,7 +84,7 @@ pub fn escaped_len(text: &str) -> usize {
     text.chars().map(escaped_width).sum()
 }
 
-pub fn cut(text: &str, most: usize) -> String {
+pub fn cut(text: &str, most: usize, readable_as: Option<&str>) -> String {
     if escaped_len(text) <= most {
         return text.to_owned();
     }
@@ -96,25 +99,71 @@ pub fn cut(text: &str, most: usize) -> String {
     let (mut tail, _) = taken(&mut text.chars().rev(), room - head_width);
     tail.reverse();
     let dropped = text.chars().count() - head.len() - tail.len();
-    format!("{}\n[… {dropped} chars cut …]\n{}", head.iter().collect::<String>(), tail.iter().collect::<String>())
+    let lines = text.lines().count();
+    let first = head.iter().filter(|c| **c == '\n').count() + 1;
+    let last = lines.saturating_sub(tail.iter().filter(|c| **c == '\n').count()).max(first);
+    let note = match readable_as {
+        Some(key) => format!("[… {dropped} chars cut: lines {first}–{last} of {lines}. {READ_RESULT} with callId \"{key}\" and offset {first} reads them …]"),
+        None => format!("[… {dropped} chars cut: lines {first}–{last} of {lines} …]"),
+    };
+    format!("{}\n{note}\n{}", head.iter().collect::<String>(), tail.iter().collect::<String>())
+}
+
+pub fn page_of(full: &str, offset: usize, limit: Option<usize>) -> String {
+    let lines: Vec<&str> = full.lines().collect();
+    let first = offset.max(1);
+    if first > lines.len() {
+        return format!("[offset {first} is past the last line, {}]", lines.len());
+    }
+    let room = WORDS_MOST.saturating_sub(CUT_NOTE_ROOM);
+    let mut used = 0;
+    let mut page = Vec::new();
+    for line in lines.iter().skip(first - 1).take(limit.unwrap_or(usize::MAX)) {
+        let width = escaped_len(line) + 2;
+        if !page.is_empty() && used + width > room {
+            break;
+        }
+        used += width;
+        page.push(cut(line, room, None));
+    }
+    let last = first + page.len() - 1;
+    let more = if last < lines.len() { format!("offset {} reads on", last + 1) } else { "the last".to_owned() };
+    format!("{}\n[lines {first}–{last} of {}; {more}]", page.join("\n"), lines.len())
 }
 
 impl ToolResult {
     pub fn of(tone: &Value) -> ToolResult {
+        let mut result = ToolResult::uncut(tone);
+        result.fit(None);
+        result
+    }
+
+    pub fn fit(&mut self, readable_as: Option<&str>) -> Vec<(String, String)> {
+        let room = WORDS_MOST / self.petals.iter().filter(|p| p.text.is_some()).count().max(1);
+        let mut kept = Vec::new();
+        for (n, text) in self.petals.iter_mut().filter_map(|p| p.text.as_mut()).enumerate() {
+            if escaped_len(text) <= room {
+                continue;
+            }
+            let key = readable_as.map(|id| if n == 0 { id.to_owned() } else { format!("{id}/{}", n + 1) });
+            let full = std::mem::take(text);
+            *text = cut(&full, room, key.as_deref());
+            kept.extend(key.map(|key| (key, full)));
+        }
+        kept
+    }
+
+    pub fn uncut(tone: &Value) -> ToolResult {
         let is_error = tone.get("isError").and_then(Value::as_bool).unwrap_or(false);
         let result = tone.get("result").filter(|r| !r.is_null());
         let output = tone.get("output").and_then(Value::as_str).filter(|o| !o.is_empty());
-        let mut petals = match (result.and_then(petals_of), output, result) {
+        let petals = match (result.and_then(petals_of), output, result) {
             (Some(petals), _, _) => petals,
             (None, Some(output), _) => vec![worded(output)],
             (None, None, Some(Value::String(result))) => vec![worded(result)],
             (None, None, Some(result)) => vec![worded(&result.to_string())],
             (None, None, None) => Vec::new(),
         };
-        let texts = petals.iter().filter(|p| p.text.is_some()).count().max(1);
-        for text in petals.iter_mut().filter_map(|p| p.text.as_mut()) {
-            *text = cut(text, WORDS_MOST / texts);
-        }
         ToolResult { petals, is_error }
     }
 
@@ -160,12 +209,39 @@ pub enum Asked {
     Answer(String),
     Reach(Value),
     Background { started: String, tendril: Value },
+    Ask(Value),
 }
 
 pub enum Grasped {
     Answer(String, Value),
     Delivered(String, Value),
+    Allowed(String),
     Dropped,
+}
+
+fn permitted(request_id: &Value, verdict: Value) -> String {
+    json!({ "type": "control_response", "response": { "subtype": "success", "request_id": request_id, "response": verdict } }).to_string()
+}
+
+fn questions_of(input: &Value) -> Vec<&str> {
+    input.pointer("/questions").and_then(Value::as_array).into_iter().flatten().filter_map(|q| q.get("question")?.as_str()).collect()
+}
+
+fn answering(tone: &Value, input: &Value) -> Value {
+    let mut answered = input.clone();
+    if let Some(answers) = tone.get("result").filter(|r| r.is_object()) {
+        answered["answers"] = answers.clone();
+        return answered;
+    }
+    let words = ToolResult::of(tone).words();
+    match questions_of(input).as_slice() {
+        [only] => answered["answers"] = json!({ *only: words }),
+        _ => {
+            answered["answers"] = json!({});
+            answered["response"] = json!(words);
+        }
+    }
+    answered
 }
 
 fn delivered(call_id: &str, name: &str, grasped: &ToolResult) -> String {
@@ -188,6 +264,24 @@ pub struct Reach {
     reaching: HashMap<String, Reaching>,
     background: HashMap<String, (String, Value)>,
     forgotten: HashSet<String>,
+    kept: VecDeque<(String, String)>,
+    questions: HashMap<String, (Value, Value)>,
+}
+
+fn read_result_listed() -> Value {
+    json!({
+        "name": READ_RESULT,
+        "description": "Reads a tool result that was too long to come whole, a page of its lines at a time: give the callId and the line to start from that its cut names.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "callId": { "type": "string", "description": "The callId the cut names." },
+                "offset": { "type": "integer", "description": "The first line to read, from 1." },
+                "limit": { "type": "integer", "description": "The most lines to read; a page holds as many as fit when absent." },
+            },
+            "required": ["callId", "offset"],
+        },
+    })
 }
 
 impl Reach {
@@ -195,9 +289,52 @@ impl Reach {
         Reach { tools, ..Reach::default() }
     }
 
+    pub fn offers_asking(&self) -> bool {
+        self.tools.iter().any(|tool| tool.name == ASK)
+    }
+
+    fn may_use(&mut self, request_id: Value, request: &Value) -> Asked {
+        let tool = request.get("tool_name").and_then(Value::as_str).unwrap_or_default();
+        if tool != ASK || !self.offers_asking() {
+            let message = format!("no one here answers {tool}; say what you need in your reply instead");
+            return Asked::Answer(permitted(&request_id, json!({ "behavior": "deny", "message": message })));
+        }
+        let call_id = request.get("tool_use_id").and_then(Value::as_str).map(str::to_owned).unwrap_or_else(thrum_core::rid);
+        let input = request.get("input").cloned().unwrap_or_else(|| json!({}));
+        let tendril = json!({ "chi": "tendril-reach", "callId": call_id, "name": ASK, "args": input });
+        self.questions.insert(call_id, (request_id, input));
+        Asked::Ask(tendril)
+    }
+
+    fn serves_read_result(&self) -> bool {
+        !self.tools.iter().any(|tool| tool.name == READ_RESULT)
+    }
+
+    fn keeps(&mut self, results: Vec<(String, String)>) {
+        for (key, full) in results {
+            self.kept.retain(|(held, _)| *held != key);
+            self.kept.push_back((key, full));
+        }
+        while self.kept.len() > KEPT_RESULTS_MOST {
+            self.kept.pop_front();
+        }
+    }
+
+    fn read_result(&self, args: &Value) -> Value {
+        let key = args.get("callId").and_then(Value::as_str).unwrap_or_default();
+        let Some((_, full)) = self.kept.iter().find(|(held, _)| held == key) else {
+            let note = format!("no result is kept under callId \"{key}\"; this cell keeps the last {KEPT_RESULTS_MOST} it cut");
+            return json!({ "content": [{ "type": "text", "text": note }], "isError": true });
+        };
+        let offset = args.get("offset").and_then(Value::as_u64).unwrap_or(1) as usize;
+        let limit = args.get("limit").and_then(Value::as_u64).map(|l| l as usize);
+        json!({ "content": [{ "type": "text", "text": page_of(full, offset, limit) }] })
+    }
+
     pub fn forgets_calls(&mut self) {
         self.forgotten.extend(self.background.drain().map(|(call_id, _)| call_id));
         self.forgotten.extend(self.reaching.drain().map(|(call_id, _)| call_id));
+        self.forgotten.extend(self.questions.drain().map(|(call_id, _)| call_id));
     }
 
     pub fn introduced() -> String {
@@ -231,6 +368,9 @@ impl Reach {
     pub fn asked(&mut self, event: &Value) -> Asked {
         let request_id = event.get("request_id").cloned().unwrap_or(Value::Null);
         let request = event.get("request").cloned().unwrap_or(Value::Null);
+        if request.get("subtype").and_then(Value::as_str) == Some("can_use_tool") {
+            return self.may_use(request_id, &request);
+        }
         if request.get("subtype").and_then(Value::as_str) != Some("mcp_message")
             || request.get("server_name").and_then(Value::as_str) != Some(SERVER)
         {
@@ -247,7 +387,11 @@ impl Reach {
                 "capabilities": { "tools": { "listChanged": true } },
                 "serverInfo": { "name": SERVER, "version": thrum_core::THRUM_VERSION },
             })),
-            "tools/list" => ok(&id, json!({ "tools": self.tools.iter().map(ToolDef::listed).collect::<Vec<_>>() })),
+            "tools/list" => {
+                let own = self.serves_read_result().then(read_result_listed);
+                let listed = self.tools.iter().filter(|tool| tool.name != ASK).map(ToolDef::listed);
+                ok(&id, json!({ "tools": listed.chain(own).collect::<Vec<_>>() }))
+            }
             "tools/call" => return self.reaches(request_id, id, &params),
             other => err(&id, -32601, format!("unknown method '{other}'")),
         };
@@ -260,6 +404,9 @@ impl Reach {
             return Asked::Answer(answered(&request_id, err(&id, -32602, "Missing tool name")));
         }
         let mut args = params.get("arguments").cloned().unwrap_or_else(|| json!({}));
+        if name == READ_RESULT && self.serves_read_result() {
+            return Asked::Answer(answered(&request_id, ok(&id, self.read_result(&args))));
+        }
         let backgrounded = args.as_object_mut().and_then(|a| a.remove(BACKGROUND)).and_then(|b| b.as_bool()) == Some(true);
         let call_id = params
             .get("_meta")
@@ -284,7 +431,17 @@ impl Reach {
         if self.forgotten.remove(call_id) {
             return Some(Grasped::Dropped);
         }
-        let grasped = ToolResult::of(tone);
+        if let Some((request_id, input)) = self.questions.remove(call_id) {
+            let verdict = if tone.get("isError").and_then(Value::as_bool) == Some(true) {
+                json!({ "behavior": "deny", "message": ToolResult::of(tone).words() })
+            } else {
+                json!({ "behavior": "allow", "updatedInput": answering(tone, &input) })
+            };
+            return Some(Grasped::Allowed(permitted(&request_id, verdict)));
+        }
+        let mut grasped = ToolResult::uncut(tone);
+        let cut = grasped.fit(Some(call_id));
+        self.keeps(cut);
         let info = |name: &str, args: Value| json!({
             "chi": "tendril-info",
             "callId": call_id,
@@ -340,14 +497,14 @@ mod tests {
     fn answer(asked: Asked) -> Value {
         match asked {
             Asked::Answer(line) => serde_json::from_str(&line).unwrap(),
-            Asked::Reach(tone) | Asked::Background { tendril: tone, .. } => panic!("it reached: {tone}"),
+            Asked::Reach(tone) | Asked::Ask(tone) | Asked::Background { tendril: tone, .. } => panic!("it reached: {tone}"),
         }
     }
 
     fn reach_of(asked: Asked) -> Value {
         match asked {
             Asked::Reach(tone) => tone,
-            Asked::Background { tendril, .. } => panic!("it went to the background: {tendril}"),
+            Asked::Background { tendril, .. } | Asked::Ask(tendril) => panic!("it went elsewhere: {tendril}"),
             Asked::Answer(line) => panic!("it answered: {line}"),
         }
     }
@@ -376,7 +533,8 @@ mod tests {
         let listed = answer(reach.asked(&asked(3, json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/list" }))));
         let tools = &listed["response"]["response"]["mcp_response"]["result"]["tools"];
         assert_eq!(tools[0]["name"], "bash");
-        assert_eq!(tools.as_array().unwrap().len(), 1);
+        assert_eq!(tools[1]["name"], READ_RESULT, "and the cell's own reader of cut results");
+        assert_eq!(tools.as_array().unwrap().len(), 2);
     }
 
     #[test]
@@ -421,7 +579,7 @@ mod tests {
     #[test]
     fn what_is_not_its_own_is_refused() {
         let mut reach = bash();
-        let other = json!({ "type": "control_request", "request_id": "r10", "request": { "subtype": "can_use_tool", "tool_name": "Bash" } });
+        let other = json!({ "type": "control_request", "request_id": "r10", "request": { "subtype": "hook_callback", "callback_id": "h1" } });
         let refused = answer(reach.asked(&other));
         assert_eq!(refused["response"]["subtype"], "error");
         assert_eq!(refused["response"]["request_id"], "r10");
@@ -469,7 +627,7 @@ mod tests {
         let long: String = (0..WORDS_MOST + 500).map(|i| if i == 0 { 'A' } else { 'x' }).chain(['Z']).collect();
         let words = ToolResult::of(&json!({ "output": long })).words();
         assert!(words.starts_with('A') && words.ends_with('Z'));
-        assert!(words.contains(&format!("\n[… {} chars cut …]\n", long.len() - (WORDS_MOST - 48))));
+        assert!(words.contains(&format!("\n[… {} chars cut: lines 1–1 of 1 …]\n", long.len() - (WORDS_MOST - 240))));
         assert!(escaped_len(&words) <= WORDS_MOST);
         let two = ToolResult::of(&json!({ "result": [{ "kind": "text", "text": long }, { "kind": "text", "text": long }] }));
         assert!(escaped_len(&two.words()) <= WORDS_MOST, "every text shares the room");
@@ -483,7 +641,7 @@ mod tests {
         assert!(words.contains("chars cut"));
         assert!(escaped_len(&words) <= WORDS_MOST);
         assert_eq!(escaped_len(&words), serde_json::to_string(&words).unwrap().len() - 2);
-        assert_eq!(cut("short", 10), "short");
+        assert_eq!(cut("short", 10, None), "short");
     }
 
     #[test]
@@ -538,5 +696,85 @@ mod tests {
             assert!(reach.grasped(&json!({ "chi": "tendril-result", "callId": call_id, "output": "again" })).is_none());
         }
         assert!(reach.gave_up("toolu_y").is_none(), "a forgotten call is not given up on either");
+    }
+
+    #[test]
+    fn a_cut_result_is_kept_and_read_a_page_at_a_time() {
+        let mut reach = bash();
+        let call = json!({ "jsonrpc": "2.0", "id": 9, "method": "tools/call", "params": { "name": "bash", "arguments": {}, "_meta": { "claudecode/toolUseId": "toolu_log" } } });
+        reach_of(reach.asked(&asked(10, call)));
+        let log: String = (1..=4000).map(|i| format!("line {i:05} {}\n", "x".repeat(60))).collect();
+        let Some(Grasped::Answer(line, _)) = reach.grasped(&json!({ "chi": "tendril-result", "callId": "toolu_log", "output": log })) else { panic!("answered") };
+        let answered: Value = serde_json::from_str(&line).unwrap();
+        let words = answered["response"]["response"]["mcp_response"]["result"]["content"][0]["text"].as_str().unwrap().to_owned();
+        assert!(words.contains("read_result with callId \"toolu_log\" and offset"), "the cut says how to read on");
+        let offset: usize = words.split("and offset ").nth(1).unwrap().split(' ').next().unwrap().parse().unwrap();
+        let read = |reach: &mut Reach, offset: usize| -> String {
+            let call = json!({ "jsonrpc": "2.0", "id": 11, "method": "tools/call", "params": { "name": READ_RESULT, "arguments": { "callId": "toolu_log", "offset": offset } } });
+            answer(reach.asked(&asked(12, call)))["response"]["response"]["mcp_response"]["result"]["content"][0]["text"].as_str().unwrap().to_owned()
+        };
+        let page = read(&mut reach, offset);
+        assert!(page.starts_with(&format!("line {offset:05}")));
+        assert!(escaped_len(&page) <= WORDS_MOST);
+        assert!(page.contains("reads on"));
+        let last = read(&mut reach, 3999);
+        assert!(last.contains("line 04000") && last.ends_with("of 4000; the last]"));
+        let missing = answer(reach.asked(&asked(13, json!({ "jsonrpc": "2.0", "id": 14, "method": "tools/call", "params": { "name": READ_RESULT, "arguments": { "callId": "nope", "offset": 1 } } }))));
+        assert_eq!(missing["response"]["response"]["mcp_response"]["result"]["isError"], true);
+    }
+
+    #[test]
+    fn a_bloom_s_own_read_result_comes_before_the_cell_s() {
+        let mut reach = Reach::offering(ToolDef::all_in(&[json!({ "name": READ_RESULT })]));
+        let listed = answer(reach.asked(&asked(1, json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/list" }))));
+        assert_eq!(listed["response"]["response"]["mcp_response"]["result"]["tools"].as_array().unwrap().len(), 1);
+        let call = json!({ "jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": { "name": READ_RESULT, "arguments": {} } });
+        reach_of(reach.asked(&asked(3, call)));
+    }
+
+    fn asks() -> Reach {
+        Reach::offering(ToolDef::all_in(&[json!({ "name": "bash" }), json!({ "name": ASK })]))
+    }
+
+    fn permission(n: u64, tool: &str) -> Value {
+        json!({ "type": "control_request", "request_id": format!("p{n}"), "request": {
+            "subtype": "can_use_tool", "tool_name": tool, "tool_use_id": format!("toolu_q{n}"),
+            "input": { "questions": [{ "question": "Tea or coffee?", "header": "Drink", "options": [{ "label": "Tea" }, { "label": "Coffee" }], "multiSelect": false }] },
+        } })
+    }
+
+    fn verdict(grasped: Option<Grasped>) -> Value {
+        let Some(Grasped::Allowed(line)) = grasped else { panic!("a question is answered by its permission") };
+        serde_json::from_str::<Value>(&line).unwrap()["response"]["response"].clone()
+    }
+
+    #[test]
+    fn a_question_claude_asks_reaches_the_bloom_s_asker_and_its_answer_comes_back_as_claude_s_answers() {
+        let mut reach = asks();
+        let listed = answer(reach.asked(&asked(1, json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/list" }))));
+        let names: Vec<&str> = listed["response"]["response"]["mcp_response"]["result"]["tools"].as_array().unwrap().iter().filter_map(|t| t["name"].as_str()).collect();
+        assert!(!names.contains(&ASK), "claude asks with its own tool, not the hum's");
+        let Asked::Ask(tendril) = reach.asked(&permission(1, ASK)) else { panic!("asked") };
+        assert_eq!((tendril["name"].as_str(), tendril["callId"].as_str()), (Some(ASK), Some("toolu_q1")));
+        assert_eq!(tendril["args"]["questions"][0]["question"], "Tea or coffee?");
+        let picked = verdict(reach.grasped(&json!({ "chi": "tendril-result", "callId": "toolu_q1", "result": { "Tea or coffee?": "Coffee" } })));
+        assert_eq!(picked["behavior"], "allow");
+        assert_eq!(picked["updatedInput"]["answers"], json!({ "Tea or coffee?": "Coffee" }));
+        assert_eq!(picked["updatedInput"]["questions"][0]["header"], "Drink");
+        let Asked::Ask(_) = reach.asked(&permission(2, ASK)) else { panic!("asked") };
+        let typed = verdict(reach.grasped(&json!({ "chi": "tendril-result", "callId": "toolu_q2", "output": "Tea, iced" })));
+        assert_eq!(typed["updatedInput"]["answers"], json!({ "Tea or coffee?": "Tea, iced" }), "words answer the one question");
+        let Asked::Ask(_) = reach.asked(&permission(3, ASK)) else { panic!("asked") };
+        let refused = verdict(reach.grasped(&json!({ "chi": "tendril-result", "callId": "toolu_q3", "output": "the person left", "isError": true })));
+        assert_eq!((refused["behavior"].as_str(), refused["message"].as_str()), (Some("deny"), Some("the person left")));
+    }
+
+    #[test]
+    fn a_question_no_one_offers_to_answer_and_any_other_permission_are_denied_at_once() {
+        for (mut reach, tool) in [(bash(), ASK), (asks(), "Bash")] {
+            let denied = answer(reach.asked(&permission(4, tool)));
+            assert_eq!(denied["response"]["subtype"], "success");
+            assert_eq!(denied["response"]["response"]["behavior"], "deny");
+        }
     }
 }

@@ -16,6 +16,7 @@ pub async fn compact(sid: &hum_identity::HumId, nest_home: &str) -> Result<Curat
     let session = session_of(sid);
     let held = cell::session_lock(&session);
     let _held = held.lock().await;
+    let kept_model = cell::kept_model(&session);
     if !cell::let_go(&session, LEAVING_WAIT).await {
         bail!("the cell holding session {session} did not leave within {LEAVING_WAIT:?}, so it was not compacted");
     }
@@ -23,7 +24,7 @@ pub async fn compact(sid: &hum_identity::HumId, nest_home: &str) -> Result<Curat
     let bytes_before = transcript::bytes_since_last_compaction(&path);
     let mut cmd = Command::new(crate::claude_program()?);
     cmd.args(["-p", "--output-format", "json", "--strict-mcp-config", "--setting-sources", "user", "--tools", "", "--resume", &session]);
-    if let Some(model) = transcript::last_model(&path) {
+    if let Some(model) = kept_model.or_else(|| transcript::last_model(&path)) {
         cmd.args(["--model", &model]);
     }
     cmd.arg("/compact")
