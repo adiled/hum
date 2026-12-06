@@ -2,9 +2,13 @@ use std::collections::HashMap;
 use std::time::Duration;
 
 use serde_json::{Value, json};
+use thrum_core::{Petal, PetalKind};
 
 pub const SERVER: &str = "hum";
 pub const WAIT: Duration = Duration::from_millis(thrum_core::BASH_TIMEOUT_MOST_MS + 30_000);
+pub const WORDS_MOST: usize = 45_000;
+pub const TOKENS_MOST: usize = 4 * WORDS_MOST;
+const CUT_NOTE_ROOM: usize = 48;
 const PROTOCOL_VERSION: &str = "2024-11-05";
 const INTRODUCED: &str = "hum-introduced";
 
@@ -39,27 +43,92 @@ impl ToolDef {
     }
 }
 
-#[derive(Debug, Clone, Default, PartialEq)]
+#[derive(Debug, Clone, Default)]
 pub struct ToolResult {
-    pub output: String,
+    pub petals: Vec<Petal>,
     pub is_error: bool,
+}
+
+fn worded(text: &str) -> Petal {
+    Petal { kind: PetalKind::Text.as_str().into(), text: Some(text.to_owned()), ..Petal::default() }
+}
+
+fn petals_of(result: &Value) -> Option<Vec<Petal>> {
+    let petals: Vec<Petal> = serde_json::from_value(result.clone()).ok()?;
+    let said = |p: &Petal| p.kind == PetalKind::Text.as_str() || p.kind == PetalKind::Pollen.as_str();
+    (!petals.is_empty() && petals.iter().all(said)).then_some(petals)
+}
+
+pub fn escaped_width(c: char) -> usize {
+    match c {
+        '"' | '\\' | '\n' | '\r' | '\t' | '\u{8}' | '\u{c}' => 2,
+        c if (c as u32) < 0x20 => 6,
+        c => c.len_utf8(),
+    }
+}
+
+pub fn escaped_len(text: &str) -> usize {
+    text.chars().map(escaped_width).sum()
+}
+
+pub fn cut(text: &str, most: usize) -> String {
+    if escaped_len(text) <= most {
+        return text.to_owned();
+    }
+    let room = most.saturating_sub(CUT_NOTE_ROOM);
+    let taken = |chars: &mut dyn Iterator<Item = char>, room: usize| -> (Vec<char>, usize) {
+        let mut used = 0;
+        let kept: Vec<char> = chars.take_while(|c| { used += escaped_width(*c); used <= room }).collect();
+        let width = kept.iter().copied().map(escaped_width).sum();
+        (kept, width)
+    };
+    let (head, head_width) = taken(&mut text.chars(), room / 3);
+    let (mut tail, _) = taken(&mut text.chars().rev(), room - head_width);
+    tail.reverse();
+    let dropped = text.chars().count() - head.len() - tail.len();
+    format!("{}\n[… {dropped} chars cut …]\n{}", head.iter().collect::<String>(), tail.iter().collect::<String>())
 }
 
 impl ToolResult {
     pub fn of(tone: &Value) -> ToolResult {
-        let output = tone
-            .get("output")
-            .or_else(|| tone.get("result"))
-            .and_then(Value::as_str)
-            .unwrap_or_default()
-            .to_string();
         let is_error = tone.get("isError").and_then(Value::as_bool).unwrap_or(false);
-        ToolResult { output, is_error }
+        let result = tone.get("result").filter(|r| !r.is_null());
+        let output = tone.get("output").and_then(Value::as_str).filter(|o| !o.is_empty());
+        let mut petals = match (result.and_then(petals_of), output, result) {
+            (Some(petals), _, _) => petals,
+            (None, Some(output), _) => vec![worded(output)],
+            (None, None, Some(Value::String(result))) => vec![worded(result)],
+            (None, None, Some(result)) => vec![worded(&result.to_string())],
+            (None, None, None) => Vec::new(),
+        };
+        let texts = petals.iter().filter(|p| p.text.is_some()).count().max(1);
+        for text in petals.iter_mut().filter_map(|p| p.text.as_mut()) {
+            *text = cut(text, WORDS_MOST / texts);
+        }
+        ToolResult { petals, is_error }
+    }
+
+    pub fn words(&self) -> String {
+        self.petals.iter().filter_map(|p| p.text.as_deref()).collect::<Vec<_>>().join("\n")
     }
 
     fn for_claude(&self) -> Value {
-        let text = if self.output.is_empty() { "(no output)" } else { self.output.as_str() };
-        let mut result = json!({ "content": [{ "type": "text", "text": text }] });
+        let mut content: Vec<Value> = self
+            .petals
+            .iter()
+            .filter_map(|p| match (p.kind.as_str(), &p.text, &p.grain) {
+                ("text", Some(text), _) if !text.is_empty() => Some(json!({ "type": "text", "text": text })),
+                ("pollen", _, Some(grain)) => Some(match (grain.kind.as_str(), &grain.data) {
+                    ("image", Some(data)) => json!({ "type": "image", "data": data, "mimeType": grain.media_type }),
+                    _ => json!({ "type": "text", "text": crate::stream::attachment(grain) }),
+                }),
+                _ => None,
+            })
+            .collect();
+        if content.is_empty() {
+            content.push(json!({ "type": "text", "text": "(no output)" }));
+        }
+        let mut result = json!({ "content": content });
         if self.is_error
             && let Some(obj) = result.as_object_mut()
         {
@@ -101,8 +170,23 @@ impl Reach {
         .to_string()
     }
 
-    pub fn offers(&mut self, tools: Vec<ToolDef>) {
+    pub fn offers(&mut self, tools: Vec<ToolDef>) -> bool {
+        let changed = self.tools != tools;
         self.tools = tools;
+        changed
+    }
+
+    pub fn relisted() -> String {
+        json!({
+            "type": "control_request",
+            "request_id": thrum_core::rid(),
+            "request": {
+                "subtype": "mcp_message",
+                "server_name": SERVER,
+                "message": { "jsonrpc": "2.0", "method": "notifications/tools/list_changed" },
+            },
+        })
+        .to_string()
     }
 
     pub fn asked(&mut self, event: &Value) -> Asked {
@@ -121,7 +205,7 @@ impl Reach {
         let reply = match message.get("method").and_then(Value::as_str).unwrap_or("") {
             "initialize" => ok(&id, json!({
                 "protocolVersion": params.get("protocolVersion").cloned().unwrap_or(json!(PROTOCOL_VERSION)),
-                "capabilities": { "tools": {} },
+                "capabilities": { "tools": { "listChanged": true } },
                 "serverInfo": { "name": SERVER, "version": thrum_core::THRUM_VERSION },
             })),
             "tools/list" => ok(&id, json!({ "tools": self.tools.iter().map(ToolDef::listed).collect::<Vec<_>>() })),
@@ -158,7 +242,7 @@ impl Reach {
             "callId": call_id,
             "name": reaching.name,
             "args": reaching.args,
-            "result": grasped.output,
+            "result": grasped.words(),
             "isError": grasped.is_error,
         });
         Some((answered(&reaching.request_id, ok(&reaching.id, grasped.for_claude())), info))
@@ -232,6 +316,7 @@ mod tests {
         let hi = answer(reach.asked(&asked(1, json!({ "jsonrpc": "2.0", "id": 0, "method": "initialize", "params": { "protocolVersion": "2025-11-25" } }))));
         assert_eq!(hi["response"]["request_id"], "r1");
         assert_eq!(hi["response"]["response"]["mcp_response"]["result"]["protocolVersion"], "2025-11-25");
+        assert_eq!(hi["response"]["response"]["mcp_response"]["result"]["capabilities"]["tools"]["listChanged"], true);
         let noted = answer(reach.asked(&asked(2, json!({ "jsonrpc": "2.0", "method": "notifications/initialized" }))));
         assert_eq!(noted["response"]["response"]["mcp_response"]["result"], json!({}));
         let listed = answer(reach.asked(&asked(3, json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/list" }))));
@@ -303,8 +388,60 @@ mod tests {
 
     #[test]
     fn a_result_is_its_output() {
-        assert_eq!(ToolResult::of(&json!({ "output": "hi" })).output, "hi");
-        assert_eq!(ToolResult::of(&json!({ "result": "via result" })).output, "via result");
+        assert_eq!(ToolResult::of(&json!({ "output": "hi" })).words(), "hi");
+        assert_eq!(ToolResult::of(&json!({ "result": "via result" })).words(), "via result");
+        assert_eq!(ToolResult::of(&json!({ "result": { "n": 2 } })).words(), r#"{"n":2}"#, "a result of any other shape is its JSON");
         assert_eq!(ToolResult::of(&json!({})).for_claude()["content"][0]["text"], "(no output)");
+    }
+
+    #[test]
+    fn a_result_of_petals_reaches_claude_with_its_images() {
+        let grasped = ToolResult::of(&json!({ "output": "ignored", "result": [
+            { "kind": "text", "text": "a red square" },
+            { "kind": "pollen", "grain": { "kind": "image", "mediaType": "image/png", "data": "AAAA" } },
+            { "kind": "pollen", "grain": { "kind": "image", "mediaType": "image/png", "url": "https://x/y.png" } },
+        ] }));
+        let content = &grasped.for_claude()["content"];
+        assert_eq!(content[0], json!({ "type": "text", "text": "a red square" }));
+        assert_eq!(content[1], json!({ "type": "image", "data": "AAAA", "mimeType": "image/png" }));
+        assert!(content[2]["text"].as_str().unwrap().contains("https://x/y.png"));
+        assert_eq!(grasped.words(), "a red square");
+        let not_petals = ToolResult::of(&json!({ "result": [{ "kind": "tendril", "name": "bash" }] }));
+        assert!(not_petals.words().contains("tendril"), "only words and pollen are a result's petals");
+    }
+
+    #[test]
+    fn a_result_too_long_for_claude_keeps_its_ends_and_says_what_was_cut() {
+        let long: String = (0..WORDS_MOST + 500).map(|i| if i == 0 { 'A' } else { 'x' }).chain(['Z']).collect();
+        let words = ToolResult::of(&json!({ "output": long })).words();
+        assert!(words.starts_with('A') && words.ends_with('Z'));
+        assert!(words.contains(&format!("\n[… {} chars cut …]\n", long.len() - (WORDS_MOST - 48))));
+        assert!(escaped_len(&words) <= WORDS_MOST);
+        let two = ToolResult::of(&json!({ "result": [{ "kind": "text", "text": long }, { "kind": "text", "text": long }] }));
+        assert!(escaped_len(&two.words()) <= WORDS_MOST, "every text shares the room");
+    }
+
+    #[test]
+    fn a_result_is_measured_as_claude_measures_it_escaped() {
+        let quoted = "\"é\n".repeat(WORDS_MOST / 4);
+        assert!(quoted.chars().count() < WORDS_MOST && escaped_len(&quoted) > WORDS_MOST);
+        let words = ToolResult::of(&json!({ "output": quoted })).words();
+        assert!(words.contains("chars cut"));
+        assert!(escaped_len(&words) <= WORDS_MOST);
+        assert_eq!(escaped_len(&words), serde_json::to_string(&words).unwrap().len() - 2);
+        assert_eq!(cut("short", 10), "short");
+    }
+
+    #[test]
+    fn claude_is_told_when_the_tools_change() {
+        let mut reach = bash();
+        assert!(!reach.offers(ToolDef::all_in(&[json!({ "name": "bash", "inputSchema": { "type": "object" } })])));
+        assert!(reach.offers(ToolDef::all_in(&[json!({ "name": "scent" })])));
+        let relisted: Value = serde_json::from_str(&Reach::relisted()).unwrap();
+        assert_eq!(relisted["type"], "control_request");
+        assert_eq!(relisted["request"]["subtype"], "mcp_message");
+        assert_eq!(relisted["request"]["server_name"], SERVER);
+        assert_eq!(relisted["request"]["message"]["method"], "notifications/tools/list_changed");
+        assert!(relisted["request"]["message"].get("id").is_none(), "a notification takes no answer");
     }
 }

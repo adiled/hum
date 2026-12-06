@@ -183,6 +183,7 @@ dependencies = [
  "hum-identity",
  "hum-nest",
  "hum-paths",
+ "serde",
  "serde_json",
  "tempfile",
  "thrum-core",

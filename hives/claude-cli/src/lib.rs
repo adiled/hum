@@ -6,10 +6,10 @@
 //! tones of what claude grew, translated by [`stream`]. The nest never sees
 //! claude's arguments or its events; this crate owns them.
 //!
-//! A cell never works the host it runs on. Claude Code's own host tools,
-//! [`HOST_TOOLS`], are always turned off; its shell is the bloom's `bash`,
-//! one of the tools its cell offers it, which a builder serves wherever
-//! the bloom builds.
+//! A cell never works the host it runs on. Of Claude Code's own tools it
+//! keeps only the built-ins its hive config names, [`BUILT_INS`] unless it
+//! names others; its shell is the bloom's `bash`, one of the tools its cell
+//! offers it, which a builder serves wherever the bloom builds.
 //!
 //! A sigil's session is claude's, its id derived from the sid in
 //! [`SESSION_NS`], its transcript under `~/.claude/projects`, found by the
@@ -43,10 +43,12 @@
 
 pub mod graft;
 pub mod reach;
+pub mod settings;
 pub mod stream;
 
 use std::process::Stdio;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use anyhow::{Context, Result};
 use async_trait::async_trait;
@@ -59,6 +61,10 @@ use tracing::{trace, warn};
 use uuid::Uuid;
 
 use hum_nest::{Propensity, Cell, Egg, Nurse};
+
+pub use settings::{Settings, Thinking};
+
+pub const HIVE: &str = "claude-cli";
 
 pub const DEFAULT_MODELS: &[&str] = &[
     "claude-fable-5-1",
@@ -106,11 +112,7 @@ pub fn claude_program() -> Result<std::path::PathBuf> {
     })
 }
 
-pub const HOST_TOOLS: &[&str] = &[
-    "Bash", "BashOutput", "KillShell", "KillBash",
-    "Read", "Write", "Edit", "MultiEdit", "NotebookEdit",
-    "Glob", "Grep", "LS",
-];
+pub const BUILT_INS: &[&str] = &["Agent", "TaskCreate", "TaskGet", "TaskList", "TaskUpdate", "WebSearch"];
 
 pub const SESSION_NS: Uuid = Uuid::from_bytes([
     0x68, 0x75, 0x6d, 0x2d, 0x73, 0x65, 0x73, 0x73, 0x69, 0x6f, 0x6e, 0x2d, 0x6e, 0x73, 0x00, 0x01,
@@ -153,7 +155,7 @@ pub enum Session<'a> {
     Begin(&'a str),
 }
 
-pub fn build_argv(spec: &Egg, session: Session<'_>) -> Vec<String> {
+pub fn build_argv(spec: &Egg, session: Session<'_>, settings: &Settings) -> Vec<String> {
     let mut argv = vec![
         "-p".to_string(),
         "--verbose".to_string(),
@@ -169,8 +171,8 @@ pub fn build_argv(spec: &Egg, session: Session<'_>) -> Vec<String> {
         argv.push("--allowed-tools".into());
         argv.push(allowed.join(" "));
     }
-    argv.push("--disallowed-tools".into());
-    argv.push(HOST_TOOLS.join(" "));
+    argv.push("--tools".into());
+    argv.push(settings.built_ins.join(","));
     if let Some(sp) = spec.prompt.system_prompt.as_deref().filter(|s| !s.is_empty()) {
         argv.push("--system-prompt".into());
         argv.push(sp.to_string());
@@ -216,16 +218,24 @@ pub fn instructed(text: &str) -> Option<&str> {
     text.strip_prefix("<system>\n")?.strip_suffix(TOLD_AFTER)
 }
 
-pub fn build_env() -> Vec<(String, String)> {
+pub fn build_env(settings: &Settings) -> Vec<(String, String)> {
     let mut env: Vec<(String, String)> = vec![
         ("CLAUDE_CODE_DISABLE_CLAUDE_MDS".into(), "1".into()),
         ("CLAUDE_CODE_DISABLE_AUTO_MEMORY".into(), "1".into()),
         ("CLAUDE_CODE_DISABLE_BACKGROUND_TASKS".into(), "1".into()),
         ("CLAUDE_CODE_DISABLE_FAST_MODE".into(), "1".into()),
-        ("DISABLE_INTERLEAVED_THINKING".into(), "1".into()),
         ("ENABLE_TOOL_SEARCH".into(), "false".into()),
-        ("CLAUDE_CODE_DISABLE_ADAPTIVE_THINKING".into(), "1".into()),
+        ("MAX_MCP_OUTPUT_TOKENS".into(), reach::TOKENS_MOST.to_string()),
     ];
+    if !settings.thinking.interleaved {
+        env.push(("DISABLE_INTERLEAVED_THINKING".into(), "1".into()));
+    }
+    if !settings.thinking.adaptive {
+        env.push(("CLAUDE_CODE_DISABLE_ADAPTIVE_THINKING".into(), "1".into()));
+    }
+    if settings.thinking.shown {
+        env.push(("CLAUDE_CODE_THINKING_DISPLAY_UPDATES".into(), "0".into()));
+    }
     if let Ok(path) = std::env::var("PATH") {
         env.push(("PATH".into(), path));
     }
@@ -316,10 +326,12 @@ impl Nurse for ClaudeCliNurse {
             None if path.exists() => Session::Resume(&derived),
             None => Session::Begin(&derived),
         };
+        let settings = Settings::read();
         let cli = claude_program()?;
-        let argv = build_argv(&spec, session);
-        let env = build_env();
-        let mut grower = stream::Grower::new(spec.prompt.trellis.is_some());
+        let argv = build_argv(&spec, session, &settings);
+        let env = build_env(&settings);
+        let interrupted = Arc::new(AtomicBool::new(false));
+        let mut grower = stream::Grower::new(spec.prompt.trellis.is_some(), interrupted.clone());
 
         let mut cmd = Command::new(&cli);
         cmd.args(&argv)
@@ -351,35 +363,40 @@ impl Nurse for ClaudeCliNurse {
                 warn!(target: "claude-cli", "stdin.write.failed: {e}");
                 return;
             }
-            loop {
-                let line = tokio::select! {
+            'telling: loop {
+                let lines: Vec<String> = tokio::select! {
                     tone = rx_in.recv() => {
                         let Some(tone) = tone else { break };
-                        let grasped = {
+                        let chi = tone.get("chi").and_then(Value::as_str).unwrap_or_default().to_owned();
+                        let (relisted, grasped) = {
                             let mut reaching = fed_reaching.lock().unwrap_or_else(|held| held.into_inner());
-                            if tone.get("chi").and_then(Value::as_str) == Some("prompt") {
-                                reaching.offers(reach::ToolDef::of_tone(&tone));
-                            }
-                            reaching.grasped(&tone)
+                            let relisted = chi == "prompt" && reaching.offers(reach::ToolDef::of_tone(&tone));
+                            (relisted, reaching.grasped(&tone))
                         };
                         match grasped {
                             Some((answer, info)) => {
                                 if let Some(tells) = informs.upgrade() {
                                     let _ = tells.send(info).await;
                                 }
-                                answer
+                                vec![answer]
                             }
-                            None => match stream::heard(&tone, &mut told) {
-                                Some(line) => line,
-                                None => continue,
-                            },
+                            None => {
+                                match chi.as_str() {
+                                    "prompt" => interrupted.store(false, Ordering::SeqCst),
+                                    "cancel" => interrupted.store(true, Ordering::SeqCst),
+                                    _ => {}
+                                }
+                                relisted.then(reach::Reach::relisted).into_iter().chain(stream::heard(&tone, &mut told)).collect()
+                            }
                         }
                     }
-                    Some(answer) = answered.recv() => answer,
+                    Some(answer) = answered.recv() => vec![answer],
                 };
-                if let Err(e) = tells(&mut stdin, line).await {
-                    warn!(target: "claude-cli", "stdin.write.failed: {e}");
-                    break;
+                for line in lines {
+                    if let Err(e) = tells(&mut stdin, line).await {
+                        warn!(target: "claude-cli", "stdin.write.failed: {e}");
+                        break 'telling;
+                    }
                 }
             }
             trace!(target: "claude-cli", "stdin.closed");
@@ -463,6 +480,14 @@ mod tests {
         Egg::new(hum_identity::HumId::mint(), "claude-haiku-4-5", "/tmp")
     }
 
+    fn argv_of(spec: &Egg, session: Session<'_>) -> Vec<String> {
+        build_argv(spec, session, &Settings::default())
+    }
+
+    fn set(env: &[(String, String)], key: &str) -> Option<String> {
+        env.iter().find(|(k, _)| k == key).map(|(_, v)| v.clone())
+    }
+
     fn graft_ending(last: serde_json::Value) -> Vec<thrum_core::Bloom> {
         serde_json::from_value(serde_json::json!([{
             "content": [{ "kind": "text", "text": "build it" }],
@@ -500,7 +525,7 @@ mod tests {
 
     #[test]
     fn argv_includes_basics() {
-        let argv = build_argv(&egg(), Session::Begin("s"));
+        let argv = argv_of(&egg(), Session::Begin("s"));
         assert!(argv.contains(&"-p".to_string()));
         assert!(argv.contains(&"--verbose".to_string()));
         assert!(argv.contains(&"claude-haiku-4-5".to_string()));
@@ -509,18 +534,19 @@ mod tests {
     }
 
     #[test]
-    fn argv_turns_off_the_host_tools_always() {
-        let argv = build_argv(&egg(), Session::Begin("s"));
-        let i = argv.iter().position(|a| a == "--disallowed-tools").expect("host tools are always off");
-        let off: Vec<&str> = argv[i + 1].split(' ').collect();
-        for tool in HOST_TOOLS {
-            assert!(off.contains(tool), "{tool} is off");
-        }
+    fn argv_names_the_built_ins_a_cell_keeps_and_no_others() {
+        let argv = argv_of(&egg(), Session::Begin("s"));
+        let i = argv.iter().position(|a| a == "--tools").expect("the built-ins are named");
+        assert_eq!(argv[i + 1], BUILT_INS.join(","));
+        assert!(!argv.iter().any(|a| a == "--disallowed-tools"));
+        let none = build_argv(&egg(), Session::Begin("s"), &Settings { built_ins: vec![], ..Settings::default() });
+        let i = none.iter().position(|a| a == "--tools").unwrap();
+        assert_eq!(none[i + 1], "", "an empty list keeps none");
     }
 
     #[test]
     fn argv_keeps_the_hosts_own_servers_out() {
-        let argv = build_argv(&egg(), Session::Begin("s"));
+        let argv = argv_of(&egg(), Session::Begin("s"));
         assert!(argv.iter().any(|a| a == "--strict-mcp-config"));
         assert!(!argv.iter().any(|a| a == "--mcp-config"), "its tools come from its cell alone");
     }
@@ -530,7 +556,7 @@ mod tests {
         let mut spec = egg();
         spec.prompt.system_prompt = Some("Be terse.".into());
         spec.prompt.allowed_tools = Some(vec!["mcp__hum__bash".into()]);
-        let argv = build_argv(&spec, Session::Begin("s"));
+        let argv = argv_of(&spec, Session::Begin("s"));
         let i = argv.iter().position(|a| a == "--system-prompt").unwrap();
         assert_eq!(argv[i + 1], "Be terse.");
         let a = argv.iter().position(|a| a == "--allowed-tools").unwrap();
@@ -542,7 +568,7 @@ mod tests {
         let mut spec = egg();
         spec.prompt.trellis = Some(serde_json::json!("json"));
         spec.prompt.sepal = Some(thrum_core::Sepal { effort: Some("minimal".into()), budget: None });
-        let argv = build_argv(&spec, Session::Begin("s"));
+        let argv = argv_of(&spec, Session::Begin("s"));
         let i = argv.iter().position(|a| a == "--json-schema").expect("a trellis is a schema");
         assert_eq!(argv[i + 1], r#"{"type":"object"}"#);
         let e = argv.iter().position(|a| a == "--effort").expect("an effort");
@@ -551,10 +577,10 @@ mod tests {
 
     #[test]
     fn a_session_is_resumed_or_begun() {
-        let argv = build_argv(&egg(), Session::Resume("abc-123"));
+        let argv = argv_of(&egg(), Session::Resume("abc-123"));
         let i = argv.iter().position(|a| a == "--resume").unwrap();
         assert_eq!(argv[i + 1], "abc-123");
-        let argv = build_argv(&egg(), Session::Begin("def-456"));
+        let argv = argv_of(&egg(), Session::Begin("def-456"));
         let i = argv.iter().position(|a| a == "--session-id").unwrap();
         assert_eq!(argv[i + 1], "def-456");
     }
@@ -568,8 +594,21 @@ mod tests {
 
     #[test]
     fn env_turns_off_what_a_cell_must_not_do() {
-        let env = build_env();
-        assert!(env.iter().any(|(k, v)| k == "CLAUDE_CODE_DISABLE_ADAPTIVE_THINKING" && v == "1"));
-        assert!(env.iter().any(|(k, v)| k == "ENABLE_TOOL_SEARCH" && v == "false"));
+        let env = build_env(&Settings::default());
+        assert_eq!(set(&env, "ENABLE_TOOL_SEARCH").as_deref(), Some("false"));
+        assert_eq!(set(&env, "MAX_MCP_OUTPUT_TOKENS"), Some(reach::TOKENS_MOST.to_string()));
+    }
+
+    #[test]
+    fn thinking_is_as_the_hive_config_says() {
+        let env = build_env(&Settings::default());
+        assert_eq!(set(&env, "DISABLE_INTERLEAVED_THINKING").as_deref(), Some("1"));
+        assert_eq!(set(&env, "CLAUDE_CODE_DISABLE_ADAPTIVE_THINKING").as_deref(), Some("1"));
+        assert_eq!(set(&env, "CLAUDE_CODE_THINKING_DISPLAY_UPDATES").as_deref(), Some("0"), "its words are shown");
+        let thinking = Thinking { interleaved: true, adaptive: true, shown: false };
+        let env = build_env(&Settings { thinking, ..Settings::default() });
+        for key in ["DISABLE_INTERLEAVED_THINKING", "CLAUDE_CODE_DISABLE_ADAPTIVE_THINKING", "CLAUDE_CODE_THINKING_DISPLAY_UPDATES"] {
+            assert_eq!(set(&env, key), None, "{key} is left to claude");
+        }
     }
 }

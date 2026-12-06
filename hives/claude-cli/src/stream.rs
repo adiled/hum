@@ -5,7 +5,7 @@
 //! into the line claude reads: a prompt's words and images as a user
 //! message, the first of a session's carrying its system prompt at its
 //! head; an answer to a tool claude called outside its sigil's tools as
-//! that tool's result; a cancel as claude's own cancel request.
+//! that tool's result; a cancel as claude's interrupt.
 //!
 //! claude takes a turn only from a user message, and resuming a transcript
 //! that ends in tool results it first answers them with an empty "No
@@ -15,9 +15,10 @@
 //! pulse. Each content block unfurls as one petal by its index, text as
 //! text and thinking as a sepal sealed by its signature; a tool use unfurls
 //! nothing, since its call reaches as a tendril of its own. Its result wilts
-//! the bloom with its usage as nectar, `max_tokens` when it ran out, or,
-//! when claude flags it an error, errs with claude's reason, which claude
-//! gives there and not on stderr.
+//! the bloom with its usage as nectar, `max_tokens` when it ran out,
+//! `cancel` when the cell interrupted it, or, when claude flags it an
+//! error, errs with claude's reason, which claude gives there and not on
+//! stderr.
 //!
 //! A bloom grown along a trellis answers in its shape and nothing else.
 //! claude gives that answer through a tool of its own and may say words
@@ -26,9 +27,16 @@
 //! there is none.
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use serde_json::{Value, json};
 use thrum_core::{Grain, Petal, PetalKind, PromptBody};
+
+pub fn attachment(grain: &Grain) -> String {
+    let at = grain.url.as_deref().map(|u| format!(" ({u})")).unwrap_or_default();
+    format!("[attachment: kind={} media_type={}{at}]", grain.kind, grain.media_type)
+}
 
 fn grain_block(grain: &Grain) -> Value {
     match (grain.kind.as_str(), &grain.data, &grain.url) {
@@ -40,10 +48,7 @@ fn grain_block(grain: &Grain) -> Value {
             "type": "image",
             "source": { "type": "url", "url": url }
         }),
-        (kind, _, url) => {
-            let at = url.as_deref().map(|u| format!(" ({u})")).unwrap_or_default();
-            json!({ "type": "text", "text": format!("[attachment: kind={kind} media_type={}{at}]", grain.media_type) })
-        }
+        _ => json!({ "type": "text", "text": attachment(grain) }),
     }
 }
 
@@ -83,14 +88,15 @@ pub fn heard(tone: &Value, told: &mut Option<String>) -> Option<String> {
         "tendril-result" => {
             let call_id = tone.get("callId").and_then(Value::as_str)?;
             let grasped = crate::reach::ToolResult::of(tone);
-            Some(json!({
-                "type": "user",
-                "message": { "role": "user", "content": [{ "type": "tool_result", "tool_use_id": call_id, "content": grasped.output }] }
-            }).to_string())
+            let mut answered = json!({ "type": "tool_result", "tool_use_id": call_id, "content": said(&grasped.petals) });
+            if grasped.is_error {
+                answered["is_error"] = Value::Bool(true);
+            }
+            Some(json!({ "type": "user", "message": { "role": "user", "content": [answered] } }).to_string())
         }
         "cancel" => {
-            let rid = tone.get("rid").and_then(Value::as_str)?;
-            Some(json!({ "type": "control_cancel_request", "request_id": rid }).to_string())
+            let rid = tone.get("rid").and_then(Value::as_str).map(str::to_owned).unwrap_or_else(thrum_core::rid);
+            Some(json!({ "type": "control_request", "request_id": rid, "request": { "subtype": "interrupt" } }).to_string())
         }
         _ => None,
     }
@@ -98,6 +104,7 @@ pub fn heard(tone: &Value, told: &mut Option<String>) -> Option<String> {
 
 pub struct Grower {
     shaped: bool,
+    interrupted: Arc<AtomicBool>,
     open: BTreeMap<u64, PetalKind>,
     top: u64,
     held: String,
@@ -112,8 +119,8 @@ fn unfurl(petal: u64, kind: PetalKind, grew: Value) -> Value {
 }
 
 impl Grower {
-    pub fn new(shaped: bool) -> Self {
-        Self { shaped, open: BTreeMap::new(), top: 0, held: String::new() }
+    pub fn new(shaped: bool, interrupted: Arc<AtomicBool>) -> Self {
+        Self { shaped, interrupted, open: BTreeMap::new(), top: 0, held: String::new() }
     }
 
     fn shown(&self, kind: PetalKind) -> bool {
@@ -169,7 +176,9 @@ impl Grower {
                 let subtype = msg.get("subtype").and_then(Value::as_str).unwrap_or("success");
                 let nectar = msg.get("usage").cloned().unwrap_or(Value::Null);
                 let failed = msg.get("is_error").and_then(Value::as_bool).unwrap_or(false) || subtype.starts_with("error");
-                if failed {
+                if self.interrupted.swap(false, Ordering::SeqCst) {
+                    tones.push(json!({ "chi": "wilt", "reason": "cancel", "subtype": subtype, "nectar": nectar }));
+                } else if failed {
                     let detail = msg.get("result").and_then(Value::as_str)
                         .or_else(|| msg.get("error").and_then(Value::as_str))
                         .filter(|s| !s.is_empty())
@@ -242,14 +251,40 @@ mod tests {
         let mut none = None;
         let answer: Value = serde_json::from_str(&heard(&json!({ "chi": "tendril-result", "callId": "toolu_1", "output": "42" }), &mut none).unwrap()).unwrap();
         assert_eq!(answer["message"]["content"][0]["tool_use_id"], "toolu_1");
-        assert_eq!(answer["message"]["content"][0]["content"], "42");
+        assert_eq!(answer["message"]["content"][0]["content"], json!([{ "type": "text", "text": "42" }]));
         let stop: Value = serde_json::from_str(&heard(&json!({ "chi": "cancel", "rid": "r-1" }), &mut none).unwrap()).unwrap();
-        assert_eq!(stop, json!({ "type": "control_cancel_request", "request_id": "r-1" }));
+        assert_eq!(stop, json!({ "type": "control_request", "request_id": "r-1", "request": { "subtype": "interrupt" } }));
+        let unnamed: Value = serde_json::from_str(&heard(&json!({ "chi": "cancel" }), &mut none).unwrap()).unwrap();
+        assert_eq!(unnamed["request"]["subtype"], "interrupt", "a cancel with no rid still interrupts");
+    }
+
+    #[test]
+    fn an_answer_outside_the_reach_carries_its_images_and_its_error() {
+        let mut none = None;
+        let answer: Value = serde_json::from_str(&heard(&json!({ "chi": "tendril-result", "callId": "toolu_2", "isError": true, "result": [
+            { "kind": "text", "text": "see" },
+            { "kind": "pollen", "grain": { "kind": "image", "mediaType": "image/png", "data": "AAAA" } },
+        ] }), &mut none).unwrap()).unwrap();
+        let result = &answer["message"]["content"][0];
+        assert_eq!(result["is_error"], true);
+        assert_eq!(result["content"][0], json!({ "type": "text", "text": "see" }));
+        assert_eq!(result["content"][1]["source"], json!({ "type": "base64", "media_type": "image/png", "data": "AAAA" }));
+    }
+
+    #[test]
+    fn an_interrupted_turn_wilts_as_cancelled() {
+        let interrupted = Arc::new(AtomicBool::new(true));
+        let mut g = Grower::new(false, interrupted.clone());
+        let tones = g.grew(json!({ "type": "result", "subtype": "error_during_execution", "is_error": true, "usage": { "input_tokens": 9 } }));
+        assert_eq!(tones, vec![json!({ "chi": "wilt", "reason": "cancel", "subtype": "error_during_execution", "nectar": { "input_tokens": 9 } })]);
+        assert!(!interrupted.load(Ordering::SeqCst), "one interrupt wilts one turn");
+        let next = g.grew(json!({ "type": "result", "subtype": "success", "stop_reason": "end_turn" }));
+        assert_eq!(next[0]["reason"], "stop");
     }
 
     #[test]
     fn claude_events_grow_as_petals_and_wilt_with_nectar() {
-        let mut g = Grower::new(false);
+        let mut g = Grower::new(false, Default::default());
         let mut tones = Vec::new();
         for e in [
             json!({ "type": "system", "subtype": "init", "session_id": "sess", "model": "m", "tools": [] }),
@@ -276,7 +311,7 @@ mod tests {
 
     #[test]
     fn a_shaped_bloom_answers_in_its_shape_alone() {
-        let mut g = Grower::new(true);
+        let mut g = Grower::new(true, Default::default());
         let mut tones = Vec::new();
         for e in [
             ev(json!({ "type": "content_block_start", "index": 0, "content_block": { "type": "text" } })),
@@ -292,7 +327,7 @@ mod tests {
 
     #[test]
     fn an_error_result_errs_with_claudes_reason() {
-        let mut g = Grower::new(false);
+        let mut g = Grower::new(false, Default::default());
         let tones = g.grew(json!({ "type": "result", "subtype": "success", "is_error": true, "result": "Not logged in" }));
         assert_eq!(tones[0]["chi"], "error");
         assert_eq!(tones[0]["message"], "Not logged in");

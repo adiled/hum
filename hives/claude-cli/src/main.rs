@@ -40,7 +40,7 @@ async fn main() -> Result<()> {
     info!(?models, "claude-cli.models");
 
     let advert = NurseAdvert {
-        hive: "claude-cli".to_string(),
+        hive: claude_cli::HIVE.to_string(),
         label: "main".to_string(),
         version: env!("CARGO_PKG_VERSION").to_string(),
         models,
