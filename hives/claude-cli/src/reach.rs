@@ -12,6 +12,8 @@ const CUT_NOTE_ROOM: usize = 240;
 pub const READ_RESULT: &str = "read_result";
 pub const KEPT_RESULTS_MOST: usize = 16;
 pub const ASK: &str = "AskUserQuestion";
+pub const CHECK_BACKGROUND: &str = "check_background";
+pub const STOP_BACKGROUND: &str = "stop_background";
 const PROTOCOL_VERSION: &str = "2024-11-05";
 const INTRODUCED: &str = "hum-introduced";
 pub const BACKGROUND: &str = "run_in_background";
@@ -210,6 +212,26 @@ pub enum Asked {
     Reach(Value),
     Background { started: String, tendril: Value },
     Ask(Value),
+    Stop { answer: String, cancel: Value },
+}
+
+struct Backgrounded {
+    name: String,
+    args: Value,
+    output: String,
+    shown: usize,
+}
+
+pub fn last_of(text: &str, most: usize) -> String {
+    if escaped_len(text) <= most {
+        return text.to_owned();
+    }
+    let room = most.saturating_sub(CUT_NOTE_ROOM);
+    let mut used = 0;
+    let mut kept: Vec<char> = text.chars().rev().take_while(|c| { used += escaped_width(*c); used <= room }).collect();
+    kept.reverse();
+    let skipped = text.chars().count() - kept.len();
+    format!("[… {skipped} earlier chars skipped …]\n{}", kept.into_iter().collect::<String>())
 }
 
 pub enum Grasped {
@@ -262,10 +284,34 @@ struct Reaching {
 pub struct Reach {
     tools: Vec<ToolDef>,
     reaching: HashMap<String, Reaching>,
-    background: HashMap<String, (String, Value)>,
+    background: HashMap<String, Backgrounded>,
     forgotten: HashSet<String>,
     kept: VecDeque<(String, String)>,
     questions: HashMap<String, (Value, Value)>,
+}
+
+fn call_id_schema(what: &str) -> Value {
+    json!({
+        "type": "object",
+        "properties": { "callId": { "type": "string", "description": what } },
+        "required": ["callId"],
+    })
+}
+
+fn check_background_listed() -> Value {
+    json!({
+        "name": CHECK_BACKGROUND,
+        "description": "Shows what a call you ran in the background has put out since you last checked it, while it runs.",
+        "inputSchema": call_id_schema("The callId it started as."),
+    })
+}
+
+fn stop_background_listed() -> Value {
+    json!({
+        "name": STOP_BACKGROUND,
+        "description": "Stops a call you ran in the background; what it had by then comes to you as its result.",
+        "inputSchema": call_id_schema("The callId it started as."),
+    })
 }
 
 fn read_result_listed() -> Value {
@@ -306,8 +352,49 @@ impl Reach {
         Asked::Ask(tendril)
     }
 
-    fn serves_read_result(&self) -> bool {
-        !self.tools.iter().any(|tool| tool.name == READ_RESULT)
+    fn serves_own(&self, name: &str) -> bool {
+        !self.tools.iter().any(|tool| tool.name == name)
+    }
+
+    fn own_listed(&self) -> Vec<Value> {
+        [(READ_RESULT, read_result_listed as fn() -> Value), (CHECK_BACKGROUND, check_background_listed), (STOP_BACKGROUND, stop_background_listed)]
+            .into_iter()
+            .filter(|(name, _)| self.serves_own(name))
+            .map(|(_, listed)| listed())
+            .collect()
+    }
+
+    pub fn progresses(&mut self, tone: &Value) {
+        let Some(call) = tone.get("callId").and_then(Value::as_str).and_then(|id| self.background.get_mut(id)) else { return };
+        call.output.push_str(tone.get("output").and_then(Value::as_str).unwrap_or_default());
+    }
+
+    fn not_running(call_id: &str) -> Value {
+        let note = format!("no call you ran in the background is running under callId \"{call_id}\"");
+        json!({ "content": [{ "type": "text", "text": note }], "isError": true })
+    }
+
+    fn checked(&mut self, args: &Value) -> Value {
+        let call_id = args.get("callId").and_then(Value::as_str).unwrap_or_default();
+        let Some(call) = self.background.get_mut(call_id) else { return Self::not_running(call_id) };
+        let new = call.output[call.shown..].to_owned();
+        call.shown = call.output.len();
+        let note = if new.is_empty() {
+            format!("{}, call {call_id}, is still running and has put out nothing new.", call.name)
+        } else {
+            format!("{}, call {call_id}, is still running. New output since you last checked:\n{}", call.name, last_of(&new, WORDS_MOST))
+        };
+        json!({ "content": [{ "type": "text", "text": note }] })
+    }
+
+    fn stopping(&self, request_id: &Value, id: &Value, args: &Value) -> Asked {
+        let call_id = args.get("callId").and_then(Value::as_str).unwrap_or_default();
+        let Some(call) = self.background.get(call_id) else { return Asked::Answer(answered(request_id, ok(id, Self::not_running(call_id)))) };
+        let note = format!("Asked {}, call {call_id}, to stop. What it had by then comes to you as its result.", call.name);
+        Asked::Stop {
+            answer: answered(request_id, ok(id, json!({ "content": [{ "type": "text", "text": note }] }))),
+            cancel: json!({ "chi": "cancel", "callId": call_id }),
+        }
     }
 
     fn keeps(&mut self, results: Vec<(String, String)>) {
@@ -388,9 +475,8 @@ impl Reach {
                 "serverInfo": { "name": SERVER, "version": thrum_core::THRUM_VERSION },
             })),
             "tools/list" => {
-                let own = self.serves_read_result().then(read_result_listed);
                 let listed = self.tools.iter().filter(|tool| tool.name != ASK).map(ToolDef::listed);
-                ok(&id, json!({ "tools": listed.chain(own).collect::<Vec<_>>() }))
+                ok(&id, json!({ "tools": listed.chain(self.own_listed()).collect::<Vec<_>>() }))
             }
             "tools/call" => return self.reaches(request_id, id, &params),
             other => err(&id, -32601, format!("unknown method '{other}'")),
@@ -404,8 +490,13 @@ impl Reach {
             return Asked::Answer(answered(&request_id, err(&id, -32602, "Missing tool name")));
         }
         let mut args = params.get("arguments").cloned().unwrap_or_else(|| json!({}));
-        if name == READ_RESULT && self.serves_read_result() {
-            return Asked::Answer(answered(&request_id, ok(&id, self.read_result(&args))));
+        if self.serves_own(&name) {
+            match name.as_str() {
+                READ_RESULT => return Asked::Answer(answered(&request_id, ok(&id, self.read_result(&args)))),
+                CHECK_BACKGROUND => return Asked::Answer(answered(&request_id, ok(&id, self.checked(&args)))),
+                STOP_BACKGROUND => return self.stopping(&request_id, &id, &args),
+                _ => {}
+            }
         }
         let backgrounded = args.as_object_mut().and_then(|a| a.remove(BACKGROUND)).and_then(|b| b.as_bool()) == Some(true);
         let call_id = params
@@ -419,7 +510,7 @@ impl Reach {
         if backgrounded {
             let note = format!("Running in the background as call {call_id}. Its result comes to you as a message once it is in; carry on meanwhile, or end your turn to wait for it.");
             let started = answered(&request_id, ok(&id, json!({ "content": [{ "type": "text", "text": note }] })));
-            self.background.insert(call_id, (name, args));
+            self.background.insert(call_id, Backgrounded { name, args, output: String::new(), shown: 0 });
             return Asked::Background { started, tendril: reach };
         }
         self.reaching.insert(call_id, Reaching { request_id, id, name, args });
@@ -450,7 +541,7 @@ impl Reach {
             "result": grasped.words(),
             "isError": grasped.is_error,
         });
-        if let Some((name, args)) = self.background.remove(call_id) {
+        if let Some(Backgrounded { name, args, .. }) = self.background.remove(call_id) {
             return Some(Grasped::Delivered(delivered(call_id, &name, &grasped), info(&name, args)));
         }
         let reaching = self.reaching.remove(call_id)?;
@@ -497,14 +588,14 @@ mod tests {
     fn answer(asked: Asked) -> Value {
         match asked {
             Asked::Answer(line) => serde_json::from_str(&line).unwrap(),
-            Asked::Reach(tone) | Asked::Ask(tone) | Asked::Background { tendril: tone, .. } => panic!("it reached: {tone}"),
+            Asked::Reach(tone) | Asked::Ask(tone) | Asked::Background { tendril: tone, .. } | Asked::Stop { cancel: tone, .. } => panic!("it reached: {tone}"),
         }
     }
 
     fn reach_of(asked: Asked) -> Value {
         match asked {
             Asked::Reach(tone) => tone,
-            Asked::Background { tendril, .. } | Asked::Ask(tendril) => panic!("it went elsewhere: {tendril}"),
+            Asked::Background { tendril, .. } | Asked::Ask(tendril) | Asked::Stop { cancel: tendril, .. } => panic!("it went elsewhere: {tendril}"),
             Asked::Answer(line) => panic!("it answered: {line}"),
         }
     }
@@ -533,8 +624,8 @@ mod tests {
         let listed = answer(reach.asked(&asked(3, json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/list" }))));
         let tools = &listed["response"]["response"]["mcp_response"]["result"]["tools"];
         assert_eq!(tools[0]["name"], "bash");
-        assert_eq!(tools[1]["name"], READ_RESULT, "and the cell's own reader of cut results");
-        assert_eq!(tools.as_array().unwrap().len(), 2);
+        let own: Vec<&str> = tools.as_array().unwrap()[1..].iter().filter_map(|t| t["name"].as_str()).collect();
+        assert_eq!(own, [READ_RESULT, CHECK_BACKGROUND, STOP_BACKGROUND], "and the cell's own tools");
     }
 
     #[test]
@@ -727,7 +818,8 @@ mod tests {
     fn a_bloom_s_own_read_result_comes_before_the_cell_s() {
         let mut reach = Reach::offering(ToolDef::all_in(&[json!({ "name": READ_RESULT })]));
         let listed = answer(reach.asked(&asked(1, json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/list" }))));
-        assert_eq!(listed["response"]["response"]["mcp_response"]["result"]["tools"].as_array().unwrap().len(), 1);
+        let names: Vec<&str> = listed["response"]["response"]["mcp_response"]["result"]["tools"].as_array().unwrap().iter().filter_map(|t| t["name"].as_str()).collect();
+        assert_eq!(names.iter().filter(|n| **n == READ_RESULT).count(), 1);
         let call = json!({ "jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": { "name": READ_RESULT, "arguments": {} } });
         reach_of(reach.asked(&asked(3, call)));
     }
@@ -776,5 +868,53 @@ mod tests {
             assert_eq!(denied["response"]["subtype"], "success");
             assert_eq!(denied["response"]["response"]["behavior"], "deny");
         }
+    }
+
+    fn backgrounded(reach: &mut Reach, call_id: &str) {
+        let call = json!({ "jsonrpc": "2.0", "id": 20, "method": "tools/call", "params": { "name": "bash", "arguments": { "command": "make", BACKGROUND: true }, "_meta": { "claudecode/toolUseId": call_id } } });
+        let Asked::Background { .. } = reach.asked(&asked(21, call)) else { panic!("backgrounded") };
+    }
+
+    fn own_call(reach: &mut Reach, name: &str, call_id: &str) -> Asked {
+        reach.asked(&asked(22, json!({ "jsonrpc": "2.0", "id": 23, "method": "tools/call", "params": { "name": name, "arguments": { "callId": call_id } } })))
+    }
+
+    fn said(asked: Asked) -> Value {
+        answer(asked)["response"]["response"]["mcp_response"]["result"].clone()
+    }
+
+    #[test]
+    fn a_backgrounded_call_s_progress_is_shown_new_since_the_last_check() {
+        let mut reach = bash();
+        backgrounded(&mut reach, "toolu_make");
+        assert!(said(own_call(&mut reach, CHECK_BACKGROUND, "toolu_make"))["content"][0]["text"].as_str().unwrap().contains("nothing new"));
+        reach.progresses(&json!({ "chi": "tendril-meta", "callId": "toolu_make", "output": "compiling a\n" }));
+        reach.progresses(&json!({ "chi": "tendril-meta", "callId": "toolu_make", "output": "compiling b\n" }));
+        let first = said(own_call(&mut reach, CHECK_BACKGROUND, "toolu_make"))["content"][0]["text"].as_str().unwrap().to_owned();
+        assert!(first.ends_with("compiling a\ncompiling b\n"));
+        reach.progresses(&json!({ "chi": "tendril-meta", "callId": "toolu_make", "output": "linking\n" }));
+        let second = said(own_call(&mut reach, CHECK_BACKGROUND, "toolu_make"))["content"][0]["text"].as_str().unwrap().to_owned();
+        assert!(second.ends_with("since you last checked:\nlinking\n"), "{second}");
+        reach.progresses(&json!({ "chi": "tendril-meta", "callId": "toolu_other", "output": "stray" }));
+        assert_eq!(said(own_call(&mut reach, CHECK_BACKGROUND, "toolu_other"))["isError"], true);
+    }
+
+    #[test]
+    fn stopping_a_backgrounded_call_cancels_that_call_alone_and_its_end_comes_as_its_result() {
+        let mut reach = bash();
+        backgrounded(&mut reach, "toolu_long");
+        let Asked::Stop { answer, cancel } = own_call(&mut reach, STOP_BACKGROUND, "toolu_long") else { panic!("stopped") };
+        assert_eq!(cancel, json!({ "chi": "cancel", "callId": "toolu_long" }));
+        assert!(answer.contains("toolu_long"));
+        let Some(Grasped::Delivered(message, _)) = reach.grasped(&json!({ "chi": "tendril-result", "callId": "toolu_long", "output": "stopped after 3 of 9 steps", "isError": true })) else { panic!("delivered") };
+        assert!(message.contains("and it failed") && message.contains("stopped after 3 of 9 steps"));
+        assert_eq!(said(own_call(&mut reach, STOP_BACKGROUND, "toolu_long"))["isError"], true, "a call that ended stops no more");
+    }
+
+    #[test]
+    fn a_long_progress_shows_its_latest() {
+        let shown = last_of(&format!("{}END", "x".repeat(WORDS_MOST * 2)), WORDS_MOST);
+        assert!(shown.starts_with("[… ") && shown.ends_with("END"));
+        assert!(escaped_len(&shown) <= WORDS_MOST);
     }
 }

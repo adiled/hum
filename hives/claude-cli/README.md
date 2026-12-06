@@ -48,6 +48,8 @@ A bloom offering a tool named `AskUserQuestion` lets claude ask its own question
 
 Every tool reaches claude with a `run_in_background` flag. A call that sets it is answered at once with its call id, its tendril reaches without the flag, and its result comes to claude as a message once it is in, during claude's turn or as a new one. The bloom wilts only after every such result has reached claude and claude has finished with it, its nectar summed over all of claude's turns in it.
 
+While such a call runs, the `tendril-meta` outputs its answerer sends are kept, and the cell's own `check_background` shows claude what is new since it last checked. The cell's own `stop_background` sends `cancel` with that call's `callId`; the answerer's closing result comes to claude as any other. A bloom's own tool of either name comes first.
+
 ## Curate
 
 A `curate` is Claude Code's own `/compact` on the sid's session. A cell holding the session leaves once its bloom has wilted, and no cell is raised for the session while it compacts.

@@ -108,7 +108,10 @@ impl Telling {
         let (relisted, grasped) = {
             let mut reaching = self.reaching.lock().unwrap_or_else(|held| held.into_inner());
             let relisted = chi == "prompt" && reaching.offers(ToolDef::of_tone(&tone));
-            (relisted, reaching.grasped(&tone))
+            if chi == "tendril-meta" {
+                reaching.progresses(&tone);
+            }
+            (relisted, (chi == "tendril-result").then(|| reaching.grasped(&tone)).flatten())
         };
         match grasped {
             Some(Grasped::Answer(line, info) | Grasped::Delivered(line, info)) => {
@@ -193,6 +196,10 @@ impl Hearing {
                         self.says.send(tendril).await.is_ok()
                     }
                     Asked::Ask(tendril) => self.says.send(tendril).await.is_ok(),
+                    Asked::Stop { answer, cancel } => {
+                        let _ = self.answers.send(answer);
+                        self.says.send(cancel).await.is_ok()
+                    }
                     Asked::Background { started, tendril } => {
                         self.turning.backgrounded.fetch_add(1, Ordering::SeqCst);
                         let _ = self.answers.send(started);
