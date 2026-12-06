@@ -34,7 +34,7 @@
 # tables are read out of it. For what a party does with a tone, THRUM.md
 # wins.
 
-THRUM 0.8.0
+THRUM 0.8.1
 
 ENVELOPE
 DOC what every tone carries, whatever its chi
@@ -43,9 +43,11 @@ DOC which vibration this is
 FIELD rid string
 DOC the echo key: an echo, or a reply, carries the rid of what it answers; never a dedup key
 FIELD from string?
-DOC who sounded it: a humd's hid in hex when crossing humds, a bee's name on a local socket
+DOC the humd it came from, in hex: the one that sounded it, or the one that carried it across; a bee's tone that stays local has none
 FIELD to string?
 DOC the humd it is for, in hex; absent when it stays local
+FIELD bid string?
+DOC the bee that sounded it, by its hid; humd writes it on every tone it carries from a bee, and drops what a bee wrote there
 FIELD sigil string?
 DOC the 12-character hash of the sid, stable across reconnects
 FIELD sid string?

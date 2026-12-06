@@ -11,7 +11,7 @@
 #include <stddef.h>
 #include <string.h>
 
-#define THRUM_VERSION "0.8.0"
+#define THRUM_VERSION "0.8.1"
 
 // announce self: hive, role, signed identity
 #define THRUM_CHI_HELLO "hello"

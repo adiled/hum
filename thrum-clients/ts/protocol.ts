@@ -12,6 +12,7 @@ export interface Envelope {
   rid: string;
   from?: string;
   to?: string;
+  bid?: string;
   sigil?: string;
   sid?: string;
   wane?: number;

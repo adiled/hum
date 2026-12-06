@@ -49,8 +49,9 @@ from the wire, not null.
 |---|---|---|
 | `chi` | `chi` | which vibration this is |
 | `rid` | `string` | the echo key: an echo, or a reply, carries the rid of what it answers; never a dedup key |
-| `from` | `string?` | who sounded it: a humd's hid in hex when crossing humds, a bee's name on a local socket |
+| `from` | `string?` | the humd it came from, in hex: the one that sounded it, or the one that carried it across; a bee's tone that stays local has none |
 | `to` | `string?` | the humd it is for, in hex; absent when it stays local |
+| `bid` | `string?` | the bee that sounded it, by its hid; humd writes it on every tone it carries from a bee, and drops what a bee wrote there |
 | `sigil` | `string?` | the 12-character hash of the sid, stable across reconnects |
 | `sid` | `string?` | the line of blooms it belongs to; the forager picks it |
 | `wane` | `uint?` | its place in its sigil's order: a Lamport clock, one per sigil |
@@ -64,6 +65,12 @@ from the wire, not null.
 Beyond the envelope, each chi declares its own body: a `prompt` carries
 `content`, `modelId`, `cwd` and the rest of [its fields](#prompt). What a
 tone may carry beyond that is the [declared keys](#declared-keys) law.
+
+humd writes `bid` on every tone it carries from a bee: the hid the bee's
+hello was admitted under. A bee cannot say it of itself, since humd
+replaces what it wrote there, and a tone from a connection with no
+admitted bee carries none. It rides unchanged across humds, where `from`
+and `to` name the humds at each end.
 
 ### Sigil
 
@@ -1294,6 +1301,7 @@ link, or the wire itself. The wire, as hum's client speaks it:
 
 | THRUM_VERSION | what changed |
 |---|---|
+| 0.8.1 | every tone humd carries from a bee says which bee sounded it: the envelope's `bid`, written by humd |
 | 0.8.0 | hello names its `hive` and its one `role` (`forager`, `nurse`, `builder`, `attendant`; was `roles`, and before that `bee`), both required, and is signed by a key its hive entered for that role; bee hids are `bee_`; `sigil(sid)` drops its nest; a nurse claims `headroom` on hello and `pulse`; humd hosts no cells; `permission-ask` and `release-permit` are gone, and the drone `load`'s `pending_permissions` with them. The thrum declares `bash`, which a builder serves; a prompt's `cwd` is where its bloom builds, `hum://`, and a forager's hello may say `builds`; humd hands a nurse the bloom's tools in the prompt's `tools`, so `provides`, `foragerTools`, `provided` and `disallowedTools` are gone. The wire speaks hum's building blocks: `chunk` is `unfurl` (a petal growing, by kind), `finish` is `wilt`, `usage` is `nectar`, `tool-*` are `tendril-*`, subagents are `scout`s, `session-ready` folds into the `cell-ready` pulse, breath carries `sigils`, and a forager's breath what it can reach (`models`, `scents`, `tools`), breathed again on change; prompt `content` is petals, and a prompt says how its bloom grows, `scion` among it; a prompt's `graft` carries the blooms before it, so petals no longer carry a `role` and `petal-cell` is gone, and a prompt with no content grows on from its graft; the thrum declares `scent`, which an attendant serves by model; a reach for a forager's own tool comes back to the nurse that reached; a cancel and a cleanup follow a bloom to the peer that grows it; a prompt with no `modelId` goes to any nurse with room, and one no nurse grows is refused with `code: "no-nurse"`; `backfill-event`, which humd always sounded, is in the range |
 | 0.7.0 | ensemble plumbing chi (peer-add/remove, attach/detach, wane-sync, gossip-publish, kad-find-node, kad-find-node-resp) |
 | 0.6.0 | drone, drone-retrofit, perf-mark first-classed |

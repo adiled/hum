@@ -15,6 +15,7 @@ class Envelope:
     rid: str
     from_: Optional[str] = None
     to: Optional[str] = None
+    bid: Optional[str] = None
     sigil: Optional[str] = None
     sid: Optional[str] = None
     wane: Optional[int] = None
@@ -29,6 +30,7 @@ class Envelope:
         "rid": "rid",
         "from_": "from",
         "to": "to",
+        "bid": "bid",
         "sigil": "sigil",
         "sid": "sid",
         "wane": "wane",

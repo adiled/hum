@@ -1310,6 +1310,20 @@ impl ToneSink for HumdSink {
     }
 
     async fn hear(&self, client_id: &str, tone: Tone) {
+        let mut tone = tone;
+        if client_id != "ensemble"
+            && let Some(obj) = tone.as_object_mut()
+        {
+            let bee = self.manifests.read().get(client_id).and_then(|m| m.hid);
+            match bee {
+                Some(bee) => {
+                    obj.insert("bid".into(), Value::String(bee.to_hex()));
+                }
+                None => {
+                    obj.remove("bid");
+                }
+            }
+        }
         let chi_str = tone.get("chi").and_then(Value::as_str).unwrap_or("?");
         let chi: Option<Chi> = tone
             .get("chi")

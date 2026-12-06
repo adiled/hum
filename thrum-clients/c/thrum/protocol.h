@@ -33,11 +33,12 @@ typedef struct {
     size_t count;
 } thrum_view;
 
-static const thrum_field THRUM_FIELDS_ENVELOPE[11] = {
+static const thrum_field THRUM_FIELDS_ENVELOPE[12] = {
     {"chi", THRUM_FIELD_STRING, false},
     {"rid", THRUM_FIELD_STRING, false},
     {"from", THRUM_FIELD_STRING, true},
     {"to", THRUM_FIELD_STRING, true},
+    {"bid", THRUM_FIELD_STRING, true},
     {"sigil", THRUM_FIELD_STRING, true},
     {"sid", THRUM_FIELD_STRING, true},
     {"wane", THRUM_FIELD_UINT, true},
@@ -301,7 +302,7 @@ static const thrum_field THRUM_FIELDS_DRONE_LOAD[3] = {
     {"tokens_burned", THRUM_FIELD_UINT, true},
 };
 
-static const thrum_view THRUM_ENVELOPE = {NULL, THRUM_FIELDS_ENVELOPE, 11};
+static const thrum_view THRUM_ENVELOPE = {NULL, THRUM_FIELDS_ENVELOPE, 12};
 
 #define THRUM_VIEW_COUNT 31
 
