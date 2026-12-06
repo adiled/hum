@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::time::Duration;
 
 use serde_json::{Value, json};
@@ -11,6 +11,8 @@ pub const TOKENS_MOST: usize = 4 * WORDS_MOST;
 const CUT_NOTE_ROOM: usize = 48;
 const PROTOCOL_VERSION: &str = "2024-11-05";
 const INTRODUCED: &str = "hum-introduced";
+pub const BACKGROUND: &str = "run_in_background";
+pub const BACKGROUND_DONE: &str = "A call you ran in the background is in:";
 
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct ToolDef {
@@ -39,7 +41,15 @@ impl ToolDef {
     }
 
     fn listed(&self) -> Value {
-        json!({ "name": self.name, "description": self.description, "inputSchema": self.input_schema })
+        let mut schema = self.input_schema.clone();
+        if !schema.get("properties").is_some_and(Value::is_object) {
+            schema["properties"] = json!({});
+        }
+        schema["properties"][BACKGROUND] = json!({
+            "type": "boolean",
+            "description": "Run this call in the background: you are told at once that it started, and its result comes to you as a message once it is in.",
+        });
+        json!({ "name": self.name, "description": self.description, "inputSchema": schema })
     }
 }
 
@@ -112,6 +122,14 @@ impl ToolResult {
         self.petals.iter().filter_map(|p| p.text.as_deref()).collect::<Vec<_>>().join("\n")
     }
 
+    pub fn said_to_claude(&self) -> Vec<Value> {
+        let said: Vec<Value> = crate::stream::said(&self.petals)
+            .into_iter()
+            .filter(|part| part.get("text").and_then(Value::as_str) != Some(""))
+            .collect();
+        if said.is_empty() { vec![json!({ "type": "text", "text": "(no output)" })] } else { said }
+    }
+
     fn for_claude(&self) -> Value {
         let mut content: Vec<Value> = self
             .petals
@@ -141,6 +159,20 @@ impl ToolResult {
 pub enum Asked {
     Answer(String),
     Reach(Value),
+    Background { started: String, tendril: Value },
+}
+
+pub enum Grasped {
+    Answer(String, Value),
+    Delivered(String, Value),
+    Dropped,
+}
+
+fn delivered(call_id: &str, name: &str, grasped: &ToolResult) -> String {
+    let failed = if grasped.is_error { ", and it failed" } else { "" };
+    let mut content = vec![json!({ "type": "text", "text": format!("{BACKGROUND_DONE} {name}, call {call_id}{failed}.") })];
+    content.extend(grasped.said_to_claude());
+    json!({ "type": "user", "message": { "role": "user", "content": content } }).to_string()
 }
 
 struct Reaching {
@@ -154,11 +186,18 @@ struct Reaching {
 pub struct Reach {
     tools: Vec<ToolDef>,
     reaching: HashMap<String, Reaching>,
+    background: HashMap<String, (String, Value)>,
+    forgotten: HashSet<String>,
 }
 
 impl Reach {
     pub fn offering(tools: Vec<ToolDef>) -> Reach {
-        Reach { tools, reaching: HashMap::new() }
+        Reach { tools, ..Reach::default() }
+    }
+
+    pub fn forgets_calls(&mut self) {
+        self.forgotten.extend(self.background.drain().map(|(call_id, _)| call_id));
+        self.forgotten.extend(self.reaching.drain().map(|(call_id, _)| call_id));
     }
 
     pub fn introduced() -> String {
@@ -220,32 +259,46 @@ impl Reach {
         if name.is_empty() {
             return Asked::Answer(answered(&request_id, err(&id, -32602, "Missing tool name")));
         }
-        let args = params.get("arguments").cloned().unwrap_or_else(|| json!({}));
+        let mut args = params.get("arguments").cloned().unwrap_or_else(|| json!({}));
+        let backgrounded = args.as_object_mut().and_then(|a| a.remove(BACKGROUND)).and_then(|b| b.as_bool()) == Some(true);
         let call_id = params
             .get("_meta")
             .and_then(|meta| meta.get("claudecode/toolUseId"))
             .and_then(Value::as_str)
-            .filter(|given| !given.is_empty() && !self.reaching.contains_key(*given))
+            .filter(|given| !given.is_empty() && !self.reaching.contains_key(*given) && !self.background.contains_key(*given))
             .map(str::to_owned)
             .unwrap_or_else(thrum_core::rid);
         let reach = json!({ "chi": "tendril-reach", "callId": call_id, "name": name, "args": args });
+        if backgrounded {
+            let note = format!("Running in the background as call {call_id}. Its result comes to you as a message once it is in; carry on meanwhile, or end your turn to wait for it.");
+            let started = answered(&request_id, ok(&id, json!({ "content": [{ "type": "text", "text": note }] })));
+            self.background.insert(call_id, (name, args));
+            return Asked::Background { started, tendril: reach };
+        }
         self.reaching.insert(call_id, Reaching { request_id, id, name, args });
         Asked::Reach(reach)
     }
 
-    pub fn grasped(&mut self, tone: &Value) -> Option<(String, Value)> {
+    pub fn grasped(&mut self, tone: &Value) -> Option<Grasped> {
         let call_id = tone.get("callId").and_then(Value::as_str)?;
-        let reaching = self.reaching.remove(call_id)?;
+        if self.forgotten.remove(call_id) {
+            return Some(Grasped::Dropped);
+        }
         let grasped = ToolResult::of(tone);
-        let info = json!({
+        let info = |name: &str, args: Value| json!({
             "chi": "tendril-info",
             "callId": call_id,
-            "name": reaching.name,
-            "args": reaching.args,
+            "name": name,
+            "args": args,
             "result": grasped.words(),
             "isError": grasped.is_error,
         });
-        Some((answered(&reaching.request_id, ok(&reaching.id, grasped.for_claude())), info))
+        if let Some((name, args)) = self.background.remove(call_id) {
+            return Some(Grasped::Delivered(delivered(call_id, &name, &grasped), info(&name, args)));
+        }
+        let reaching = self.reaching.remove(call_id)?;
+        let answer = answered(&reaching.request_id, ok(&reaching.id, grasped.for_claude()));
+        Some(Grasped::Answer(answer, info(&reaching.name, reaching.args)))
     }
 
     pub fn gave_up(&mut self, call_id: &str) -> Option<String> {
@@ -287,13 +340,14 @@ mod tests {
     fn answer(asked: Asked) -> Value {
         match asked {
             Asked::Answer(line) => serde_json::from_str(&line).unwrap(),
-            Asked::Reach(tone) => panic!("it reached: {tone}"),
+            Asked::Reach(tone) | Asked::Background { tendril: tone, .. } => panic!("it reached: {tone}"),
         }
     }
 
     fn reach_of(asked: Asked) -> Value {
         match asked {
             Asked::Reach(tone) => tone,
+            Asked::Background { tendril, .. } => panic!("it went to the background: {tendril}"),
             Asked::Answer(line) => panic!("it answered: {line}"),
         }
     }
@@ -334,7 +388,7 @@ mod tests {
         assert_eq!(tendril["name"], "bash");
         assert_eq!(tendril["args"]["command"], "ls");
         let call_id = tendril["callId"].as_str().unwrap().to_string();
-        let (line, info) = reach.grasped(&json!({ "chi": "tendril-result", "callId": call_id, "output": "boom", "isError": true })).unwrap();
+        let Some(Grasped::Answer(line, info)) = reach.grasped(&json!({ "chi": "tendril-result", "callId": call_id, "output": "boom", "isError": true })) else { panic!("answered") };
         let answered: Value = serde_json::from_str(&line).unwrap();
         assert_eq!(answered["response"]["request_id"], "r5");
         let reply = &answered["response"]["response"]["mcp_response"];
@@ -443,5 +497,46 @@ mod tests {
         assert_eq!(relisted["request"]["server_name"], SERVER);
         assert_eq!(relisted["request"]["message"]["method"], "notifications/tools/list_changed");
         assert!(relisted["request"]["message"].get("id").is_none(), "a notification takes no answer");
+    }
+
+    #[test]
+    fn every_tool_is_offered_with_a_way_to_run_in_the_background() {
+        let mut reach = bash();
+        let listed = answer(reach.asked(&asked(1, json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/list" }))));
+        let schema = &listed["response"]["response"]["mcp_response"]["result"]["tools"][0]["inputSchema"];
+        assert_eq!(schema["properties"][BACKGROUND]["type"], "boolean");
+    }
+
+    #[test]
+    fn a_call_run_in_the_background_is_answered_at_once_and_its_result_delivered_as_a_message() {
+        let mut reach = bash();
+        let call = json!({ "jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {
+            "name": "bash", "arguments": { "command": "make", BACKGROUND: true }, "_meta": { "claudecode/toolUseId": "toolu_bg" } } });
+        let Asked::Background { started, tendril } = reach.asked(&asked(4, call)) else { panic!("backgrounded") };
+        let started: Value = serde_json::from_str(&started).unwrap();
+        assert_eq!(started["response"]["request_id"], "r4");
+        assert!(started["response"]["response"]["mcp_response"]["result"]["content"][0]["text"].as_str().unwrap().contains("toolu_bg"));
+        assert_eq!(tendril["args"], json!({ "command": "make" }), "the flag is the cell's, not the tool's");
+        let Some(Grasped::Delivered(message, info)) = reach.grasped(&json!({ "chi": "tendril-result", "callId": "toolu_bg", "output": "built" })) else { panic!("delivered") };
+        let message: Value = serde_json::from_str(&message).unwrap();
+        assert_eq!(message["type"], "user");
+        assert!(message["message"]["content"][0]["text"].as_str().unwrap().starts_with(BACKGROUND_DONE));
+        assert_eq!(message["message"]["content"][1]["text"], "built");
+        assert_eq!(info["args"], json!({ "command": "make" }));
+    }
+
+    #[test]
+    fn calls_a_cancel_forgot_are_dropped_when_their_results_come() {
+        let mut reach = bash();
+        let backgrounded = json!({ "jsonrpc": "2.0", "id": 5, "method": "tools/call", "params": { "name": "bash", "arguments": { BACKGROUND: true }, "_meta": { "claudecode/toolUseId": "toolu_x" } } });
+        let Asked::Background { .. } = reach.asked(&asked(6, backgrounded)) else { panic!("backgrounded") };
+        let waited = json!({ "jsonrpc": "2.0", "id": 7, "method": "tools/call", "params": { "name": "bash", "arguments": {}, "_meta": { "claudecode/toolUseId": "toolu_y" } } });
+        reach_of(reach.asked(&asked(8, waited)));
+        reach.forgets_calls();
+        for call_id in ["toolu_x", "toolu_y"] {
+            assert!(matches!(reach.grasped(&json!({ "chi": "tendril-result", "callId": call_id, "output": "late" })), Some(Grasped::Dropped)));
+            assert!(reach.grasped(&json!({ "chi": "tendril-result", "callId": call_id, "output": "again" })).is_none());
+        }
+        assert!(reach.gave_up("toolu_y").is_none(), "a forgotten call is not given up on either");
     }
 }

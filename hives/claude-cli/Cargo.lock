@@ -183,6 +183,7 @@ dependencies = [
  "hum-identity",
  "hum-nest",
  "hum-paths",
+ "humantime",
  "serde",
  "serde_json",
  "tempfile",
@@ -720,6 +721,12 @@ dependencies = [
  "tokio",
  "tracing",
 ]
+
+[[package]]
+name = "humantime"
+version = "2.4.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "15cdd26707701c53297e2fa6afb323d55fbc1d0810c3aec078ae3ef0424c3c15"
 
 [[package]]
 name = "hyper"
@@ -2168,6 +2175,7 @@ version = "1.26.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2ef6dac1e96601b4fb3acccccff2139741fcb757cb9a36089bf5be91cfb285ce"
 dependencies = [
+ "getrandom 0.4.3",
  "js-sys",
  "sha1_smol",
  "wasm-bindgen",

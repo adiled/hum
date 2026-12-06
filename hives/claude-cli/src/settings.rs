@@ -11,7 +11,7 @@ pub struct Thinking {
 
 impl Default for Thinking {
     fn default() -> Self {
-        Self { interleaved: false, adaptive: false, shown: true }
+        Self { interleaved: true, adaptive: true, shown: true }
     }
 }
 
@@ -57,14 +57,14 @@ mod tests {
         assert_eq!(Settings::from_hive_config("{}").unwrap(), Settings::default());
         assert_eq!(Settings::from_hive_config(r#"{"nest": {"maxCells": 2}}"#).unwrap(), Settings::default());
         let defaults = Settings::default();
-        assert!(!defaults.thinking.interleaved && !defaults.thinking.adaptive && defaults.thinking.shown);
+        assert!(defaults.thinking.interleaved && defaults.thinking.adaptive && defaults.thinking.shown);
         assert_eq!(defaults.built_ins, crate::BUILT_INS);
     }
 
     #[test]
     fn a_hive_config_says_its_own_thinking_and_built_ins_and_the_rest_default() {
-        let settings = Settings::from_hive_config(r#"{"thinking": {"interleaved": true}, "builtIns": []}"#).unwrap();
-        assert_eq!(settings.thinking, Thinking { interleaved: true, ..Thinking::default() });
+        let settings = Settings::from_hive_config(r#"{"thinking": {"interleaved": false}, "builtIns": []}"#).unwrap();
+        assert_eq!(settings.thinking, Thinking { interleaved: false, ..Thinking::default() });
         assert!(settings.built_ins.is_empty());
     }
 }

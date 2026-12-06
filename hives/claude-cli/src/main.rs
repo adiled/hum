@@ -1,16 +1,3 @@
-//! claude-cli — standalone nurse process.
-//!
-//! Runs as its own process, handshakes with humd over thrum, accepts
-//! prompts addressed to claude models, and pipes each bloom back as
-//! `chi:"unfurl"` tones. humd never compiles us in; we register at
-//! runtime through our hello.
-//!
-//! Env knobs:
-//!   HUM_THRUM_SOCK     thrum socket (default `$XDG_STATE_HOME/hum/thrum.sock`)
-//!   CLAUDE_CLI_PATH    claude binary (default `claude`, by hum_paths::program_dirs and ~/.claude/local)
-//!   CLAUDE_MODELS      comma-separated models advertised on hello
-//!                       (unset or empty: claude_cli::DEFAULT_MODELS)
-
 use std::sync::Arc;
 
 use anyhow::Result;
