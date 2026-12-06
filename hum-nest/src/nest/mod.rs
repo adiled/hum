@@ -528,33 +528,30 @@ impl Nest {
         let sid = tone.get("sid").and_then(Value::as_str).unwrap_or("").to_string();
         let gate = self.0.gates.of(&sid);
         let _turn = gate.lock().await;
-        let (feed, stilled) = {
+        let feed = {
             let mut held = self.0.held.lock();
             let waited = held.waiting.len();
             held.waiting.retain(|open| open.sid != sid);
             let mut closed = held.waiting.len() != waited;
-            let cell = match held.cell_of(&sid).map(|(id, cell)| (id, cell.open, cell.feed.clone(), cell.silence.clone())) {
-                Some((id, true, feed, _)) => {
+            let feed = match held.cell_of(&sid).map(|(id, cell)| (id, cell.open, cell.feed.clone())) {
+                Some((id, true, feed)) => {
                     held.empties(id);
                     closed = true;
                     self.pulse(&held, "cell-idle");
-                    (Some(feed), None)
+                    Some(feed)
                 }
-                Some((_, false, feed, silence)) => (Some(feed), Some(silence)),
-                None => (None, None),
+                Some((_, false, feed)) => Some(feed),
+                None => None,
             };
             if closed {
                 self.sound(json!({ "chi": "wilt", "sid": sid, "reason": "cancel" }));
             }
-            cell
+            feed
         };
         if let Some(feed) = feed {
             let _ = feed.send(tone).await;
         }
-        match stilled {
-            Some(stilled) => stilled.cancel(),
-            None => self.takes_up_the_waiting(),
-        }
+        self.takes_up_the_waiting();
     }
 
     pub async fn feeds(&self, sid: &str, tone: Value) {

@@ -19,7 +19,7 @@
 //! A still kills the bridge mid-bloom and wilts the bloom `cancel`, and a
 //! prompt still waiting is told it was not grown.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, VecDeque};
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::sync::Arc;
@@ -65,13 +65,19 @@ impl Nurse for AppleFm {
 
         tokio::spawn(async move {
             let mut grew: Vec<Turn> = Vec::new();
+            let mut next: VecDeque<Value> = VecDeque::new();
+            let mut fed = true;
             loop {
-                let tone = tokio::select! {
-                    biased;
-                    _ = stilled.cancelled() => break,
-                    tone = rx_feed.recv() => match tone {
-                        Some(tone) => tone,
-                        None => break,
+                let tone = match next.pop_front() {
+                    Some(tone) => tone,
+                    None if !fed => break,
+                    None => tokio::select! {
+                        biased;
+                        _ = stilled.cancelled() => break,
+                        tone = rx_feed.recv() => match tone {
+                            Some(tone) => tone,
+                            None => break,
+                        },
                     },
                 };
                 if tone.get("chi").and_then(Value::as_str) != Some("prompt") {
@@ -82,14 +88,33 @@ impl Nurse for AppleFm {
                     Some(graft) if !graft.is_empty() => bridge::turns(graft),
                     _ => grew.clone(),
                 };
-                if let Some((turn, dropped)) = grow(&bridge, &prompt, &before, &tx_mmm, &stilled).await {
+                let stopped = stilled.child_token();
+                let grown = {
+                    let growing = grow(&bridge, &prompt, &before, &tx_mmm, &stopped);
+                    tokio::pin!(growing);
+                    loop {
+                        tokio::select! {
+                            grown = &mut growing => break grown,
+                            tone = rx_feed.recv(), if fed => match tone {
+                                Some(tone) if tone.get("chi").and_then(Value::as_str) == Some("cancel") => stopped.cancel(),
+                                Some(tone) => next.push_back(tone),
+                                None => fed = false,
+                            },
+                        }
+                    }
+                };
+                if let Some((turn, dropped)) = grown {
                     before.drain(..dropped.min(before.len()));
                     before.push(turn);
                     grew = before;
                 }
+                if stilled.is_cancelled() {
+                    break;
+                }
             }
             rx_feed.close();
-            while let Ok(tone) = rx_feed.try_recv() {
+            let unfed: Vec<Value> = next.into_iter().chain(std::iter::from_fn(|| rx_feed.try_recv().ok())).collect();
+            for tone in unfed {
                 if tone.get("chi").and_then(Value::as_str) == Some("prompt") {
                     let _ = tx_mmm.send(fail("apple_fm_cell_stilled", "the cell was stilled before it grew this prompt".into())).await;
                 }
@@ -409,6 +434,25 @@ echo '{"event":"finish","inputTokens":7,"outputTokens":3}'
             json!([{"prompt": "elsewhere", "response": "then"}, {"prompt": "three", "response": "heard three. "}]),
             "and the cell grows on from the graft"
         );
+    }
+
+    #[tokio::test]
+    async fn a_cancel_kills_the_bridge_of_the_growing_bloom_and_the_cell_grows_on() {
+        let stub = Stub::new();
+        let cell = raised(&stub).await;
+        cell.feed.send(fed("hang on")).await.unwrap();
+        {
+            let mut mmm = cell.mmm.lock().await;
+            let first = tokio::time::timeout(Duration::from_secs(10), mmm.recv()).await.unwrap().unwrap();
+            assert_eq!(first["text"], "hanging");
+        }
+        cell.feed.send(json!({"chi": "cancel", "sid": "s"})).await.unwrap();
+        let stopped = closing(&cell, 1).await;
+        assert_eq!(ends(&stopped)[0]["reason"], "cancel");
+        assert!(!stub.alive(), "the bridge is killed");
+        cell.feed.send(fed("hello")).await.unwrap();
+        assert_eq!(ends(&closing(&cell, 1).await)[0]["chi"], "wilt", "the cell lives and grows the next");
+        assert!(!cell.silence.is_cancelled());
     }
 
     #[tokio::test]

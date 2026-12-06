@@ -20,7 +20,8 @@ A cell is empty or has a bloom in it. It says its `model`, and whether
 it is `open`:
 
 - kept for one sid (`open: false`): that sid's blooms alone grow in it,
-  one after another, and a cancel stills it;
+  one after another, and a cancel is fed to it to stop the bloom
+  growing there;
 - open: any bloom of its model grows in it, one at a time, and it is
   empty again when that bloom closes. A cancel closes the bloom and
   leaves the cell.

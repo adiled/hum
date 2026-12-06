@@ -216,13 +216,12 @@ async fn a_bloom_whose_cell_was_let_go_wilts_when_the_cell_leaves() {
 
 #[tokio::test]
 async fn a_wall_clock_leaves_the_cell_raised_after_its_own() {
-    let nest = Hosted::new(Fake::default());
+    let nest = Hosted::new(Fake { ephemeral: true, ..Fake::default() });
     nest.opens("a", "one").await;
     let id = nest.cell_of("a").unwrap();
     let first = nest.raised()[0].stilled.clone();
     let watched = nest.nest.clone();
     let wall = tokio::spawn(async move { watched.outlived(id, first, Duration::from_millis(50)).await });
-    nest.cancels("a").await;
     nest.opens("a", "two").await;
     assert!(!wall.await.unwrap());
     assert!(!nest.raised()[1].stilled.is_cancelled());
@@ -231,9 +230,8 @@ async fn a_wall_clock_leaves_the_cell_raised_after_its_own() {
 
 #[tokio::test]
 async fn an_old_cells_exit_leaves_the_cell_raised_after_it() {
-    let nest = Hosted::new(Fake::default());
+    let nest = Hosted::new(Fake { ephemeral: true, ..Fake::default() });
     nest.opens("a", "one").await;
-    nest.cancels("a").await;
     nest.opens("a", "two").await;
     let next = nest.cell_of("a").unwrap();
     nest.raised()[0].leaves_with(137);
@@ -315,16 +313,16 @@ async fn a_cell_that_grew_on_from_its_graft_is_fed_the_next_prompt() {
 }
 
 #[tokio::test]
-async fn a_cancelled_cell_is_not_fed_again() {
+async fn a_cancel_is_fed_to_the_cell_and_leaves_it_living() {
     let nest = Hosted::new(Fake::default());
     nest.prompt("one").await.unwrap();
     nest.cancels("s").await;
     nest.prompt("two").await.unwrap();
     let raised = nest.raised();
-    assert_eq!(raised.len(), 2, "a fresh cell grows the prompt after a cancel");
-    assert!(raised[0].stilled.is_cancelled());
-    assert_eq!(raised[0].fed(), ["one", "cancel"]);
-    assert_eq!(raised[1].fed(), ["two"]);
+    assert_eq!(raised.len(), 1, "the cell that stopped its bloom grows the sid's next");
+    assert!(!raised[0].stilled.is_cancelled(), "a cancel closes the bloom, not the cell");
+    assert_eq!(raised[0].fed(), ["one", "cancel", "two"]);
+    assert!(nest.heard.ended("s").is_empty(), "the cell closes its own bloom");
 }
 
 #[tokio::test]
@@ -336,7 +334,8 @@ async fn a_cancel_reaches_the_cell_still_being_raised() {
     opening.await.unwrap().unwrap();
     let raised = nest.raised();
     assert_eq!(raised.len(), 1);
-    assert!(raised[0].stilled.is_cancelled(), "the cancel waited for the cell and stilled it");
+    assert_eq!(raised[0].fed(), ["one", "cancel"], "the cancel waited for the cell and reached it");
+    assert!(!raised[0].stilled.is_cancelled());
 }
 
 #[tokio::test]

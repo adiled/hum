@@ -27,7 +27,7 @@
 //!   OLLAMA_NURSE_MODEL    default model (default: smollm:1.7b)
 //!   OLLAMA_NURSE_CTX      context length (default: 8192)
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, VecDeque};
 use std::sync::Arc;
 
 use anyhow::Result;
@@ -284,23 +284,47 @@ impl Nurse for OllamaNurse {
         let stilled = silence.clone();
 
         tokio::spawn(async move {
+            let mut next: VecDeque<Value> = VecDeque::new();
+            let mut fed = true;
             loop {
-                let tone = tokio::select! {
-                    biased;
-                    _ = stilled.cancelled() => break,
-                    tone = rx_feed.recv() => match tone {
-                        Some(tone) => tone,
-                        None => break,
+                let tone = match next.pop_front() {
+                    Some(tone) => tone,
+                    None if !fed => break,
+                    None => tokio::select! {
+                        biased;
+                        _ = stilled.cancelled() => break,
+                        tone = rx_feed.recv() => match tone {
+                            Some(tone) => tone,
+                            None => break,
+                        },
                     },
                 };
                 if tone.get("chi").and_then(Value::as_str) != Some("prompt") {
                     continue;
                 }
                 let prompt: PromptBody = serde_json::from_value(tone).unwrap_or_default();
-                grower.grow(&prompt, &tx_mmm, &stilled).await;
+                let stopped = stilled.child_token();
+                {
+                    let growing = grower.grow(&prompt, &tx_mmm, &stopped);
+                    tokio::pin!(growing);
+                    loop {
+                        tokio::select! {
+                            _ = &mut growing => break,
+                            tone = rx_feed.recv(), if fed => match tone {
+                                Some(tone) if tone.get("chi").and_then(Value::as_str) == Some("cancel") => stopped.cancel(),
+                                Some(tone) => next.push_back(tone),
+                                None => fed = false,
+                            },
+                        }
+                    }
+                }
+                if stilled.is_cancelled() {
+                    break;
+                }
             }
             rx_feed.close();
-            while let Ok(tone) = rx_feed.try_recv() {
+            let unfed: Vec<Value> = next.into_iter().chain(std::iter::from_fn(|| rx_feed.try_recv().ok())).collect();
+            for tone in unfed {
                 if tone.get("chi").and_then(Value::as_str) == Some("prompt") {
                     let _ = tx_mmm.send(fail("ollama_cell_stilled", "the cell was stilled before it grew this prompt".into())).await;
                 }
@@ -566,6 +590,22 @@ mod tests {
         assert_eq!(said(&closing(&cell, 2).await), "heard slow 200 one. heard two. ", "a prompt fed while one grows is grown next");
         cell.feed.send(fed("three")).await.unwrap();
         assert_eq!(said(&closing(&cell, 1).await), "heard three. ", "and one fed after its wilt");
+    }
+
+    #[tokio::test]
+    async fn a_cancel_stops_the_growing_bloom_and_the_cell_grows_on() {
+        let cell = raised("slow 5000 one").await;
+        {
+            let mut mmm = cell.mmm.lock().await;
+            let first = tokio::time::timeout(std::time::Duration::from_secs(5), mmm.recv()).await.unwrap().unwrap();
+            assert_eq!(first["text"], "heard slow 5000 one. ");
+        }
+        cell.feed.send(json!({"chi": "cancel", "sid": "s"})).await.unwrap();
+        let stopped = closing(&cell, 1).await;
+        assert_eq!(stopped.last().unwrap()["reason"], "cancel");
+        cell.feed.send(fed("two")).await.unwrap();
+        assert_eq!(said(&closing(&cell, 1).await), "heard two. ", "the cell lives and grows the next");
+        assert!(!cell.silence.is_cancelled());
     }
 
     #[tokio::test]
