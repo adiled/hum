@@ -16,6 +16,7 @@ pub const CHECK_BACKGROUND: &str = "check_background";
 pub const STOP_BACKGROUND: &str = "stop_background";
 const PROTOCOL_VERSION: &str = "2024-11-05";
 const INTRODUCED: &str = "hum-introduced";
+const REACHED_BEFORE: &str = "A tool this conversation reached for before.";
 pub const BACKGROUND: &str = "run_in_background";
 pub const BACKGROUND_DONE: &str = "A call you ran in the background is in:";
 
@@ -42,7 +43,26 @@ impl ToolDef {
     }
 
     pub fn of_tone(tone: &Value) -> Vec<ToolDef> {
-        ToolDef::all_in(tone.get("tools").and_then(Value::as_array).map(Vec::as_slice).unwrap_or_default())
+        let mut tools = ToolDef::all_in(tone.get("tools").and_then(Value::as_array).map(Vec::as_slice).unwrap_or_default());
+        let reached = tone
+            .get("graft")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(|bloom| bloom.get("grew").and_then(Value::as_array))
+            .flatten()
+            .filter(|petal| petal.get("kind").and_then(Value::as_str) == Some(thrum_core::PetalKind::Tendril.as_str()))
+            .filter_map(|petal| petal.get("name").and_then(Value::as_str));
+        for name in reached {
+            if !name.is_empty() && !tools.iter().any(|tool| tool.name == name) {
+                tools.push(ToolDef {
+                    name: name.to_owned(),
+                    description: REACHED_BEFORE.to_owned(),
+                    input_schema: json!({ "type": "object", "properties": {} }),
+                });
+            }
+        }
+        tools
     }
 
     fn listed(&self) -> Value {
@@ -674,6 +694,20 @@ mod tests {
         let refused = answer(reach.asked(&other));
         assert_eq!(refused["response"]["subtype"], "error");
         assert_eq!(refused["response"]["request_id"], "r10");
+    }
+
+    #[test]
+    fn a_tool_the_conversation_reached_for_before_is_offered_still() {
+        let tools = ToolDef::of_tone(&json!({
+            "tools": [{ "name": "bash", "inputSchema": { "type": "object" } }],
+            "graft": [{ "grew": [
+                { "kind": "tendril", "callId": "c1", "name": "check", "args": {} },
+                { "kind": "grasp", "callId": "c1", "result": "done" },
+                { "kind": "tendril", "callId": "c2", "name": "bash", "args": {} },
+            ] }],
+        }));
+        let names: Vec<&str> = tools.iter().map(|tool| tool.name.as_str()).collect();
+        assert_eq!(names, ["bash", "check"], "claude keeps a past call only to a tool its server still lists");
     }
 
     #[test]

@@ -21,6 +21,7 @@ use crate::stream::{Grower, Turning};
 use crate::{Settings, graft, grows_on_from, instructions, session_of, transcript};
 
 const LEAVING_CHECK: Duration = Duration::from_millis(250);
+const EARLIER_CELL_LEAVES: Duration = Duration::from_secs(5);
 
 struct Kept {
     feed: mpsc::Sender<Value>,
@@ -130,6 +131,7 @@ impl Telling {
                 self.turning.growing.store(true, Ordering::SeqCst);
             }
             "cancel" => {
+                trace!("claude.interrupted");
                 self.turning.interrupted.store(true, Ordering::SeqCst);
                 self.reaching.lock().unwrap_or_else(|held| held.into_inner()).forgets_calls();
                 self.turning.backgrounded.store(0, Ordering::SeqCst);
@@ -264,6 +266,13 @@ pub async fn raise(spec: Egg) -> Result<Cell> {
     let place = build_place(spec.prompt.cwd.as_deref()).unwrap_or_else(|| PathBuf::from(&spec.cwd));
     let cwd = std::fs::canonicalize(&place).unwrap_or(place);
     let foreign = spec.prompt.resume.clone().filter(|r| !r.is_empty());
+    let running = foreign.clone().unwrap_or_else(|| derived.clone());
+    let earlier = kept().get(&running).map(|k| k.left.clone());
+    if let Some(mut left) = earlier
+        && tokio::time::timeout(EARLIER_CELL_LEAVES, left.wait_for(|gone| *gone)).await.is_err()
+    {
+        warn!(session = %running, "nurse.cell.earlier-still-here");
+    }
     let held = transcript::find_session(&derived);
     let mut told = match (&foreign, &held) {
         (Some(foreign), _) => transcript::find_session(foreign).and_then(|path| transcript::told(&path)),
@@ -293,8 +302,6 @@ pub async fn raise(spec: Egg) -> Result<Cell> {
         None if path.exists() => Session::Resume(&derived),
         None => Session::Begin(&derived),
     };
-    let running = foreign.clone().unwrap_or_else(|| derived.clone());
-
     let settings = Settings::read();
     let cli = crate::claude_program()?;
     let mut cmd = Command::new(&cli);
@@ -314,7 +321,7 @@ pub async fn raise(spec: Egg) -> Result<Cell> {
     let (feed, fed) = mpsc::channel::<Value>(64);
     let (says, said) = mpsc::channel::<Value>(256);
     let (answers, answered) = mpsc::unbounded_channel::<String>();
-    let reaching = Arc::new(std::sync::Mutex::new(Reach::offering(ToolDef::all_in(spec.prompt.tools.as_deref().unwrap_or_default()))));
+    let reaching = Arc::new(std::sync::Mutex::new(Reach::offering(ToolDef::of_tone(&serde_json::to_value(&spec.prompt).unwrap_or_default()))));
     let turning = Turning::default();
 
     let telling = Telling {
