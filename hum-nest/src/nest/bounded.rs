@@ -22,9 +22,10 @@ impl Nest {
         tokio::spawn(async move {
             loop {
                 tokio::time::sleep(IDLE_CHECK).await;
-                let Some(last_touched) = nest.0.held.lock().cells.get(&id).map(|cell| cell.last_touched) else { return };
-                let age = now_ms().saturating_sub(last_touched);
-                if age >= nest.0.limits.idle_ms {
+                let now = now_ms();
+                let Some((idle, age)) = nest.0.held.lock().cells.get(&id)
+                    .map(|cell| (cell.idle(now, nest.0.limits.idle_ms), now.saturating_sub(cell.last_touched))) else { return };
+                if idle {
                     if nest.leaves(id, "cell-evicted") {
                         warn!(cell = id, age_ms = age, "nurse.cell.idle.kill");
                     }

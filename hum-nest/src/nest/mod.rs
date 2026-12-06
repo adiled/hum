@@ -40,9 +40,16 @@ struct Kept {
     unfurled: bool,
     wilted: bool,
     last_touched: u64,
+    reaching: HashSet<String>,
     emptied: u64,
     grown: u64,
     grows: String,
+}
+
+impl Kept {
+    fn idle(&self, now: u64, idle_ms: u64) -> bool {
+        self.reaching.is_empty() && now.saturating_sub(self.last_touched) >= idle_ms
+    }
 }
 
 impl Drop for Kept {
@@ -138,6 +145,7 @@ impl Held {
         cell.unfurled = false;
         cell.wilted = false;
         cell.last_touched = now_ms();
+        cell.reaching.clear();
         cell.grown = shape.blooms_before();
         cell.grows = shape.grows.clone();
         self.of_sid.insert(open.sid.clone(), id);
@@ -172,18 +180,24 @@ impl Held {
         true
     }
 
-    fn said(&mut self, id: u64, chi: &str) -> Said {
+    fn said(&mut self, id: u64, chi: &str, call_id: Option<&str>) -> Said {
         let kept = self.cells.contains_key(&id);
         let Some(cell) = self.cells.get_mut(&id).or_else(|| self.leaving.get_mut(&id)) else { return Said::Gone };
         cell.last_touched = now_ms();
         let Some(sid) = cell.sid.clone() else { return Said::Unheard };
         let closes = chi == "wilt" || chi == "error";
         cell.unfurled = true;
+        if chi == "tendril-reach"
+            && let Some(call_id) = call_id
+        {
+            cell.reaching.insert(call_id.to_owned());
+        }
         if chi == "wilt" {
             cell.grown += 1;
         }
         if closes {
             cell.wilted = true;
+            cell.reaching.clear();
         }
         let open = cell.open;
         if !kept {
@@ -398,6 +412,7 @@ impl Nest {
                 unfurled: false,
                 wilted: true,
                 last_touched: now_ms(),
+                reaching: HashSet::new(),
                 emptied,
                 grown: 0,
                 grows: String::new(),
@@ -429,7 +444,7 @@ impl Nest {
                     let closes = chi == "wilt" || chi == "error";
                     let sid = {
                         let mut held = nest.0.held.lock();
-                        match held.said(id, &chi) {
+                        match held.said(id, &chi, grew.get("callId").and_then(Value::as_str)) {
                             Said::Gone => break,
                             Said::Unheard => None,
                             Said::For { sid, emptied } => {
@@ -543,7 +558,17 @@ impl Nest {
     }
 
     pub async fn feeds(&self, sid: &str, tone: Value) {
-        let feed = self.0.held.lock().cell_of(sid).map(|(_, cell)| cell.feed.clone());
+        let feed = {
+            let mut held = self.0.held.lock();
+            let id = held.of_sid.get(sid).copied();
+            id.and_then(|id| held.cells.get_mut(&id)).map(|cell| {
+                if let Some(call_id) = tone.get("callId").and_then(Value::as_str) {
+                    cell.reaching.remove(call_id);
+                }
+                cell.last_touched = now_ms();
+                cell.feed.clone()
+            })
+        };
         if let Some(feed) = feed {
             let _ = feed.send(tone).await;
         }
