@@ -248,7 +248,9 @@ name = "beekeeper"
 version = "0.35.2"
 dependencies = [
  "anyhow",
+ "async-trait",
  "hum-identity",
+ "hum-nest",
  "hum-paths",
  "hum-thrum",
  "humd",
@@ -256,6 +258,7 @@ dependencies = [
  "tempfile",
  "thrum-core",
  "tokio",
+ "tokio-util",
  "tracing",
  "tracing-subscriber",
 ]

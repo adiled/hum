@@ -10,9 +10,12 @@ thrum-core = { path = "../../thrum-core" }
 hum-identity = { path = "../../hum-identity" }
 hum-thrum = { path = "../../hum-thrum" }
 hum-paths = { path = "../../hum-paths" }
+hum-nest = { path = "../../hum-nest" }
 tokio = { version = "1", features = ["full"] }
 serde_json = "1"
 anyhow = "1"
+async-trait = "0.1"
+tokio-util = "0.7"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 

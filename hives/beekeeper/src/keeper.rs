@@ -1,142 +1,32 @@
-use std::collections::{HashMap, VecDeque};
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
 
+use anyhow::{bail, Result};
+use async_trait::async_trait;
+use hum_nest::{Cell, Egg, Nest, Nurse, Propensity};
 use serde_json::{json, Map, Value};
 use thrum_core::PetalKind;
+use tokio::sync::{mpsc, oneshot};
+use tokio_util::sync::CancellationToken;
 
 pub const NOTHING_TO_GROW: &str = "nothing-to-grow";
 
-struct OpenBloom {
-    sid: String,
-    flower: String,
-    tone: Value,
-}
-
-#[derive(Default)]
-struct Bed {
-    waiting: VecDeque<OpenBloom>,
-    cells: VecDeque<String>,
-}
-
-pub type HiveOf = Box<dyn Fn(&str) -> Option<String> + Send>;
+pub type HiveOf = Arc<dyn Fn(&str) -> Option<String> + Send + Sync>;
 
 pub struct Keeper {
     hive: String,
     hive_of: HiveOf,
     flowers: Vec<String>,
-    beds: HashMap<String, Bed>,
-    growing: HashMap<String, OpenBloom>,
+    cells: Mutex<HashMap<String, mpsc::UnboundedSender<String>>>,
 }
 
 impl Keeper {
     pub fn new(hive: impl Into<String>, flowers: Vec<String>, hive_of: HiveOf) -> Keeper {
-        Keeper { hive: hive.into(), hive_of, flowers, beds: HashMap::new(), growing: HashMap::new() }
+        Keeper { hive: hive.into(), hive_of, flowers, cells: Mutex::new(HashMap::new()) }
     }
 
     pub fn flowers(&self) -> &[String] {
         &self.flowers
-    }
-
-    pub fn hear(&mut self, tone: &Value) -> Vec<Value> {
-        let Some(sid) = tone.get("sid").and_then(Value::as_str).filter(|s| !s.is_empty()) else {
-            return Vec::new();
-        };
-        match tone.get("chi").and_then(Value::as_str) {
-            Some("prompt") => self.opened(sid, tone),
-            Some("cancel") => self.cancelled(sid),
-            _ => Vec::new(),
-        }
-    }
-
-    pub fn humd_went_away(&mut self) {
-        self.beds.clear();
-        self.growing.clear();
-    }
-
-    pub fn headroom(&self) -> Value {
-        let cells_with_nothing_to_grow: usize = self.beds.values().map(|b| b.cells.len().saturating_sub(b.waiting.len())).sum();
-        let blooms_open: usize = self.beds.values().map(|b| b.waiting.len()).sum::<usize>() + self.growing.len();
-        json!({ "freeSlots": cells_with_nothing_to_grow, "totalSlots": (cells_with_nothing_to_grow + blooms_open).max(1) })
-    }
-
-    fn opened(&mut self, sid: &str, tone: &Value) -> Vec<Value> {
-        let Some(flower) = self.flower_of(tone) else {
-            return vec![broke(sid, "no-flower", "this keeper keeps no such flower")];
-        };
-        let words = words_of(tone);
-        let mut out = if self.opened_by_own_hive(tone) {
-            self.cell_opened(sid, &flower, &words)
-        } else {
-            self.bloom_waits(sid, &flower, &words, tone)
-        };
-        let beds: Vec<String> = self.beds.keys().cloned().collect();
-        for flower in beds {
-            self.cross(&flower, &mut out);
-        }
-        out
-    }
-
-    fn cell_opened(&mut self, sid: &str, flower: &str, words: &str) -> Vec<Value> {
-        let mut out = Vec::new();
-        match self.growing.remove(sid) {
-            Some(bloom) if words.is_empty() => {
-                self.beds.entry(bloom.flower.clone()).or_default().waiting.push_front(bloom);
-            }
-            Some(bloom) => out.extend(grown(&bloom.sid, words, None)),
-            None if !words.is_empty() => {
-                return vec![broke(sid, NOTHING_TO_GROW, "these words grow no bloom: this cell is growing none")];
-            }
-            None => {}
-        }
-        let bed = self.beds.entry(flower.to_string()).or_default();
-        if !bed.cells.iter().any(|v| v == sid) {
-            bed.cells.push_back(sid.to_string());
-        }
-        out
-    }
-
-    fn bloom_waits(&mut self, sid: &str, flower: &str, words: &str, tone: &Value) -> Vec<Value> {
-        if words.is_empty() {
-            let grafted = tone.get("graft").and_then(Value::as_array).is_some_and(|g| !g.is_empty());
-            return vec![if grafted {
-                broke(sid, "cannot-grow-on", "a flower grows only from new words")
-            } else {
-                broke(sid, "empty-prompt", "the bloom opened with no words")
-            }];
-        }
-        let bloom = OpenBloom { sid: sid.to_string(), flower: flower.to_string(), tone: tone.clone() };
-        let bed = self.beds.entry(flower.to_string()).or_default();
-        match bed.waiting.iter_mut().find(|w| w.sid == sid) {
-            Some(already) => *already = bloom,
-            None => bed.waiting.push_back(bloom),
-        }
-        Vec::new()
-    }
-
-    fn cross(&mut self, flower: &str, out: &mut Vec<Value>) {
-        loop {
-            let Some(bed) = self.beds.get_mut(flower) else { return };
-            if bed.waiting.is_empty() || bed.cells.is_empty() {
-                return;
-            }
-            let (Some(cell), Some(bloom)) = (bed.cells.pop_front(), bed.waiting.pop_front()) else { return };
-            let beside = json!({ self.hive.clone(): self.beside_the_words(&bloom) });
-            out.extend(grown(&cell, &words_of(&bloom.tone), Some(beside)));
-            self.growing.insert(cell, bloom);
-        }
-    }
-
-    fn cancelled(&mut self, sid: &str) -> Vec<Value> {
-        let mut gone = false;
-        for bed in self.beds.values_mut() {
-            let before = bed.waiting.len() + bed.cells.len();
-            bed.waiting.retain(|w| w.sid != sid);
-            bed.cells.retain(|v| v != sid);
-            gone |= bed.waiting.len() + bed.cells.len() != before;
-        }
-        let before = self.growing.len();
-        self.growing.retain(|_, bloom| bloom.sid != sid);
-        gone |= self.growing.len() != before;
-        if gone { vec![wilted(sid, "cancel")] } else { Vec::new() }
     }
 
     fn flower_of(&self, tone: &Value) -> Option<String> {
@@ -147,27 +37,174 @@ impl Keeper {
     }
 
     fn opened_by_own_hive(&self, tone: &Value) -> bool {
-        self.hive_of_opener(tone).as_deref() == Some(self.hive.as_str())
+        tone.get("bid").and_then(Value::as_str).and_then(|bid| (self.hive_of)(bid)).as_deref() == Some(self.hive.as_str())
     }
 
-    fn hive_of_opener(&self, tone: &Value) -> Option<String> {
-        (self.hive_of)(tone.get("bid").and_then(Value::as_str)?)
+    fn cell_opened(&self, sid: &str, tone: &Value, nest: &Nest) {
+        let Some(flower) = self.flower_of(tone) else {
+            nest.sound(broke(sid, "no-flower", "this keeper keeps no such flower"));
+            return;
+        };
+        let words = words_of(tone);
+        let mut cells = self.cells.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        if let Some(opened) = cells.get(sid) {
+            if opened.send(words.clone()).is_ok() {
+                return;
+            }
+            cells.remove(sid);
+        }
+        if !words.is_empty() {
+            nest.sound(broke(sid, NOTHING_TO_GROW, "these words grow no bloom: none is in this cell"));
+            return;
+        }
+        let (opened, opens) = mpsc::unbounded_channel();
+        let (feed, fed) = mpsc::channel(8);
+        let (grew, mmm) = mpsc::channel(8);
+        let (left, emerged) = oneshot::channel();
+        let silence = CancellationToken::new();
+        cells.insert(sid.to_string(), opened);
+        tokio::spawn(cross(Crossing {
+            sid: sid.to_string(),
+            flower: flower.clone(),
+            hive: self.hive.clone(),
+            hive_of: self.hive_of.clone(),
+            nest: nest.clone(),
+            opens,
+            fed,
+            grew,
+            left,
+            stilled: silence.clone(),
+        }));
+        nest.take(Cell { mark: None, model: flower, open: true, feed, mmm: Arc::new(tokio::sync::Mutex::new(mmm)), emerged, ephemeral: false, silence });
     }
 
-    fn beside_the_words(&self, bloom: &OpenBloom) -> Value {
-        let mut c = Map::new();
-        c.insert("sid".into(), json!(bloom.sid));
-        c.insert("flower".into(), json!(bloom.flower));
-        if let Some(hive) = self.hive_of_opener(&bloom.tone) {
-            c.insert("hive".into(), json!(hive));
+    fn cell_left(&self, sid: &str) -> bool {
+        self.cells.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).remove(sid).is_some()
+    }
+}
+
+#[async_trait]
+impl Nurse for Keeper {
+    fn ephemeral(&self) -> bool {
+        false
+    }
+
+    fn propensity(&self) -> Propensity {
+        Propensity::StatelessPerCall
+    }
+
+    fn raises(&self) -> bool {
+        false
+    }
+
+    async fn raise(&self, _egg: Egg) -> Result<Cell> {
+        bail!("a keeper raises no cell: its cells are blooms its own hive opens")
+    }
+
+    fn hears(&self, tone: &Value, nest: &Nest) -> bool {
+        let Some(sid) = tone.get("sid").and_then(Value::as_str).filter(|s| !s.is_empty()) else {
+            return false;
+        };
+        match tone.get("chi").and_then(Value::as_str) {
+            Some("prompt") if self.opened_by_own_hive(tone) => {
+                self.cell_opened(sid, tone, nest);
+                true
+            }
+            Some("cancel") if self.cell_left(sid) => {
+                nest.sound(wilted(sid, "cancel"));
+                true
+            }
+            _ => false,
+        }
+    }
+}
+
+struct Crossing {
+    sid: String,
+    flower: String,
+    hive: String,
+    hive_of: HiveOf,
+    nest: Nest,
+    opens: mpsc::UnboundedReceiver<String>,
+    fed: mpsc::Receiver<Value>,
+    grew: mpsc::Sender<Value>,
+    left: oneshot::Sender<i32>,
+    stilled: CancellationToken,
+}
+
+impl Crossing {
+    fn carries(&self, bloom: &Value) {
+        let beside = json!({ self.hive.clone(): self.beside_the_words(bloom) });
+        let kind = PetalKind::Text.as_str();
+        self.nest.sound(json!({ "chi": "unfurl", "sid": self.sid, "petal": 0, "kind": kind, "text": words_of(bloom), "ext": beside }));
+        self.nest.sound(json!({ "chi": "unfurl", "sid": self.sid, "petal": 0, "kind": kind, "closed": true }));
+        self.nest.sound(wilted(&self.sid, "stop"));
+    }
+
+    fn beside_the_words(&self, bloom: &Value) -> Value {
+        let mut beside = Map::new();
+        if let Some(sid) = bloom.get("sid") {
+            beside.insert("sid".into(), sid.clone());
+        }
+        beside.insert("flower".into(), json!(self.flower));
+        if let Some(hive) = bloom.get("bid").and_then(Value::as_str).and_then(|bid| (self.hive_of)(bid)) {
+            beside.insert("hive".into(), json!(hive));
         }
         for key in ["bid", "systemPrompt", "graft"] {
-            if let Some(v) = bloom.tone.get(key) {
-                c.insert(key.into(), v.clone());
+            if let Some(v) = bloom.get(key) {
+                beside.insert(key.into(), v.clone());
             }
         }
-        Value::Object(c)
+        Value::Object(beside)
     }
+
+    async fn grows(&self, words: &str) {
+        let kind = PetalKind::Text.as_str();
+        for tone in [
+            json!({ "chi": "unfurl", "petal": 0, "kind": kind, "text": words }),
+            json!({ "chi": "unfurl", "petal": 0, "kind": kind, "closed": true }),
+            json!({ "chi": "wilt", "reason": "stop" }),
+        ] {
+            if self.grew.send(tone).await.is_err() {
+                return;
+            }
+        }
+    }
+}
+
+async fn cross(mut crossing: Crossing) {
+    let mut growing: Option<Value> = None;
+    loop {
+        tokio::select! {
+            _ = crossing.stilled.cancelled() => break,
+            fed = crossing.fed.recv() => match fed {
+                Some(tone) => match tone.get("chi").and_then(Value::as_str) {
+                    Some("prompt") => {
+                        crossing.carries(&tone);
+                        growing = Some(tone);
+                    }
+                    Some("cancel") => growing = None,
+                    _ => {}
+                },
+                None => break,
+            },
+            words = crossing.opens.recv() => match words {
+                Some(words) if words.is_empty() => {
+                    if let Some(bloom) = &growing {
+                        crossing.carries(bloom);
+                    }
+                }
+                Some(words) => match growing.take() {
+                    Some(_) => crossing.grows(&words).await,
+                    None => crossing.nest.sound(broke(&crossing.sid, NOTHING_TO_GROW, "these words grow no bloom: none is in this cell")),
+                },
+                None => break,
+            },
+        }
+    }
+    let Crossing { grew, left, .. } = crossing;
+    drop(grew);
+    let _ = left.send(0);
 }
 
 pub fn words_of(tone: &Value) -> String {
@@ -190,15 +227,6 @@ pub fn words_of(tone: &Value) -> String {
     }
 }
 
-fn grown(sid: &str, words: &str, ext: Option<Value>) -> Vec<Value> {
-    let kind = PetalKind::Text.as_str();
-    let mut petal = json!({ "chi": "unfurl", "sid": sid, "petal": 0, "kind": kind, "text": words });
-    if let Some(ext) = ext {
-        petal["ext"] = ext;
-    }
-    vec![petal, json!({ "chi": "unfurl", "sid": sid, "petal": 0, "kind": kind, "closed": true }), wilted(sid, "stop")]
-}
-
 fn wilted(sid: &str, reason: &str) -> Value {
     json!({ "chi": "wilt", "sid": sid, "reason": reason })
 }
@@ -210,16 +238,67 @@ fn broke(sid: &str, code: &str, message: &str) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use hum_nest::{Ground, NestConfig};
+    use std::time::Duration;
 
     const HIVE: &str = "beekeeper";
 
-    fn keeper() -> Keeper {
-        let hive_of = |bid: &str| match bid {
-            "bee_near" => Some(HIVE.to_string()),
-            "bee_far" => Some("openai-server".to_string()),
-            _ => None,
-        };
-        Keeper::new(HIVE, vec!["flora".into()], Box::new(hive_of))
+    struct Hosting {
+        keeper: Arc<Keeper>,
+        nest: Nest,
+        sounded: Arc<Mutex<Vec<Value>>>,
+    }
+
+    impl Hosting {
+        fn new() -> Hosting {
+            let hive_of = |bid: &str| match bid {
+                "bee_near" => Some(HIVE.to_string()),
+                "bee_far" => Some("openai-server".to_string()),
+                _ => None,
+            };
+            let keeper = Arc::new(Keeper::new(HIVE, vec!["flora".into()], Arc::new(hive_of)));
+            let sounded = Arc::new(Mutex::new(Vec::new()));
+            let heard = sounded.clone();
+            let ground = Ground { home: std::env::temp_dir().to_string_lossy().into_owned(), first_model: "flora".into(), mcp_url: None };
+            let nest = Nest::new(keeper.clone(), NestConfig::default(), ground, move |tone| heard.lock().unwrap().push(tone));
+            Hosting { keeper, nest, sounded }
+        }
+
+        async fn thrums(&self, tone: Value) -> bool {
+            if self.keeper.hears(&tone, &self.nest) {
+                return true;
+            }
+            match tone["chi"].as_str() {
+                Some("prompt") => self.nest.opens(tone).await.unwrap(),
+                Some("cancel") => self.nest.cancel(tone).await,
+                _ => {}
+            }
+            false
+        }
+
+        async fn sounded(&self, sid: &str, ends: usize) -> Vec<Value> {
+            let on_sid = || -> Vec<Value> { self.sounded.lock().unwrap().iter().filter(|t| t["sid"] == sid).cloned().collect() };
+            let closed = |tones: &[Value]| tones.iter().filter(|t| t["chi"] == "wilt" || t["chi"] == "error").count();
+            tokio::time::timeout(Duration::from_secs(2), async {
+                while closed(&on_sid()) < ends {
+                    tokio::time::sleep(Duration::from_millis(5)).await;
+                }
+            })
+            .await
+            .unwrap_or_else(|_| panic!("{ends} blooms never closed on {sid}: {:?}", on_sid()));
+            on_sid()
+        }
+
+        async fn has_room(&self, free: u64, total: u64) {
+            let wanted = json!({ "freeSlots": free, "totalSlots": total });
+            tokio::time::timeout(Duration::from_secs(2), async {
+                while self.nest.headroom() != wanted {
+                    tokio::time::sleep(Duration::from_millis(5)).await;
+                }
+            })
+            .await
+            .unwrap_or_else(|_| panic!("its headroom never became {wanted}: {}", self.nest.headroom()));
+        }
     }
 
     fn bloom(sid: &str, words: &str) -> Value {
@@ -235,50 +314,46 @@ mod tests {
         tone
     }
 
-    fn said(tones: &[Value], sid: &str) -> Option<String> {
-        let words: Vec<&str> = tones.iter().filter(|t| t["chi"] == "unfurl" && t["sid"] == sid).filter_map(|t| t["text"].as_str()).collect();
-        (!words.is_empty()).then(|| words.concat())
+    fn said(tones: &[Value]) -> String {
+        tones.iter().filter(|t| t["chi"] == "unfurl").filter_map(|t| t["text"].as_str()).collect()
     }
 
-    fn ended(tones: &[Value], sid: &str) -> Option<String> {
-        tones.iter().find(|t| t["sid"] == sid && (t["chi"] == "wilt" || t["chi"] == "error")).map(|t| {
-            format!("{} {}", t["chi"].as_str().unwrap(), t["reason"].as_str().or(t["code"].as_str()).unwrap())
-        })
+    fn ended(tone: &Value) -> String {
+        format!("{} {}", tone["chi"].as_str().unwrap(), tone["reason"].as_str().or(tone["code"].as_str()).unwrap())
     }
 
-    #[test]
-    fn a_bloom_waits_for_a_cell_and_the_cell_s_next_bloom_brings_what_it_grows() {
-        let mut k = keeper();
-        assert!(k.hear(&bloom("a", "what flowers today?")).is_empty(), "a bloom with no cell waits");
-
-        let carried = k.hear(&cell("v", ""));
-        assert_eq!(said(&carried, "v").as_deref(), Some("what flowers today?"));
-        assert_eq!(ended(&carried, "v").as_deref(), Some("wilt stop"));
-        assert_eq!(ended(&carried, "a"), None, "the bloom stays open while it is carried");
-
-        let brought = k.hear(&cell("v", "clover"));
-        assert_eq!(said(&brought, "a").as_deref(), Some("clover"));
-        assert_eq!(ended(&brought, "a").as_deref(), Some("wilt stop"));
-        assert_eq!(ended(&brought, "v"), None, "the cell waits for the next bloom");
+    #[tokio::test]
+    async fn a_bloom_another_hive_opened_is_left_to_the_nest_and_waits() {
+        let hosting = Hosting::new();
+        assert!(!hosting.thrums(bloom("a", "what flowers today?")).await);
+        assert!(!hosting.thrums(json!({"chi": "prompt", "sid": "b", "text": "no bee named"})).await);
+        hosting.has_room(0, 1).await;
+        assert!(hosting.sounded.lock().unwrap().is_empty(), "both stay open");
     }
 
-    #[test]
-    fn a_cell_that_came_first_waits_and_takes_up_the_bloom_as_it_opens() {
-        let mut k = keeper();
-        assert!(k.hear(&cell("v", "")).is_empty());
-        let carried = k.hear(&bloom("a", "hello"));
-        assert_eq!(said(&carried, "v").as_deref(), Some("hello"));
+    #[tokio::test]
+    async fn a_bloom_its_own_hive_opens_with_no_words_is_a_cell_for_its_flower() {
+        let hosting = Hosting::new();
+        assert!(hosting.thrums(cell("v", "")).await);
+        hosting.has_room(1, 1).await;
+        assert!(hosting.thrums(cell("v", "")).await);
+        hosting.has_room(1, 1).await;
+        assert!(hosting.thrums(cell("w", "")).await);
+        hosting.has_room(2, 2).await;
     }
 
-    #[test]
-    fn the_keeper_adds_no_words_and_carries_the_rest_beside_them() {
-        let mut k = keeper();
+    #[tokio::test]
+    async fn a_cell_is_shown_the_bloom_that_grows_in_it_and_its_next_words_are_what_grows() {
+        let hosting = Hosting::new();
+        hosting.thrums(cell("v", "")).await;
         let mut asked = bloom("a", "words");
         asked["systemPrompt"] = json!("be brief");
         asked["graft"] = json!([{"content": [{"kind": "text", "text": "before"}], "grew": [{"kind": "text", "text": "after"}]}]);
-        k.hear(&asked);
-        let carried = k.hear(&cell("v", ""));
-        assert_eq!(said(&carried, "v").as_deref(), Some("words"));
+        hosting.thrums(asked.clone()).await;
+
+        let carried = hosting.sounded("v", 1).await;
+        assert_eq!(said(&carried), "words", "the keeper adds no words");
+        assert_eq!(ended(carried.last().unwrap()), "wilt stop");
         let beside = &carried[0]["ext"][HIVE];
         assert_eq!(beside["sid"], "a");
         assert_eq!(beside["flower"], "flora");
@@ -286,109 +361,93 @@ mod tests {
         assert_eq!(beside["hive"], "openai-server");
         assert_eq!(beside["systemPrompt"], "be brief");
         assert_eq!(beside["graft"], asked["graft"]);
+        hosting.has_room(0, 1).await;
+
+        hosting.thrums(cell("v", "clover")).await;
+        let grown = hosting.sounded("a", 1).await;
+        assert_eq!(said(&grown), "clover");
+        assert_eq!(ended(grown.last().unwrap()), "wilt stop");
+        hosting.has_room(1, 1).await;
+    }
+
+    #[tokio::test]
+    async fn a_cell_that_opens_with_no_words_again_is_shown_its_bloom_again() {
+        let hosting = Hosting::new();
+        hosting.thrums(cell("v", "")).await;
+        hosting.thrums(bloom("a", "again")).await;
+        hosting.sounded("v", 1).await;
+        hosting.thrums(cell("v", "")).await;
+        let shown = hosting.sounded("v", 2).await;
+        assert_eq!(said(&shown), "againagain");
+    }
+
+    #[tokio::test]
+    async fn words_from_a_cell_with_no_bloom_in_it_break_off() {
+        let hosting = Hosting::new();
+        assert!(hosting.thrums(cell("new", "to no one")).await);
+        assert_eq!(ended(&hosting.sounded("new", 1).await[0]), "error nothing-to-grow");
+        hosting.has_room(0, 1).await;
+
+        hosting.thrums(cell("v", "")).await;
+        hosting.thrums(bloom("a", "never mind")).await;
+        hosting.sounded("v", 1).await;
+        hosting.thrums(json!({"chi": "cancel", "sid": "a", "bid": "bee_far"})).await;
+        assert_eq!(ended(hosting.sounded("a", 1).await.last().unwrap()), "wilt cancel");
+        tokio::time::sleep(Duration::from_millis(20)).await;
+        hosting.thrums(cell("v", "too late")).await;
+        let after = hosting.sounded("v", 2).await;
+        assert_eq!(ended(after.last().unwrap()), "error nothing-to-grow");
+        assert_eq!(said(&hosting.sounded("a", 1).await), "", "the late words reach no one");
+    }
+
+    #[tokio::test]
+    async fn a_cell_that_cancels_its_bloom_leaves_the_nest() {
+        let hosting = Hosting::new();
+        hosting.thrums(cell("v", "")).await;
+        hosting.has_room(1, 1).await;
+        assert!(hosting.thrums(json!({"chi": "cancel", "sid": "v", "bid": "bee_near"})).await);
+        assert_eq!(ended(&hosting.sounded("v", 1).await[0]), "wilt cancel");
+        hosting.has_room(0, 1).await;
+        assert!(!hosting.thrums(json!({"chi": "cancel", "sid": "a"})).await, "a cancel of any other bloom is the nest's");
+    }
+
+    #[tokio::test]
+    async fn a_bloom_whose_cell_left_goes_to_the_next_cell() {
+        let hosting = Hosting::new();
+        hosting.thrums(cell("v", "")).await;
+        hosting.thrums(bloom("a", "still there?")).await;
+        hosting.sounded("v", 1).await;
+        hosting.thrums(json!({"chi": "cancel", "sid": "v", "bid": "bee_near"})).await;
+        hosting.thrums(cell("w", "")).await;
+        assert_eq!(said(&hosting.sounded("w", 1).await), "still there?");
+    }
+
+    #[tokio::test]
+    async fn a_stilled_cell_leaves_and_its_sid_can_be_a_cell_again() {
+        let hosting = Hosting::new();
+        hosting.thrums(cell("v", "")).await;
+        hosting.has_room(1, 1).await;
+        hosting.nest.humd_went_away();
+        hosting.has_room(0, 1).await;
+        tokio::time::sleep(Duration::from_millis(20)).await;
+        hosting.thrums(cell("v", "")).await;
+        hosting.has_room(1, 1).await;
+    }
+
+    #[tokio::test]
+    async fn a_cell_for_a_flower_the_keeper_does_not_keep_is_refused() {
+        let hosting = Hosting::new();
+        let mut tone = cell("v", "");
+        tone["modelId"] = json!("nettle");
+        assert!(hosting.thrums(tone).await);
+        assert_eq!(ended(&hosting.sounded("v", 1).await[0]), "error no-flower");
+        hosting.has_room(0, 1).await;
     }
 
     #[test]
-    fn first_opened_is_first_grown() {
-        let mut k = keeper();
-        k.hear(&bloom("a", "first"));
-        k.hear(&bloom("b", "second"));
-        assert_eq!(said(&k.hear(&cell("v", "")), "v").as_deref(), Some("first"));
-        let next = k.hear(&cell("v", "one"));
-        assert_eq!(said(&next, "a").as_deref(), Some("one"));
-        assert_eq!(said(&next, "v").as_deref(), Some("second"), "the cell that brought an answer takes up the next bloom");
-        assert_eq!(said(&k.hear(&cell("v", "two")), "b").as_deref(), Some("two"));
-    }
-
-    #[test]
-    fn two_cells_each_bring_what_their_own_bloom_grows() {
-        let mut k = keeper();
-        k.hear(&bloom("a", "for the first"));
-        k.hear(&bloom("b", "for the second"));
-        assert_eq!(said(&k.hear(&cell("v1", "")), "v1").as_deref(), Some("for the first"));
-        assert_eq!(said(&k.hear(&cell("v2", "")), "v2").as_deref(), Some("for the second"));
-        assert_eq!(said(&k.hear(&cell("v2", "second's")), "b").as_deref(), Some("second's"));
-        assert_eq!(said(&k.hear(&cell("v1", "first's")), "a").as_deref(), Some("first's"));
-    }
-
-    #[test]
-    fn a_cell_with_no_words_sets_down_its_bloom_and_takes_it_up_again() {
-        let mut k = keeper();
-        k.hear(&bloom("a", "again"));
-        k.hear(&bloom("b", "later"));
-        k.hear(&cell("v", ""));
-        assert_eq!(said(&k.hear(&cell("v", "")), "v").as_deref(), Some("again"), "it is still the oldest");
-    }
-
-    #[test]
-    fn words_from_a_cell_growing_no_bloom_break_it_off() {
-        let mut k = keeper();
-        assert_eq!(ended(&k.hear(&cell("v", "to no one")), "v").as_deref(), Some("error nothing-to-grow"));
-    }
-
-    #[test]
-    fn a_cancel_closes_a_waiting_bloom_and_one_a_cell_is_growing() {
-        let mut k = keeper();
-        k.hear(&bloom("a", "waiting"));
-        assert_eq!(ended(&k.hear(&json!({"chi": "cancel", "sid": "a"})), "a").as_deref(), Some("wilt cancel"));
-        assert!(k.hear(&cell("v", "")).is_empty(), "nothing is left to grow");
-
-        k.hear(&bloom("b", "carried"));
-        assert_eq!(ended(&k.hear(&json!({"chi": "cancel", "sid": "b"})), "b").as_deref(), Some("wilt cancel"));
-        assert_eq!(ended(&k.hear(&cell("v", "too late")), "v").as_deref(), Some("error nothing-to-grow"));
-    }
-
-    #[test]
-    fn a_cancelled_cell_grows_nothing() {
-        let mut k = keeper();
-        k.hear(&cell("v", ""));
-        assert_eq!(ended(&k.hear(&json!({"chi": "cancel", "sid": "v"})), "v").as_deref(), Some("wilt cancel"));
-        assert!(k.hear(&bloom("a", "still waiting")).is_empty());
-        assert!(k.hear(&json!({"chi": "cancel", "sid": "unknown"})).is_empty());
-    }
-
-    #[test]
-    fn a_flower_has_room_while_a_cell_waits_on_it() {
-        let mut k = keeper();
-        assert_eq!(k.headroom(), json!({"freeSlots": 0, "totalSlots": 1}));
-        k.hear(&cell("v", ""));
-        assert_eq!(k.headroom(), json!({"freeSlots": 1, "totalSlots": 1}));
-        k.hear(&bloom("a", "carried at once"));
-        assert_eq!(k.headroom(), json!({"freeSlots": 0, "totalSlots": 1}));
-        k.hear(&bloom("b", "waiting"));
-        assert_eq!(k.headroom(), json!({"freeSlots": 0, "totalSlots": 2}));
-    }
-
-    #[test]
-    fn a_bloom_from_no_bee_the_keeper_knows_waits() {
-        let mut k = keeper();
-        k.hear(&bloom("a", "waiting"));
-        let mut unnamed = bloom("b", "no one said who opened me");
-        unnamed.as_object_mut().unwrap().remove("bid");
-        assert!(k.hear(&unnamed).is_empty(), "it waits like any other");
-        let mut stranger = bloom("c", "from a bee entered nowhere here");
-        stranger["bid"] = json!("bee_unknown");
-        assert!(k.hear(&stranger).is_empty());
-        assert_eq!(k.headroom()["totalSlots"], 3);
-    }
-
-    #[test]
-    fn a_bloom_with_no_words_breaks_off() {
-        let mut k = keeper();
-        let mut empty = bloom("a", "");
-        assert_eq!(ended(&k.hear(&empty), "a").as_deref(), Some("error empty-prompt"));
-        empty["graft"] = json!([{"content": [{"kind": "text", "text": "before"}]}]);
-        assert_eq!(ended(&k.hear(&empty), "a").as_deref(), Some("error cannot-grow-on"));
-        assert_eq!(ended(&k.hear(&json!({"chi": "prompt", "sid": "x", "modelId": "rose", "text": "hi"})), "x").as_deref(), Some("error no-flower"));
-    }
-
-    #[test]
-    fn humd_going_away_takes_every_open_bloom() {
-        let mut k = keeper();
-        k.hear(&bloom("a", "lost"));
-        k.hear(&cell("v", ""));
-        k.humd_went_away();
-        assert_eq!(k.headroom(), json!({"freeSlots": 0, "totalSlots": 1}));
-        assert_eq!(ended(&k.hear(&cell("v", "an answer")), "v").as_deref(), Some("error nothing-to-grow"));
+    fn words_are_the_text_petals_or_the_text() {
+        assert_eq!(words_of(&bloom("a", "petal")), "petal");
+        assert_eq!(words_of(&cell("v", "text")), "text");
+        assert_eq!(words_of(&cell("v", "")), "");
     }
 }

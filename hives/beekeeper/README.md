@@ -11,7 +11,7 @@ A nurse grows blooms in cells. A beekeeper has none. It keeps
 **flowers**: a flower is a model the keeper claims by name, and any
 forager can open a bloom on it. Its cells come from outside, as blooms:
 a bloom opened on a flower by a bee entered under the beekeeper's own
-hive is a cell for that flower.
+hive is a cell for that flower: an open cell in the keeper's nest.
 
 ## A flower, a cell, and the cross
 
@@ -38,19 +38,23 @@ What the keeper holds to:
    opened with, and the words a bloom grows are the words its cell
    brought.
 2. First opened, first grown. Blooms wait in the order they opened,
-   cells in the order they came, and the oldest of each cross.
+   cells in the order they emptied, and the oldest of each cross.
+   Blooms of one sid grow one after another.
 3. A cell brings what its own bloom grows, and no other. Two cells
-   growing two blooms each answer their own.
+   with a bloom in each answer their own.
 4. A flower has room while a cell waits on it. The keeper claims as
-   `headroom` the cells waiting with no bloom to grow, and pulses
-   `cell-ready` as one arrives.
+   `headroom` its empty cells, of all it holds, and pulses
+   `cell-ready` as one arrives. With no cell it
+   claims no room, and humd still sends it the blooms no other nurse
+   grows.
 5. A cancel crosses. A cancelled bloom wilts with `reason: "cancel"`
    whether it was waiting or being grown, and the words its cell then
    brings break that cell's bloom off with `code: "nothing-to-grow"`.
 6. A cell that opens with no words brings nothing. The first time it
-   only waits; one that was growing a bloom sets it down at the front
-   and takes it up again, which is how a cell that lost its place finds
-   it.
+   only waits; one with a bloom in it is shown it again, which is
+   how a cell that lost its place finds it.
+7. A cell leaves by cancelling its bloom. The bloom that was in it goes
+   back to the front and crosses with the next cell.
 
 ## Which bloom is a cell
 
@@ -86,7 +90,7 @@ unfurl, `ext.beekeeper` carries the rest as it came:
 This first keeper carries words. A bloom that opened with no words
 breaks off: `empty-prompt`, or `cannot-grow-on` when it meant to grow on
 from its graft. Tools do not cross: a cell cannot reach a tendril of
-the bloom it grows. How the bloom asked to be grown (`temperature`,
+the bloom in it. How the bloom asked to be grown (`temperature`,
 `season`, `frost` and the rest) is dropped.
 
 ## A terminal as a cell
@@ -100,7 +104,7 @@ It opens a bloom with no words and waits. Each bloom that reaches the
 flower is printed with the hive and bee that opened it; the line typed
 under it is what that bloom grows, and the terminal waits for the next.
 Its sid is `beekeeper-<label>-<flower>`, so a terminal started again
-takes up the bloom it was growing.
+takes up the bloom that was in it.
 
 ## Settings
 
@@ -121,8 +125,8 @@ HUM_BEEKEEPER_FLOWERS=adil hum hive hives/beekeeper install
 |---|---|---|---|
 | stateless | lean | `beekeeper` | tools, sampling, everything but words |
 
-The nurse speaks `hello`, `prompt`, `cancel`, `unfurl`, `wilt`, `error`
-and `pulse`.
+The nurse is hosted by [`hum-nest`](../../hum-nest), and speaks what
+every nurse it hosts does.
 
 ## What it does not do yet
 
@@ -132,6 +136,8 @@ and `pulse`.
   brings reaches no one.
 - A bloom waits as long as it takes. A forager with little patience
   cancels first, and the keeper has no say in that.
+- A cell whose bee disconnected without cancelling is still fed the
+  next bloom, which waits on it.
 - Blooms and cells are kept in memory: the keeper starting again, or
   humd going away, loses the ones open.
 
@@ -141,6 +147,9 @@ and `pulse`.
 cargo test
 ```
 
-`src/keeper.rs` holds the keeper whole, with no thrum, and its tests.
+`src/keeper.rs` holds the keeper, which says which bloom is a cell and
+carries a cell's blooms to and from the nest, with its tests. The line
+of waiting blooms, the cross and the headroom are the nest's, tested in
+`hum-nest/src/cells.rs`.
 `tests/cross.rs` runs a humd, the keeper as its own process, a bee of
 another hive opening blooms, and a bee of this hive as its cell.

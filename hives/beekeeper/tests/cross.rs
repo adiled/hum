@@ -100,3 +100,26 @@ async fn a_terminal_is_a_cell_for_a_flower() {
     assert_eq!(grown.ended(), "wilt stop", "{grown:?}");
     assert_eq!(grown.said, "whoever sits here");
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_bloom_whose_cell_left_is_grown_by_the_next_cell() {
+    let k = Keeper::keeping("sage").await;
+    let mut asks = Forager::link(OTHER, "asks-sage").await;
+    asks.breathed(&k.flower).await;
+    let mut first = Forager::link(beekeeper::HIVE, "first-sage").await;
+    first.open("first-sage", &k.flower, "");
+    asks.open("ask-sage", &k.flower, "still there?");
+    assert_eq!(first.bloom("first-sage").await.said, "still there?");
+
+    first.open("first-sage", &k.flower, "");
+    assert_eq!(first.bloom("first-sage").await.said, "still there?", "a cell that opens with no words is shown its bloom again");
+    first.send(json!({"chi": "cancel", "sid": "first-sage"}));
+
+    let mut second = Forager::link(beekeeper::HIVE, "second-sage").await;
+    second.open("second-sage", &k.flower, "");
+    assert_eq!(second.bloom("second-sage").await.said, "still there?");
+    second.open("second-sage", &k.flower, "here");
+    let grown = asks.bloom("ask-sage").await;
+    assert_eq!(grown.ended(), "wilt stop", "{grown:?}");
+    assert_eq!(grown.said, "here");
+}

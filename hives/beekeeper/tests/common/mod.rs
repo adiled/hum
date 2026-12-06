@@ -81,7 +81,7 @@ impl Keeper {
             .spawn()
             .unwrap();
         let since = Instant::now();
-        while !std::fs::read_to_string(&log).unwrap_or_default().contains("beekeeper.nestled") {
+        while !std::fs::read_to_string(&log).unwrap_or_default().contains("nurse.nestled") {
             assert!(since.elapsed() < WAIT, "the keeper did not nestle:\n{}", std::fs::read_to_string(&log).unwrap_or_default());
             tokio::time::sleep(Duration::from_millis(25)).await;
         }
