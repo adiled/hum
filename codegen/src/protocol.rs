@@ -611,7 +611,8 @@ mod tests {
         assert!(c.contains("{\"signedAt\", THRUM_FIELD_INT, false},"));
         assert!(c.contains("{\"chi\", THRUM_FIELD_STRING, false},"));
         assert!(c.contains("{\"ext\", THRUM_FIELD_OBJECT, true},"));
-        assert!(c.contains("{\"cancel\", NULL, 0},"));
+        assert!(c.contains("{\"cleanup\", NULL, 0},"));
+        assert!(c.contains("{\"cancel\", THRUM_FIELDS_CANCEL_BODY, 1},"));
         assert!(c.contains("{\"hello\", THRUM_FIELDS_HELLO_BODY, "));
         let views = spec.types.iter().filter(|t| names_body_view(&t.name)).count();
         assert!(c.contains(&format!("#define THRUM_VIEW_COUNT {views}\n")));
