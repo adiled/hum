@@ -467,6 +467,7 @@ where
     if let Err(e) = comb.save(&cfg.comb_path) {
         warn!(err = %e, "comb.save.failed");
     }
+    thrum.clear_sink();
     info!("humd.exit");
     Ok(())
 }

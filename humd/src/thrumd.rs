@@ -61,6 +61,10 @@ impl Thrum {
         *self.inner.sink.write() = Some(sink);
     }
 
+    pub fn clear_sink(&self) {
+        *self.inner.sink.write() = None;
+    }
+
     pub fn sustain_every_tone_in(&self, log: Arc<thehum::TheHum>) {
         *self.inner.log.write() = Some(log);
     }

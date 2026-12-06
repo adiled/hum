@@ -239,12 +239,15 @@ impl Humd {
                 if !keyed {
                     cfg.humd_key = None;
                 }
-                let _ = humd::run(cfg, async {
+                if let Err(e) = humd::run(cfg, async {
                     let _ = rx.await;
                 })
-                .await;
+                .await
+                {
+                    eprintln!("humd stopped: {e:#}");
+                }
             });
-            rt.shutdown_background();
+            rt.shutdown_timeout(Duration::from_secs(10));
         });
         let since = Instant::now();
         while std::os::unix::net::UnixStream::connect(&sock).is_err() {
