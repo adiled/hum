@@ -81,7 +81,7 @@ carries over.
 |---|---|
 | **forager** | the bee that prompts. It brings the outside world into the thrum, an HTTP / gRPC / SMS / stdio surface, and opens blooms. A tendril for a tool it put on its prompt reaches back to it. |
 | **nurse** | grows blooms in its cells. It claims the models it serves and its headroom, takes `chi:"prompt"` and answers with `chi:"unfurl"`s and a `chi:"wilt"`, reaching tendrils for its cells. All inference is nursing, and what it makes is words. |
-| **builder** | changes the world. It works the host it is on, running what a bloom composes there: a shell (`bash`) today, anything executable in time. A bloom says where it builds with its `cwd`, `hum://<humdid>/<path>` (`hum:///<path>` for its forager's own humd), and with no path the shell starts in the home directory of that host. With no `cwd` it builds at its forager's humd's home if the forager `builds`, and nowhere otherwise. |
+| **builder** | changes the world. It works the host it is on, running what a bloom composes there: a shell (`bash`) today, anything executable in time. A bloom says where it builds with its `cwd`, `hum://<humdid>/<path>` (`hum:///<path>` for the bee's own humd), and with no path the shell starts in the home directory of that host. With no `cwd` it builds at its forager's humd's home if the forager `builds`, and nowhere otherwise. |
 | **attendant** | serves the tools it offers, fixed and named, and runs nothing else, whether they read the world or change it. The scents of the models it names are among them. The line with a builder is who writes what runs: on a builder the bloom does, on an attendant the attendant does. |
 
 ## humd

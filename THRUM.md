@@ -228,7 +228,7 @@ open a bloom: its petals, the blooms before it, and how it should grow
 | field | type | meaning |
 |---|---|---|
 | `modelId` | `string?` | the model to grow it; any nurse with room, growing with a model of its own, when absent |
-| `cwd` | `string?` | where the bloom builds: hum://<humdid>/<path> |
+| `cwd` | `string?` | where the bloom builds: hum://<humdid>/<path>, or hum:///<path> on the bee's own humd |
 | `systemPrompt` | `string?` | the words the cell is given before the bloom's |
 | `text` | `string?` | the words, when the bloom is only words |
 | `content` | `[petal]?` | the petals the bloom opens with |
@@ -986,11 +986,13 @@ A prompt's `cwd` says where its bloom builds: `hum://<humdid>/<path>`,
 the builder on that humd, its shell starting in `<path>`. The host may be
 a full hid, a short one, or an alias from the forager's humd's
 `peers.json`; the forager's humd resolves it to a full hid before the
-prompt goes anywhere.
+prompt goes to a peer. A nurse is handed a place on the humd it is
+nestled on as `hum:///<path>`, so it knows the place is its own.
 
 - `hum://<humdid>` with no path starts in the home directory of that
   host.
-- `hum:///<path>`, with no host, is the forager's own humd.
+- `hum:///<path>`, with no host, is the bee's own humd: the forager's
+  when a forager says it, the nurse's when humd hands it on.
 - No `cwd` builds in the home directory of the forager's own humd, but
   only when the forager's hello says `builds: true`. Otherwise the bloom
   builds nowhere, and its `bash` reaches are answered as unserved.

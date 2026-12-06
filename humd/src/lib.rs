@@ -620,6 +620,13 @@ impl BuildSite {
         let host = self.humd.map(|h| h.to_hex()).unwrap_or_default();
         format!("hum://{host}/{}", self.path)
     }
+
+    fn uri_from(&self, here: Option<ensemble::Hid>) -> String {
+        match self.humd {
+            Some(humd) if Some(humd) != here => self.uri(),
+            _ => format!("hum:///{}", self.path),
+        }
+    }
 }
 
 enum Unserved {
@@ -1988,6 +1995,10 @@ impl ToneSink for HumdSink {
                         && let Some(sp) = system_prompt.as_ref()
                     {
                         obj.insert("systemPrompt".into(), Value::String(sp.clone()));
+                    }
+                    if let Some(site) = &site {
+                        let here = self.ensemble.as_ref().map(|e| e.me());
+                        obj.insert("cwd".into(), Value::String(site.uri_from(here)));
                     }
                     let tools = self.bloom_tools(client_id, site.is_some(), obj.get("tools"));
                     if tools.is_empty() {

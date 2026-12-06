@@ -111,7 +111,7 @@ CARRIES ensemble
 FIELD modelId string?
 DOC the model to grow it; any nurse with room, growing with a model of its own, when absent
 FIELD cwd string?
-DOC where the bloom builds: hum://<humdid>/<path>
+DOC where the bloom builds: hum://<humdid>/<path>, or hum:///<path> on the bee's own humd
 FIELD systemPrompt string?
 DOC the words the cell is given before the bloom's
 FIELD text string?
