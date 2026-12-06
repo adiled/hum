@@ -1,7 +1,3 @@
-//! `beekeeper` keeps the flowers; `beekeeper cell [flower]` makes this
-//! terminal a cell for one. `--as <label>` names the bee, so two cells
-//! can be two bees.
-
 use anyhow::{bail, Result};
 
 #[tokio::main]

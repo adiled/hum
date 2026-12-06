@@ -1,13 +1,3 @@
-//! A terminal as a cell: the plainest way to grow a flower's blooms.
-//!
-//! It opens a bloom on the flower with no words and waits. What that
-//! bloom grows is the oldest bloom waiting there, printed as it came. A
-//! line typed here opens the next bloom on the same sid, which brings
-//! the line to the bloom being grown and waits for the one after.
-//! Anything else that opens blooms as a bee of this hive is a cell the
-//! same way; nothing here is particular to a terminal but the reading
-//! and the printing.
-
 use std::time::Duration;
 
 use anyhow::Result;
@@ -16,15 +6,15 @@ use serde_json::{json, Value};
 use thrum_core::Role;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 
-use crate::keeper::NOTHING_CARRIED;
+use crate::keeper::NOTHING_TO_GROW;
 use crate::{HIVE, SOURCE, VERSION};
 
-const AGAIN: Duration = Duration::from_secs(2);
+const RETRY_AFTER: Duration = Duration::from_secs(2);
 
-enum Left {
-    Carrying { words: String, beside: Value },
-    Empty { code: String, message: String },
-    Astray,
+enum Grew {
+    Bloom { words: String, beside: Value },
+    Nothing { code: String, message: String },
+    Lost,
 }
 
 fn open(sid: &str, flower: &str, words: &str) -> Value {
@@ -35,7 +25,7 @@ fn open(sid: &str, flower: &str, words: &str) -> Value {
     tone
 }
 
-async fn leave(bee: &mut Bee, sid: &str) -> Left {
+async fn next_bloom(bee: &mut Bee, sid: &str) -> Grew {
     let mut words = String::new();
     let mut beside = Value::Null;
     loop {
@@ -47,17 +37,17 @@ async fn leave(bee: &mut Bee, sid: &str) -> Left {
                         beside = b.clone();
                     }
                 }
-                Some("wilt") if tone["reason"] == "stop" => return Left::Carrying { words, beside },
-                Some("wilt") => return Left::Astray,
+                Some("wilt") if tone["reason"] == "stop" => return Grew::Bloom { words, beside },
+                Some("wilt") => return Grew::Lost,
                 Some("error") => {
-                    return Left::Empty {
+                    return Grew::Nothing {
                         code: tone["code"].as_str().unwrap_or("").to_string(),
                         message: tone["message"].as_str().unwrap_or("").to_string(),
                     };
                 }
                 _ => {}
             },
-            Some(Event::Astray) => return Left::Astray,
+            Some(Event::Astray) => return Grew::Lost,
             Some(Event::Refused(why)) => {
                 eprintln!("humd refused the bee: {why}");
                 std::process::exit(3);
@@ -97,9 +87,9 @@ pub async fn cell(label: &str, flower: &str) -> Result<()> {
     loop {
         bee.send(open(&sid, flower, &words));
         words.clear();
-        match leave(&mut bee, &sid).await {
-            Left::Carrying { words: carried, beside } => {
-                out.write_all(show(&carried, &beside).as_bytes()).await?;
+        match next_bloom(&mut bee, &sid).await {
+            Grew::Bloom { words: asked, beside } => {
+                out.write_all(show(&asked, &beside).as_bytes()).await?;
                 while words.trim().is_empty() {
                     out.write_all(b"> ").await?;
                     out.flush().await?;
@@ -109,14 +99,14 @@ pub async fn cell(label: &str, flower: &str) -> Result<()> {
                     }
                 }
             }
-            Left::Empty { code, message } if code == NOTHING_CARRIED => {
+            Grew::Nothing { code, message } if code == NOTHING_TO_GROW => {
                 out.write_all(format!("\n── that bloom closed before these words reached it ({message})\n").as_bytes()).await?;
             }
-            Left::Empty { code, message } => {
+            Grew::Nothing { code, message } => {
                 out.write_all(format!("\n── {code}: {message}; waiting again\n").as_bytes()).await?;
-                tokio::time::sleep(AGAIN).await;
+                tokio::time::sleep(RETRY_AFTER).await;
             }
-            Left::Astray => tokio::time::sleep(AGAIN).await,
+            Grew::Lost => tokio::time::sleep(RETRY_AFTER).await,
         }
     }
 }

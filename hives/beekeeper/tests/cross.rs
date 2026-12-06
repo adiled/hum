@@ -1,7 +1,3 @@
-//! The hive whole: a humd, the keeper as its own process, a bee of
-//! another hive opening blooms on the flower, and a bee of this hive
-//! growing them as a cell.
-
 mod common;
 
 use common::*;
@@ -53,7 +49,7 @@ async fn a_cancel_closes_the_bloom_a_cell_was_growing() {
     assert_eq!(asks.bloom("ask-thyme").await.ended(), "wilt cancel");
 
     cell.open("cell-thyme", &k.flower, "too late");
-    assert_eq!(cell.bloom("cell-thyme").await.ended(), "error nothing-carried");
+    assert_eq!(cell.bloom("cell-thyme").await.ended(), "error nothing-to-grow");
 }
 
 #[tokio::test(flavor = "multi_thread")]

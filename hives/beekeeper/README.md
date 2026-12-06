@@ -46,7 +46,7 @@ What the keeper holds to:
    `cell-ready` as one arrives.
 5. A cancel crosses. A cancelled bloom wilts with `reason: "cancel"`
    whether it was waiting or being grown, and the words its cell then
-   brings break that cell's bloom off with `code: "nothing-carried"`.
+   brings break that cell's bloom off with `code: "nothing-to-grow"`.
 6. A cell that opens with no words brings nothing. The first time it
    only waits; one that was growing a bloom sets it down at the front
    and takes it up again, which is how a cell that lost its place finds

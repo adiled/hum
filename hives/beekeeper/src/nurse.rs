@@ -1,7 +1,3 @@
-//! The keeper as a nurse on the thrum: what humd sounds goes to the
-//! [`Keeper`], what the keeper gives back is sounded, and the room its
-//! flowers have is claimed each time it changes.
-
 use anyhow::Result;
 use hum_thrum::{Bee, Event, Options};
 use serde_json::{json, Value};
@@ -22,15 +18,13 @@ fn hello(keeper: &Keeper) -> Value {
     })
 }
 
-/// A cell waiting is ready to grow; one that left, or a bloom
-/// that came to wait, is room gone.
 fn claim(bee: &Bee, keeper: &Keeper, claimed: &mut Value) {
     let now = keeper.headroom();
     if now == *claimed {
         return;
     }
-    let grew = now["freeSlots"].as_u64() > claimed["freeSlots"].as_u64();
-    bee.send(json!({ "chi": "pulse", "kind": if grew { "cell-ready" } else { "cell-idle" }, "headroom": now }));
+    let room_grew = now["freeSlots"].as_u64() > claimed["freeSlots"].as_u64();
+    bee.send(json!({ "chi": "pulse", "kind": if room_grew { "cell-ready" } else { "cell-idle" }, "headroom": now }));
     *claimed = now;
 }
 
@@ -51,7 +45,7 @@ pub async fn keep(label: &str, flowers: Vec<String>) -> Result<()> {
             }
             Some(Event::Astray) => {
                 warn!("beekeeper.astray: humd went away, and every open bloom with it");
-                keeper.astray();
+                keeper.humd_went_away();
                 claim(&bee, &keeper, &mut claimed);
             }
             Some(Event::Advisory(a)) => info!(code = %a.code, "beekeeper.advisory"),

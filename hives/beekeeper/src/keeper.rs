@@ -1,29 +1,11 @@
-//! What a beekeeper keeps: its flowers, the blooms waiting on each, the
-//! cells waiting on each, and the bloom each cell is growing.
-//!
-//! A keeper has no cells of its own. They come to it as blooms: a bloom
-//! opened on a flower by a bee of the keeper's own hive is a cell, and a
-//! bloom opened by any other bee waits for one. humd says which bee
-//! sounded each tone, its `bid`, and the keeper is given a way to ask
-//! which hive a bee was entered under.
-//!
-//! A cell crosses with the oldest waiting bloom: the cell's bloom grows
-//! the words the waiting one opened with, and the next bloom on the
-//! cell's sid brings the words the waiting one grows. The keeper adds no
-//! words of its own to either.
-//!
-//! This is the whole of it, with no thrum and no clock: [`Keeper::hear`]
-//! takes a tone and gives back the tones to sound.
-
 use std::collections::{HashMap, VecDeque};
 
 use serde_json::{json, Map, Value};
 use thrum_core::PetalKind;
 
-/// A cell brought words while it was growing no bloom.
-pub const NOTHING_CARRIED: &str = "nothing-carried";
+pub const NOTHING_TO_GROW: &str = "nothing-to-grow";
 
-struct Waiting {
+struct OpenBloom {
     sid: String,
     flower: String,
     tone: Value,
@@ -31,11 +13,10 @@ struct Waiting {
 
 #[derive(Default)]
 struct Bed {
-    waiting: VecDeque<Waiting>,
+    waiting: VecDeque<OpenBloom>,
     cells: VecDeque<String>,
 }
 
-/// The hive a bee was entered under, by its hid.
 pub type HiveOf = Box<dyn Fn(&str) -> Option<String> + Send>;
 
 pub struct Keeper {
@@ -43,19 +24,18 @@ pub struct Keeper {
     hive_of: HiveOf,
     flowers: Vec<String>,
     beds: HashMap<String, Bed>,
-    carried: HashMap<String, Waiting>,
+    growing: HashMap<String, OpenBloom>,
 }
 
 impl Keeper {
     pub fn new(hive: impl Into<String>, flowers: Vec<String>, hive_of: HiveOf) -> Keeper {
-        Keeper { hive: hive.into(), hive_of, flowers, beds: HashMap::new(), carried: HashMap::new() }
+        Keeper { hive: hive.into(), hive_of, flowers, beds: HashMap::new(), growing: HashMap::new() }
     }
 
     pub fn flowers(&self) -> &[String] {
         &self.flowers
     }
 
-    /// What a tone from humd does here, as the tones to sound back.
     pub fn hear(&mut self, tone: &Value) -> Vec<Value> {
         let Some(sid) = tone.get("sid").and_then(Value::as_str).filter(|s| !s.is_empty()) else {
             return Vec::new();
@@ -67,17 +47,15 @@ impl Keeper {
         }
     }
 
-    /// humd went away, and every open bloom with it.
-    pub fn astray(&mut self) {
+    pub fn humd_went_away(&mut self) {
         self.beds.clear();
-        self.carried.clear();
+        self.growing.clear();
     }
 
-    /// A flower has room while a cell waits on it with no bloom to grow.
     pub fn headroom(&self) -> Value {
-        let free: usize = self.beds.values().map(|b| b.cells.len().saturating_sub(b.waiting.len())).sum();
-        let held: usize = self.beds.values().map(|b| b.waiting.len()).sum::<usize>() + self.carried.len();
-        json!({ "freeSlots": free, "totalSlots": (free + held).max(1) })
+        let cells_with_nothing_to_grow: usize = self.beds.values().map(|b| b.cells.len().saturating_sub(b.waiting.len())).sum();
+        let blooms_open: usize = self.beds.values().map(|b| b.waiting.len()).sum::<usize>() + self.growing.len();
+        json!({ "freeSlots": cells_with_nothing_to_grow, "totalSlots": (cells_with_nothing_to_grow + blooms_open).max(1) })
     }
 
     fn opened(&mut self, sid: &str, tone: &Value) -> Vec<Value> {
@@ -85,10 +63,10 @@ impl Keeper {
             return vec![broke(sid, "no-flower", "this keeper keeps no such flower")];
         };
         let words = words_of(tone);
-        let mut out = if self.is_ours(tone) {
-            self.cell(sid, &flower, &words)
+        let mut out = if self.opened_by_own_hive(tone) {
+            self.cell_opened(sid, &flower, &words)
         } else {
-            self.wait(sid, &flower, &words, tone)
+            self.bloom_waits(sid, &flower, &words, tone)
         };
         let beds: Vec<String> = self.beds.keys().cloned().collect();
         for flower in beds {
@@ -97,15 +75,15 @@ impl Keeper {
         out
     }
 
-    fn cell(&mut self, sid: &str, flower: &str, words: &str) -> Vec<Value> {
+    fn cell_opened(&mut self, sid: &str, flower: &str, words: &str) -> Vec<Value> {
         let mut out = Vec::new();
-        match self.carried.remove(sid) {
+        match self.growing.remove(sid) {
             Some(bloom) if words.is_empty() => {
                 self.beds.entry(bloom.flower.clone()).or_default().waiting.push_front(bloom);
             }
             Some(bloom) => out.extend(grown(&bloom.sid, words, None)),
             None if !words.is_empty() => {
-                return vec![broke(sid, NOTHING_CARRIED, "these words grow no bloom: this cell is growing none")];
+                return vec![broke(sid, NOTHING_TO_GROW, "these words grow no bloom: this cell is growing none")];
             }
             None => {}
         }
@@ -116,7 +94,7 @@ impl Keeper {
         out
     }
 
-    fn wait(&mut self, sid: &str, flower: &str, words: &str, tone: &Value) -> Vec<Value> {
+    fn bloom_waits(&mut self, sid: &str, flower: &str, words: &str, tone: &Value) -> Vec<Value> {
         if words.is_empty() {
             let grafted = tone.get("graft").and_then(Value::as_array).is_some_and(|g| !g.is_empty());
             return vec![if grafted {
@@ -125,7 +103,7 @@ impl Keeper {
                 broke(sid, "empty-prompt", "the bloom opened with no words")
             }];
         }
-        let bloom = Waiting { sid: sid.to_string(), flower: flower.to_string(), tone: tone.clone() };
+        let bloom = OpenBloom { sid: sid.to_string(), flower: flower.to_string(), tone: tone.clone() };
         let bed = self.beds.entry(flower.to_string()).or_default();
         match bed.waiting.iter_mut().find(|w| w.sid == sid) {
             Some(already) => *already = bloom,
@@ -134,8 +112,6 @@ impl Keeper {
         Vec::new()
     }
 
-    /// First opened, first grown: the oldest cell takes up the
-    /// oldest waiting bloom, while there is one of each.
     fn cross(&mut self, flower: &str, out: &mut Vec<Value>) {
         loop {
             let Some(bed) = self.beds.get_mut(flower) else { return };
@@ -143,9 +119,9 @@ impl Keeper {
                 return;
             }
             let (Some(cell), Some(bloom)) = (bed.cells.pop_front(), bed.waiting.pop_front()) else { return };
-            let carrying = json!({ self.hive.clone(): self.carrying(&bloom) });
-            out.extend(grown(&cell, &words_of(&bloom.tone), Some(carrying)));
-            self.carried.insert(cell, bloom);
+            let beside = json!({ self.hive.clone(): self.beside_the_words(&bloom) });
+            out.extend(grown(&cell, &words_of(&bloom.tone), Some(beside)));
+            self.growing.insert(cell, bloom);
         }
     }
 
@@ -157,9 +133,9 @@ impl Keeper {
             bed.cells.retain(|v| v != sid);
             gone |= bed.waiting.len() + bed.cells.len() != before;
         }
-        let before = self.carried.len();
-        self.carried.retain(|_, bloom| bloom.sid != sid);
-        gone |= self.carried.len() != before;
+        let before = self.growing.len();
+        self.growing.retain(|_, bloom| bloom.sid != sid);
+        gone |= self.growing.len() != before;
         if gone { vec![wilted(sid, "cancel")] } else { Vec::new() }
     }
 
@@ -170,24 +146,19 @@ impl Keeper {
         }
     }
 
-    /// humd says which bee opened a bloom. One entered under this
-    /// keeper's own hive is a cell.
-    fn is_ours(&self, tone: &Value) -> bool {
-        self.opener_hive(tone).as_deref() == Some(self.hive.as_str())
+    fn opened_by_own_hive(&self, tone: &Value) -> bool {
+        self.hive_of_opener(tone).as_deref() == Some(self.hive.as_str())
     }
 
-    fn opener_hive(&self, tone: &Value) -> Option<String> {
+    fn hive_of_opener(&self, tone: &Value) -> Option<String> {
         (self.hive_of)(tone.get("bid").and_then(Value::as_str)?)
     }
 
-    /// What a cell carries beside the words: the bloom's sid and flower,
-    /// the bee that opened it and its hive where known, the words it was
-    /// given first, and the blooms before it.
-    fn carrying(&self, bloom: &Waiting) -> Value {
+    fn beside_the_words(&self, bloom: &OpenBloom) -> Value {
         let mut c = Map::new();
         c.insert("sid".into(), json!(bloom.sid));
         c.insert("flower".into(), json!(bloom.flower));
-        if let Some(hive) = self.opener_hive(&bloom.tone) {
+        if let Some(hive) = self.hive_of_opener(&bloom.tone) {
             c.insert("hive".into(), json!(hive));
         }
         for key in ["bid", "systemPrompt", "graft"] {
@@ -199,7 +170,6 @@ impl Keeper {
     }
 }
 
-/// The words a bloom opened with: its text petals, or its `text`.
 pub fn words_of(tone: &Value) -> String {
     let petals: Vec<&str> = tone
         .get("content")
@@ -353,7 +323,7 @@ mod tests {
     #[test]
     fn words_from_a_cell_growing_no_bloom_break_it_off() {
         let mut k = keeper();
-        assert_eq!(ended(&k.hear(&cell("v", "to no one")), "v").as_deref(), Some("error nothing-carried"));
+        assert_eq!(ended(&k.hear(&cell("v", "to no one")), "v").as_deref(), Some("error nothing-to-grow"));
     }
 
     #[test]
@@ -365,7 +335,7 @@ mod tests {
 
         k.hear(&bloom("b", "carried"));
         assert_eq!(ended(&k.hear(&json!({"chi": "cancel", "sid": "b"})), "b").as_deref(), Some("wilt cancel"));
-        assert_eq!(ended(&k.hear(&cell("v", "too late")), "v").as_deref(), Some("error nothing-carried"));
+        assert_eq!(ended(&k.hear(&cell("v", "too late")), "v").as_deref(), Some("error nothing-to-grow"));
     }
 
     #[test]
@@ -417,8 +387,8 @@ mod tests {
         let mut k = keeper();
         k.hear(&bloom("a", "lost"));
         k.hear(&cell("v", ""));
-        k.astray();
+        k.humd_went_away();
         assert_eq!(k.headroom(), json!({"freeSlots": 0, "totalSlots": 1}));
-        assert_eq!(ended(&k.hear(&cell("v", "an answer")), "v").as_deref(), Some("error nothing-carried"));
+        assert_eq!(ended(&k.hear(&cell("v", "an answer")), "v").as_deref(), Some("error nothing-to-grow"));
     }
 }
