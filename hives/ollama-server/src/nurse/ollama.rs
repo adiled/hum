@@ -275,7 +275,7 @@ impl Nurse for OllamaNurse {
     async fn raise(&self, egg: Egg) -> Result<Cell> {
         let model = if egg.model_id.is_empty() { self.default_model.clone() } else { egg.model_id.clone() };
         info!(model = %model, "ollama-nurse.raise");
-        let grower = Grower { client: self.client.clone(), url: self.url.clone(), model, ctx: self.default_ctx };
+        let grower = Grower { client: self.client.clone(), url: self.url.clone(), model: model.clone(), ctx: self.default_ctx };
 
         let (tx_feed, mut rx_feed) = mpsc::channel::<Value>(64);
         let (tx_mmm, rx_mmm) = mpsc::channel::<Value>(256);
@@ -310,6 +310,8 @@ impl Nurse for OllamaNurse {
 
         Ok(Cell {
             mark: None,
+            model,
+            open: false,
             feed: tx_feed,
             mmm: Arc::new(Mutex::new(rx_mmm)),
             emerged: rx_exit,

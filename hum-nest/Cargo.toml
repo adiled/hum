@@ -3,7 +3,7 @@ name = "hum-nest"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "hum's hive-side kernel for a nurse: the nurse contract (Nurse/Egg/Cell), process supervision (lifecycle/metrics/limits), the MCP its cells reach tools through, and the serve_nurse wire loop."
+description = "hum's library for a nurse: the contract (Nurse, Egg, Cell), the nest that holds its cells and the blooms waiting for one, what belongs to a cell that is a process (bounds, tending, vitals), the MCP its cells reach tools through, and serve_nurse, which runs a nest on a thrum link."
 
 [dependencies]
 hum-paths = { path = "../hum-paths" }

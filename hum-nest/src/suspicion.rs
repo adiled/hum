@@ -1,7 +1,35 @@
 use std::sync::OnceLock;
 
-use crate::{Classifier, Suspicion};
 use regex::RegexSet;
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Suspicion {
+    None,
+    Soft,
+    Heavy,
+    Critical,
+}
+
+impl Suspicion {
+    pub fn flagged(self) -> bool {
+        !matches!(self, Suspicion::None)
+    }
+}
+
+pub trait Classifier: Send + Sync {
+    fn classify(&self, text: &str) -> Suspicion;
+}
+
+#[derive(Debug, Default, Clone, Copy)]
+pub struct NoopClassifier;
+
+impl Classifier for NoopClassifier {
+    fn classify(&self, _text: &str) -> Suspicion {
+        Suspicion::None
+    }
+}
 
 const CONTEXT_LOSS_EXPLICIT: &[&str] = &[
     r"(?i)\bi don'?t (have|see|recall|remember) (any )?(previous|prior|earlier|context|history|conversation)",

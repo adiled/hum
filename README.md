@@ -21,7 +21,7 @@ it is all composed of biodiverse primitives, not an outcome of conventional ling
 - **bee** a participant, anything that lands on a humd and says hello; it is its own key, and is understood through its hive
 - **nestler** a bee mid-handshake, awaiting the breath that accepts its hello
 - **nestled** a nestler once registered on a humd
-- **nest** the cells a hive hosts and the limits it keeps them under; a hive turns it on with hum-nest, and humd itself hosts none
+- **nest** the cells a hive hosts, the blooms waiting for one, and the limits it keeps; a hive turns it on with hum-nest, and humd itself hosts none
 - **thrum** the hum-native vibration protocol, carrying tones across a range of `chi`
 - **petal** one unit of content, be it text, image, a tool call or its result
 - **bloom** one turn of conversation, opened by a prompt and closed when it wilts

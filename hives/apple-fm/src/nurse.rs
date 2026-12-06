@@ -56,6 +56,7 @@ impl Nurse for AppleFm {
     async fn raise(&self, egg: Egg) -> Result<Cell> {
         info!(sid = %egg.sid, model = %egg.model_id, "apple-fm.raise");
         let bridge = self.bridge.clone();
+        let model = egg.model_id.clone();
         let (tx_feed, mut rx_feed) = mpsc::channel::<Value>(64);
         let (tx_mmm, rx_mmm) = mpsc::channel::<Value>(256);
         let (tx_exit, rx_exit) = oneshot::channel::<i32>();
@@ -98,6 +99,8 @@ impl Nurse for AppleFm {
 
         Ok(Cell {
             mark: None,
+            model,
+            open: false,
             feed: tx_feed,
             mmm: Arc::new(Mutex::new(rx_mmm)),
             emerged: rx_exit,

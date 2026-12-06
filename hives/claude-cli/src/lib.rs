@@ -114,7 +114,7 @@ pub const SESSION_NS: Uuid = Uuid::from_bytes([
     0x68, 0x75, 0x6d, 0x2d, 0x73, 0x65, 0x73, 0x73, 0x69, 0x6f, 0x6e, 0x2d, 0x6e, 0x73, 0x00, 0x01,
 ]);
 
-fn refused(code: &str, message: &str) -> Cell {
+fn refused(model: &str, code: &str, message: &str) -> Cell {
     let (feed, mut fed) = mpsc::channel::<Value>(1);
     tokio::spawn(async move { while fed.recv().await.is_some() {} });
     let (tx_evt, rx_evt) = mpsc::channel::<Value>(1);
@@ -123,6 +123,8 @@ fn refused(code: &str, message: &str) -> Cell {
     let _ = exit.send(0);
     Cell {
         mark: None,
+        model: model.to_owned(),
+        open: false,
         feed,
         mmm: std::sync::Arc::new(Mutex::new(rx_evt)),
         emerged,
@@ -280,7 +282,7 @@ impl Nurse for ClaudeCliNurse {
         let worded = spec.prompt.content.as_ref().is_some_and(|c| !c.is_empty())
             || spec.prompt.text.as_ref().is_some_and(|t| !t.is_empty());
         if !worded && !grows_on_from(&spec.prompt) {
-            return Ok(refused("cannot-grow-on", "claude grows on only from tool results, and this graft does not end in them"));
+            return Ok(refused(&spec.model_id, "cannot-grow-on", "claude grows on only from tool results, and this graft does not end in them"));
         }
         let derived = session_of(&spec.sid);
         let cwd = std::fs::canonicalize(&spec.cwd).unwrap_or_else(|_| spec.cwd.clone().into());
@@ -389,12 +391,14 @@ impl Nurse for ClaudeCliNurse {
             }
         });
 
-        let (rx_exit, cancel) = hum_nest::lifecycle::tend(child);
+        let (rx_exit, cancel) = hum_nest::process::tend(child);
 
         trace!(target: "claude-cli", "spawned pid={:?}", pid);
 
         Ok(Cell {
             mark: pid,
+            model: spec.model_id.clone(),
+            open: false,
             feed: tx_in,
             mmm: std::sync::Arc::new(Mutex::new(rx_evt)),
             emerged: rx_exit,

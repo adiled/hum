@@ -230,6 +230,8 @@ impl Nurse for ClaudeReplNurse {
 
         Ok(Cell {
             mark: pid,
+            model: spec.model_id.clone(),
+            open: false,
             feed: tx_in,
             mmm: std::sync::Arc::new(Mutex::new(rx_evt)),
             emerged: rx_exit,
@@ -267,7 +269,7 @@ mod tests {
         std::fs::set_permissions(&cli, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
         unsafe { std::env::set_var("CLAUDE_CLI_PATH", &cli) };
         let mut egg = Egg::new(hum_identity::HumId::mint(), "claude-haiku-4-5", std::env::temp_dir().to_string_lossy());
-        egg.bounds = hum_nest::limits::Bounds { rss_bytes: Some(1 << 30), fd_count: Some(64), ..Default::default() };
+        egg.bounds = hum_nest::process::Bounds { rss_bytes: Some(1 << 30), fd_count: Some(64), ..Default::default() };
         let cell = ClaudeReplNurse.raise(egg).await.expect("raise");
         let pid = cell.mark.expect("pid");
         let limits = std::fs::read_to_string(format!("/proc/{pid}/limits")).unwrap();

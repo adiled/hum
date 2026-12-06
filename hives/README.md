@@ -91,7 +91,7 @@ Give the client your role and your hello's own fields. It adds `chi`, `rid`, `hi
 | `models` | a nurse: the model ids it grows; an attendant: the models it distils a `scent` by |
 | `tools` | an attendant: the tool defs it serves, each `{name, description, inputSchema}`; humd ignores them from any other role |
 | `builds` | a forager: its blooms build where it is, so a prompt of its with no `cwd` builds at its humd's home |
-| `headroom` | a nurse: `{freeSlots, totalSlots}`, how many more cells it can take and how many it holds at most |
+| `headroom` | a nurse: `{freeSlots, totalSlots}`, how many more blooms it has a cell for, and its open cells with the most it may raise |
 | `propensity` | `{statefulness, richness, wire}` (above) |
 | `chis` | the chi values you speak; humd sends a bee that lists them only those among the tones it fans out to a sigil, and a bee that lists none every one |
 | `version`, `protoVersion` | your release, and the `THRUM_VERSION` the client speaks, which it sets |
@@ -110,15 +110,25 @@ Once the hello is accepted you are nestled. A change to your hello, new models o
 
 ### 2b. Host cells, if you do
 
-A Rust nurse that runs its own model processes (cells) uses `hum_nest::serve_nurse`, and its nest's limits are your hive's to set, in the `nest` section of `$XDG_CONFIG_HOME/hum/hives/<hive>.json`:
+A Rust nurse that hosts cells uses `hum_nest::serve_nurse`, and its nest is your hive's to set, in the `nest` section of `$XDG_CONFIG_HOME/hum/hives/<hive>.json`:
 
 ```json
 { "nest": { "maxCells": 8, "idleMs": 300000, "bounds": { "rssBytes": 2147483648, "fdCount": 1024 } } }
 ```
 
-`maxCells` caps live cells (least recently used is evicted first), and `idleMs` evicts a cell left idle. `bounds` (`rssBytes`, `fdCount`, `cpuSecs`, `wallClockMs`, `nice`) rides on each `Egg`. The nest enforces `wallClockMs` itself, on every platform: a cell still alive that long after it was raised is evicted, and a bloom it had not wilted wilts `error`. The rest a nurse applies to its cell's process, with `Bounds::apply_pre_exec` before it execs or `Bounds::apply_to(pid)` just after, and a cell they cannot be applied to is not raised. On Linux, per process and inherited by its children: `rssBytes` is RLIMIT_AS, the address space, so every mapping counts, touched or not, and an allocation past it fails (set it well above what a runtime reserves); `fdCount` is RLIMIT_NOFILE; `cpuSecs` is RLIMIT_CPU, CPU seconds over the process's whole life, past which it is killed; and `nice` is the absolute priority, which a cell can lower only with CAP_SYS_NICE. Elsewhere they do nothing. Of the bundled nurses, claude-cli and claude-repl apply them. Leave the section out for the defaults: 8 cells, five idle minutes, no bounds; a section that does not parse gets the defaults too, with a warning.
+The section says two kinds of thing, and hum-nest keeps them apart.
 
-The nurse claims its `headroom` (`freeSlots`, `totalSlots`) on its hello and on a `chi:"pulse"` each time a cell is spawned, evicted or dies. humd hands a prompt to a nurse here that grows its model and has room, then to one with room on a peer it trusts with nurses, then to a full one here, and refuses it with `no-nurse` when there is none. A nurse that hosts cells some other way, as dwarfstar does, claims its headroom the same way. A cell works no host of its own: it runs in its nest's directory, `${HUM_HIVE_STATE}/nest`, and reaches `bash` like any other tool.
+**Room.** `maxCells` is how many cells kept for a sid the nest has room for, and its headroom comes from it. In a full nest a new bloom takes the place of the cell longest wilted; when a bloom is growing in every cell it waits, first opened first grown, and a cancel closes it where it waits.
+
+**Bounds.** What a cell is held to when it runs on a machine: `idleMs`, which sits beside `bounds` in the section, and `bounds` itself (`wallClockMs`, `rssBytes`, `fdCount`, `cpuSecs`, `nice`). These are the machine's terms, and they live in `hum_nest::process` and in the nest's `bounded` part, nowhere else. An open cell is outside them. The nest enforces two itself, on every platform: a cell untouched for `idleMs` is evicted, and so is one still alive `wallClockMs` after it was raised, and a bloom it had not wilted wilts `error`. The rest ride on each `Egg` and a nurse applies them to its cell's process, with `Bounds::apply_pre_exec` before it execs or `Bounds::apply_to(pid)` just after, and a cell they cannot be applied to is not raised. On Linux, per process and inherited by its children: `rssBytes` is RLIMIT_AS, the address space, so every mapping counts, touched or not, and an allocation past it fails (set it well above what a runtime reserves); `fdCount` is RLIMIT_NOFILE; `cpuSecs` is RLIMIT_CPU, CPU seconds over the process's whole life, past which it is killed; and `nice` is the absolute priority, which a cell can lower only with CAP_SYS_NICE. Elsewhere they do nothing. Of the bundled nurses, claude-cli and claude-repl apply them.
+
+Leave the section out for the defaults: 8 cells, five idle minutes, no bounds; a section that does not parse gets the defaults too, with a warning.
+
+The nurse claims its `headroom` (`freeSlots`, `totalSlots`) on its hello and on a `chi:"pulse"` each time a cell is spawned, evicted or dies, or an open cell comes, takes a bloom or is empty again. humd hands a prompt to a nurse here that grows its model and has room, then to one with room on a peer it trusts with nurses, then to a full one here, and refuses it with `no-nurse` when there is none. A nurse that hosts cells some other way, as dwarfstar does, claims its headroom the same way. A cell works no host of its own: it runs in its nest's directory, `${HUM_HIVE_STATE}/nest`, and reaches `bash` like any other tool.
+
+A cell says two things of itself besides how to reach it: its `model`, and whether it is `open`. A cell that is not open is kept for one sid: that sid's blooms alone grow in it, a cancel stills it, and the room and bounds above are its. Any bloom of its model grows in an open cell, one at a time; it is empty again when the bloom closes, a cancel closes the bloom and leaves the cell, and neither the room nor the bounds above touch it. When an open cell emerges holding a bloom it had unfurled nothing of, that bloom goes back to the front of the line.
+
+A nest gets its cells two ways. It asks its nurse to `raise` one for a bloom that has none, or the nurse hands it one with `Nest::take`. `Nurse::hears` is offered every tone before the nest takes it, with the `Nest` in hand: a nurse that finds a cell in one answers `true`, gives the cell to the nest, and sounds what it must on its own with `Nest::sound`. A nurse whose `raises` is `false` raises none: every bloom it is sent waits for a cell it was given, and with none it claims no room. [`beekeeper`](beekeeper) is one.
 
 ### 3. Translate, or transport
 
@@ -176,6 +186,6 @@ For mesh discovery, every humd in an ensemble gossips the manifest of each bee t
 
 ## See also
 
-- [`hum-nest/`](../hum-nest) defines `Nurse`, `Egg`, `Cell`, `NestConfig`, `Bounds` (`hum_nest::limits`), `serve_nurse` and its `NurseAdvert`, and the MCP its cells reach tools through (`hum_nest::mcp`). Process lifecycle (supervise, tree-kill, reap) lives in `hum_nest::lifecycle`.
+- [`hum-nest/`](../hum-nest) is a library: the contract (`Nurse`, `Egg`, `Cell`), the `Nest` itself with its `NestConfig`, `serve_nurse` and its `NurseAdvert`, which run a nest on a thrum link, and the MCP its cells reach tools through (`hum_nest::mcp`). What belongs to a cell that is a process is in `hum_nest::process`: `Bounds`, `tend` (supervise, tree-kill, reap) and `Vitals`.
 - [THRUM.md](../THRUM.md) holds the hello, the range by role, and what the wire sees of nests and cells.
 - [GLOSSARY](../GLOSSARY.md) holds the canonical entries for nest, hive, hive installation, bee, its roles, nestler, and nestled.
