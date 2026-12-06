@@ -256,7 +256,24 @@ async fn a_cell_reaching_a_tendril_is_not_idle() {
     cell.says(json!({ "chi": "tendril-reach", "callId": "c2", "name": "bash", "args": {} })).await;
     until("the second reach is heard", || !idle(&nest)).await;
     cell.says(json!({ "chi": "wilt", "reason": "stop" })).await;
-    until("a closed bloom reaches nothing", || idle(&nest)).await;
+    until("the bloom wilts", || nest.wilted("a")).await;
+    assert!(!idle(&nest), "a tendril still out outlives the bloom that reached it");
+    nest.nest.feeds("a", json!({ "chi": "tendril-result", "sid": "a", "callId": "c2", "output": "done" })).await;
+    assert!(idle(&nest), "and the cell may idle once it comes back");
+}
+
+#[tokio::test]
+async fn an_open_cell_that_empties_waits_on_no_tendril() {
+    let nest = Hosted::raising_none();
+    let cell = nest.open_cell("m");
+    nest.opens("a", "build it").await;
+    let id = nest.nest.0.held.lock().cells.keys().copied().next().unwrap();
+    let idle = |nest: &Hosted| nest.nest.0.held.lock().cells.get(&id).unwrap().idle(u64::MAX, 1);
+    cell.says(json!({ "chi": "tendril-reach", "callId": "c1", "name": "bash", "args": {} })).await;
+    until("the reach is heard", || !idle(&nest)).await;
+    cell.says(json!({ "chi": "wilt", "reason": "stop" })).await;
+    until("the cell is empty", || nest.cell_of("a").is_none()).await;
+    assert!(idle(&nest), "no result can find a cell that holds no sid");
 }
 
 #[tokio::test]

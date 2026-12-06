@@ -156,6 +156,7 @@ impl Held {
         let cell = self.cells.get_mut(&id)?;
         let sid = cell.sid.take()?;
         cell.wilted = true;
+        cell.reaching.clear();
         self.emptied += 1;
         cell.emptied = self.emptied;
         let bloom = cell.bloom.take();
@@ -197,7 +198,6 @@ impl Held {
         }
         if closes {
             cell.wilted = true;
-            cell.reaching.clear();
         }
         let open = cell.open;
         if !kept {
