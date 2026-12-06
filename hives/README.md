@@ -144,10 +144,10 @@ An attendant lists the tools it serves in its hello's `tools`; humd hands them t
 
 | role | sounds | hears |
 |---|---|---|
-| forager | `prompt`, `cancel`, `cleanup`, `curate`, `scout-result`, `tendril-reach`, `tendril-result`, `attach`, `detach` | `unfurl`, `wilt`, `error`, `pulse`, `scout`, `tendril-reach`, `tendril-meta`, `tendril-info`, `tendril-result` |
-| nurse | `unfurl`, `wilt`, `error`, `pulse`, `scout`, `tendril-reach`, `tendril-meta`, `tendril-info` | `prompt`, `cancel`, `cleanup`, `curate`, `scout-result`, `tendril-result` |
-| builder | `tendril-result` | `tendril-reach`, `cleanup` |
-| attendant | `tendril-result`, `error` | `tendril-reach` |
+| forager | `prompt`, `cancel`, `cleanup`, `curate`, `scout-result`, `tendril-reach`, `tendril-meta`, `tendril-result`, `attach`, `detach` | `unfurl`, `wilt`, `error`, `pulse`, `scout`, `cancel`, `tendril-reach`, `tendril-meta`, `tendril-info`, `tendril-result` |
+| nurse | `unfurl`, `wilt`, `error`, `pulse`, `scout`, `cancel`, `tendril-reach`, `tendril-meta`, `tendril-info` | `prompt`, `cancel`, `cleanup`, `curate`, `scout-result`, `tendril-meta`, `tendril-result` |
+| builder | `tendril-meta`, `tendril-result` | `tendril-reach`, `cancel`, `cleanup` |
+| attendant | `tendril-meta`, `tendril-result`, `error` | `tendril-reach`, `cancel` |
 
 `drone`, `drone-retrofit` and the ensemble's chis are humd's own. [THRUM.md, Roles](../THRUM.md#roles) has the same table, each chi linked to its body. Most bees keep a subset; a bee that lists `chis` hears only those of a bloom's tones, so it lists every one it wants.
 

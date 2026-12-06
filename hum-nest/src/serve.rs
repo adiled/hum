@@ -32,7 +32,7 @@ pub async fn serve_nurse<N: Nurse + 'static>(nurse: Arc<N>, advert: NurseAdvert)
         "version": &advert.version,
         "models": &advert.models,
         "propensity": { "statefulness": propensity_str, "wire": &advert.hive },
-        "chis": ["hello", "prompt", "cancel", "curate", "tendril-result", "unfurl", "wilt", "error", "tendril-reach", "tendril-info", "pulse"],
+        "chis": ["hello", "prompt", "cancel", "curate", "tendril-result", "tendril-meta", "unfurl", "wilt", "error", "tendril-reach", "tendril-info", "pulse"],
         "headroom": limits.headroom(nurse.raises(), 0, 0, 0),
         "source": advert.source.clone().unwrap_or_default(),
     });
@@ -75,7 +75,7 @@ pub async fn serve_nurse<N: Nurse + 'static>(nurse: Arc<N>, advert: NurseAdvert)
                 });
             }
             "cancel" => {
-                if !sid.is_empty() {
+                if !sid.is_empty() && tone.get("callId").is_none() {
                     let nest = nest.clone();
                     tokio::spawn(async move { nest.cancel(tone).await });
                 }
@@ -95,7 +95,7 @@ pub async fn serve_nurse<N: Nurse + 'static>(nurse: Arc<N>, advert: NurseAdvert)
                     });
                 }
             }
-            "tendril-result" => {
+            "tendril-result" | "tendril-meta" => {
                 if !sid.is_empty() {
                     let nest = nest.clone();
                     tokio::spawn(async move { nest.feeds(&sid, tone).await });

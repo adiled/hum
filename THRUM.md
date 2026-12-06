@@ -125,7 +125,7 @@ ensemble; the rest stay between a bee and its humd.
 |---|---|---|---|---|
 | [`hello`](#hello) | any bee | humd |  | announce self: hive, role, signed identity |
 | [`prompt`](#prompt) | forager | nurse | yes | open a bloom: its petals, the blooms before it, and how it should grow |
-| [`cancel`](#cancel) | forager | nurse | yes | stop the open bloom |
+| [`cancel`](#cancel) | forager, nurse | any bee | yes | stop the open bloom, or one tendril |
 | [`cleanup`](#cleanup) | forager | nurse, builder | yes | drop humd's state for a sigil |
 | [`curate`](#curate) | forager | nurse |  | manual compaction request |
 | [`scout-result`](#scout-result) | forager | nurse |  | a scout came back |
@@ -137,7 +137,7 @@ ensemble; the rest stay between a bee and its humd.
 | [`pulse`](#pulse) | nurse | forager, humd | yes | a cell's life, and headroom |
 | [`scout`](#scout) | nurse | forager |  | send a scout out |
 | [`tendril-reach`](#tendril-reach) | nurse, forager | forager, builder, attendant | yes | a tendril reaching |
-| [`tendril-meta`](#tendril-meta) | nurse | forager | yes | what a tendril carries besides its result |
+| [`tendril-meta`](#tendril-meta) | any bee | forager, nurse | yes | what a tendril carries on its way to its result |
 | [`tendril-info`](#tendril-info) | nurse | forager |  | a tendril that already came back, told whole, for showing only |
 | [`echo`](#echo) | any bee, humd | any bee, humd |  | delivery ack for a rid |
 | [`perf-mark`](#perf-mark) | any bee, humd | any bee, humd | yes | a timing measurement — measured both ways |
@@ -166,10 +166,10 @@ sounds and hears is the range, read by role:
 
 | role | does | sounds | hears |
 |---|---|---|---|
-| **forager** | opens blooms, bringing the outside world into the thrum | [`hello`](#hello), [`prompt`](#prompt), [`cancel`](#cancel), [`cleanup`](#cleanup), [`curate`](#curate), [`scout-result`](#scout-result), [`tendril-result`](#tendril-result), [`tendril-reach`](#tendril-reach), [`echo`](#echo), [`perf-mark`](#perf-mark), [`log`](#log), [`attach`](#attach), [`detach`](#detach) | [`tendril-result`](#tendril-result), [`breath`](#breath), [`unfurl`](#unfurl), [`wilt`](#wilt), [`error`](#error), [`pulse`](#pulse), [`scout`](#scout), [`tendril-reach`](#tendril-reach), [`tendril-meta`](#tendril-meta), [`tendril-info`](#tendril-info), [`echo`](#echo), [`perf-mark`](#perf-mark), [`log`](#log) |
-| **nurse** | grows blooms in its cells; all inference is nursing | [`hello`](#hello), [`unfurl`](#unfurl), [`wilt`](#wilt), [`error`](#error), [`pulse`](#pulse), [`scout`](#scout), [`tendril-reach`](#tendril-reach), [`tendril-meta`](#tendril-meta), [`tendril-info`](#tendril-info), [`echo`](#echo), [`perf-mark`](#perf-mark), [`log`](#log) | [`prompt`](#prompt), [`cancel`](#cancel), [`cleanup`](#cleanup), [`curate`](#curate), [`scout-result`](#scout-result), [`tendril-result`](#tendril-result), [`breath`](#breath), [`echo`](#echo), [`perf-mark`](#perf-mark), [`log`](#log) |
-| **builder** | changes the world: runs what a bloom composes on its host, through `bash` | [`hello`](#hello), [`tendril-result`](#tendril-result), [`echo`](#echo), [`perf-mark`](#perf-mark), [`log`](#log) | [`cleanup`](#cleanup), [`breath`](#breath), [`tendril-reach`](#tendril-reach), [`echo`](#echo), [`perf-mark`](#perf-mark), [`log`](#log) |
-| **attendant** | serves the fixed, named tools in its hello's `tools`, and the `scent` of the models its hello's `models` name, and nothing else | [`hello`](#hello), [`tendril-result`](#tendril-result), [`error`](#error), [`echo`](#echo), [`perf-mark`](#perf-mark), [`log`](#log) | [`breath`](#breath), [`tendril-reach`](#tendril-reach), [`echo`](#echo), [`perf-mark`](#perf-mark), [`log`](#log) |
+| **forager** | opens blooms, bringing the outside world into the thrum | [`hello`](#hello), [`prompt`](#prompt), [`cancel`](#cancel), [`cleanup`](#cleanup), [`curate`](#curate), [`scout-result`](#scout-result), [`tendril-result`](#tendril-result), [`tendril-reach`](#tendril-reach), [`tendril-meta`](#tendril-meta), [`echo`](#echo), [`perf-mark`](#perf-mark), [`log`](#log), [`attach`](#attach), [`detach`](#detach) | [`cancel`](#cancel), [`tendril-result`](#tendril-result), [`breath`](#breath), [`unfurl`](#unfurl), [`wilt`](#wilt), [`error`](#error), [`pulse`](#pulse), [`scout`](#scout), [`tendril-reach`](#tendril-reach), [`tendril-meta`](#tendril-meta), [`tendril-info`](#tendril-info), [`echo`](#echo), [`perf-mark`](#perf-mark), [`log`](#log) |
+| **nurse** | grows blooms in its cells; all inference is nursing | [`hello`](#hello), [`cancel`](#cancel), [`unfurl`](#unfurl), [`wilt`](#wilt), [`error`](#error), [`pulse`](#pulse), [`scout`](#scout), [`tendril-reach`](#tendril-reach), [`tendril-meta`](#tendril-meta), [`tendril-info`](#tendril-info), [`echo`](#echo), [`perf-mark`](#perf-mark), [`log`](#log) | [`prompt`](#prompt), [`cancel`](#cancel), [`cleanup`](#cleanup), [`curate`](#curate), [`scout-result`](#scout-result), [`tendril-result`](#tendril-result), [`breath`](#breath), [`tendril-meta`](#tendril-meta), [`echo`](#echo), [`perf-mark`](#perf-mark), [`log`](#log) |
+| **builder** | changes the world: runs what a bloom composes on its host, through `bash` | [`hello`](#hello), [`tendril-result`](#tendril-result), [`tendril-meta`](#tendril-meta), [`echo`](#echo), [`perf-mark`](#perf-mark), [`log`](#log) | [`cancel`](#cancel), [`cleanup`](#cleanup), [`breath`](#breath), [`tendril-reach`](#tendril-reach), [`echo`](#echo), [`perf-mark`](#perf-mark), [`log`](#log) |
+| **attendant** | serves the fixed, named tools in its hello's `tools`, and the `scent` of the models its hello's `models` name, and nothing else | [`hello`](#hello), [`tendril-result`](#tendril-result), [`error`](#error), [`tendril-meta`](#tendril-meta), [`echo`](#echo), [`perf-mark`](#perf-mark), [`log`](#log) | [`cancel`](#cancel), [`breath`](#breath), [`tendril-reach`](#tendril-reach), [`echo`](#echo), [`perf-mark`](#perf-mark), [`log`](#log) |
 
 <!-- /thrum -->
 
@@ -248,11 +248,13 @@ open a bloom: its petals, the blooms before it, and how it should grow
 
 #### `cancel`
 
-stop the open bloom
+stop the open bloom, or one tendril
 
-`EMITS forager` · `HEARS nurse` · `CARRIES ensemble`
+`EMITS forager nurse` · `HEARS bee` · `CARRIES ensemble`
 
-No body.
+| field | type | meaning |
+|---|---|---|
+| `callId` | `string?` | the tendril to stop; the open bloom when absent |
 
 #### `cleanup`
 
@@ -397,15 +399,16 @@ a tendril reaching
 
 #### `tendril-meta`
 
-what a tendril carries besides its result
+what a tendril carries on its way to its result
 
-`EMITS nurse` · `HEARS forager` · `CARRIES ensemble`
+`EMITS bee` · `HEARS forager nurse` · `CARRIES ensemble`
 
 | field | type | meaning |
 |---|---|---|
 | `callId` | `string?` | the reach it is about |
 | `name` | `string?` | the tool |
-| `metadata` | `any?` | what it carries |
+| `output` | `string?` | what it has grasped since the last, as text |
+| `metadata` | `any?` | what else it carries |
 
 #### `tendril-info`
 
@@ -746,7 +749,7 @@ each says how it goes.
 |---|---|---|---|---|---|
 | **attunement** | the connection | `hello` | `echo` | `breath`, `echo` | a bee's hello and humd's verdict: humd echoes the hello's rid, then breathes to admit the bee, or echoes ok false under the same rid to refuse it; a refusal is final |
 | **bloom** | `sid` | `prompt` | `unfurl`, `cancel` | `wilt`, `error` | one turn of conversation: a prompt opens it, each unfurl grows one petal, and it closes when it wilts or breaks off; a cancel closes it early, as a wilt whose reason is cancel |
-| **tendril** | `callId` | `tendril-reach` | `tendril-meta` | `tendril-result`, `error` | a tool reaching and grasping, within a bloom or straight from a forager to an attendant |
+| **tendril** | `callId` | `tendril-reach` | `tendril-meta`, `cancel` | `tendril-result`, `error` | a tool reaching and grasping, within a bloom or straight from a forager to an attendant; what it grasps comes on its way as tendril-meta, and a cancel under its callId closes it early, as a tendril-result that says it was stopped |
 
 <!-- /thrum -->
 
@@ -942,6 +945,29 @@ or will not grasp a reach answers it the same way. An `error` sent under
 a reach's `callId` reaches the cell as that failed grasp too, its
 `message` as the `output`, its `code` and `subtype` as the `result`, and
 its `ext` whole.
+
+The bee answering a reach may send what it grasps on its way, as
+`chi:"tendril-meta"` under the reach's `callId`, each carrying the
+`output` new since the last. humd carries it to the bee that reached, as
+it carries the result. A bee that sends none answers once, as before.
+
+A bee that reached stops one tendril with `chi:"cancel"` carrying its
+`callId`; a cancel with none stops the open bloom. humd carries it to the
+bee answering the reach when that bee's hello names `cancel` among its
+`chis`, and that bee closes the tendril with its `tendril-result`,
+`isError` true, saying it was stopped, with what it had grasped. When it
+does not, humd closes the tendril itself the same way, and drops the
+answer that comes after.
+
+```
+nurse → humd:     chi:"tendril-reach" { sid, callId, name, args }
+server → humd:    chi:"tendril-meta" { sid, callId, output }
+humd → nurse:     chi:"tendril-meta" { sid, callId, output }
+nurse → humd:     chi:"cancel" { sid, callId }
+humd → server:    chi:"cancel" { sid, callId }
+server → humd:    chi:"tendril-result" { sid, callId, output, isError: true }
+humd → nurse:     chi:"tendril-result" { sid, callId, output, isError: true }
+```
 
 #### `bash`
 
@@ -1303,6 +1329,7 @@ link, or the wire itself. The wire, as hum's client speaks it:
 
 | THRUM_VERSION | what changed |
 |---|---|
+| 0.9.0 | a tendril's answerer may send what it grasps on its way as `tendril-meta`, which humd carries to the bee that reached; a `cancel` carrying a `callId` stops that one tendril |
 | 0.8.1 | every tone humd carries from a bee says which bee sounded it: the envelope's `bid`, written by humd |
 | 0.8.0 | hello names its `hive` and its one `role` (`forager`, `nurse`, `builder`, `attendant`; was `roles`, and before that `bee`), both required, and is signed by a key its hive entered for that role; bee hids are `bee_`; `sigil(sid)` drops its nest; a nurse claims `headroom` on hello and `pulse`; humd hosts no cells; `permission-ask` and `release-permit` are gone, and the drone `load`'s `pending_permissions` with them. The thrum declares `bash`, which a builder serves; a prompt's `cwd` is where its bloom builds, `hum://`, and a forager's hello may say `builds`; humd hands a nurse the bloom's tools in the prompt's `tools`, so `provides`, `foragerTools`, `provided` and `disallowedTools` are gone. The wire speaks hum's building blocks: `chunk` is `unfurl` (a petal growing, by kind), `finish` is `wilt`, `usage` is `nectar`, `tool-*` are `tendril-*`, subagents are `scout`s, `session-ready` folds into the `cell-ready` pulse, breath carries `sigils`, and a forager's breath what it can reach (`models`, `scents`, `tools`), breathed again on change; prompt `content` is petals, and a prompt says how its bloom grows, `scion` among it; a prompt's `graft` carries the blooms before it, so petals no longer carry a `role` and `petal-cell` is gone, and a prompt with no content grows on from its graft; the thrum declares `scent`, which an attendant serves by model; a reach for a forager's own tool comes back to the nurse that reached; a cancel and a cleanup follow a bloom to the peer that grows it; a prompt with no `modelId` goes to any nurse with room, and one no nurse grows is refused with `code: "no-nurse"`; `backfill-event`, which humd always sounded, is in the range |
 | 0.7.0 | ensemble plumbing chi (peer-add/remove, attach/detach, wane-sync, gossip-publish, kad-find-node, kad-find-node-resp) |

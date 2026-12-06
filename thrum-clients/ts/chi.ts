@@ -4,7 +4,7 @@
 // every cargo build of thrum-core (build.rs). Manual regen:
 // `cargo run -p codegen`.
 
-export const THRUM_VERSION = "0.8.1" as const;
+export const THRUM_VERSION = "0.9.0" as const;
 
 // Every wire-known chi value. Adding a new variant bumps the
 // protocol minor; renaming/removing bumps major.
@@ -13,7 +13,7 @@ export const Chi = {
   hello: "hello",
   /** open a bloom: its petals, the blooms before it, and how it should grow */
   prompt: "prompt",
-  /** stop the open bloom */
+  /** stop the open bloom, or one tendril */
   cancel: "cancel",
   /** drop humd's state for a sigil */
   cleanup: "cleanup",
@@ -37,7 +37,7 @@ export const Chi = {
   scout: "scout",
   /** a tendril reaching */
   tendrilReach: "tendril-reach",
-  /** what a tendril carries besides its result */
+  /** what a tendril carries on its way to its result */
   tendrilMeta: "tendril-meta",
   /** a tendril that already came back, told whole, for showing only */
   tendrilInfo: "tendril-info",

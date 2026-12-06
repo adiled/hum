@@ -357,6 +357,7 @@ where
         alias_resolver: alias_resolver.clone(),
         tendril_routes_peer: tendril_routes_peer.clone(),
         incoming_tendrils: incoming_tendrils.clone(),
+        tendril_answerers: Arc::new(parking_lot::RwLock::new(HashMap::new())),
         thehum: thehum_handle.clone(),
         comb: comb.clone(),
         trust_remote_nurses: cfg.trust_remote_nurses,
@@ -593,6 +594,7 @@ struct HumdSink {
     alias_resolver: Arc<PeersAliasResolver>,
     tendril_routes_peer: Arc<parking_lot::RwLock<HashMap<String, ensemble::Hid>>>,
     incoming_tendrils: Arc<parking_lot::RwLock<HashMap<String, ensemble::Hid>>>,
+    tendril_answerers: Arc<parking_lot::RwLock<HashMap<String, Answerer>>>,
     thehum: Option<Arc<thehum::TheHum>>,
     comb: Arc<comb::Comb>,
     trust_remote_nurses: bool,
@@ -608,6 +610,15 @@ struct Grower {
     humd: ensemble::Hid,
     open: bool,
 }
+
+#[derive(Debug, Clone)]
+enum Answerer {
+    Bee(String),
+    Peer(ensemble::Hid),
+    Forager,
+}
+
+const STOPPED: &str = "stopped: the bee that reached let it go before it was grasped";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct BuildSite {
@@ -1007,6 +1018,77 @@ impl HumdSink {
         self.advise(client_id, entries.into_iter().collect());
     }
 
+    fn answered_by(&self, call_id: &str, answerer: Answerer) {
+        if !call_id.is_empty() {
+            self.tendril_answerers.write().insert(call_id.to_string(), answerer);
+        }
+    }
+
+    fn hears(&self, bee: &str, chi: &str) -> bool {
+        self.manifests.read().get(bee).is_some_and(|m| m.chis.iter().any(|c| c == chi))
+    }
+
+    async fn carries_on_its_way(&self, tone: &Value) -> bool {
+        let Some(call_id) = tone.get("callId").and_then(Value::as_str) else { return false };
+        let origin = self.incoming_tendrils.read().get(call_id).copied();
+        if let (Some(origin), Some(ens)) = (origin, &self.ensemble) {
+            trace!(call_id, to = %origin.short(), "tendril-meta.route.peer");
+            if let Err(e) = self.sound_to_peer(ens, origin, tone.clone()).await {
+                warn!(err = %e, "tendril-meta.peer.route.failed");
+            }
+            return true;
+        }
+        let Some(reacher) = self.tendril_routes.read().get(call_id).cloned() else { return false };
+        trace!(call_id, %reacher, "tendril-meta.route.reacher");
+        self.thrum.thrum_to(&reacher, tone.clone());
+        true
+    }
+
+    async fn stops_tendril(&self, call_id: &str, tone: Value) {
+        let sid = tone.get("sid").and_then(Value::as_str).unwrap_or("").to_string();
+        let answerer = self.tendril_answerers.read().get(call_id).cloned();
+        match answerer {
+            None => trace!(call_id, "cancel.tendril.unknown"),
+            Some(Answerer::Bee(bee)) if self.hears(&bee, "cancel") => {
+                let mut local = tone;
+                if let Some(obj) = local.as_object_mut() {
+                    obj.remove("from");
+                    obj.remove("to");
+                }
+                trace!(call_id, %bee, "cancel.tendril.route.answerer");
+                self.thrum.thrum_to(&bee, local);
+            }
+            Some(Answerer::Peer(humd)) => {
+                let routed = match &self.ensemble {
+                    Some(ens) => self.sound_to_peer(ens, humd, tone).await.is_ok(),
+                    None => false,
+                };
+                if !routed {
+                    self.closes_stopped(call_id, &sid).await;
+                }
+            }
+            Some(Answerer::Bee(_)) | Some(Answerer::Forager) => self.closes_stopped(call_id, &sid).await,
+        }
+    }
+
+    async fn closes_stopped(&self, call_id: &str, sid: &str) {
+        self.tendril_answerers.write().remove(call_id);
+        self.tendril_routes_peer.write().remove(call_id);
+        let stopped = failed_grasp(sid, call_id, STOPPED);
+        let origin = self.incoming_tendrils.write().remove(call_id);
+        let reacher = self.tendril_routes.write().remove(call_id);
+        if let (Some(origin), Some(ens)) = (origin, &self.ensemble) {
+            if let Err(e) = self.sound_to_peer(ens, origin, stopped).await {
+                warn!(err = %e, "cancel.tendril.peer.route.failed");
+            }
+            return;
+        }
+        if let Some(reacher) = reacher {
+            trace!(call_id, %reacher, "cancel.tendril.closed");
+            self.thrum.sound_to(&reacher, stopped);
+        }
+    }
+
     fn unserved(&self, nurse: &str, sid: &str, call_id: &str, why: Unserved) {
         let why = why.why();
         warn!(sid, call_id, %why, "tendril-reach.unserved");
@@ -1035,6 +1117,7 @@ impl HumdSink {
         match self.builder_here() {
             Some(builder) => {
                 trace!(nurse, %builder, call_id, "tendril-reach.bash.route.local");
+                self.answered_by(call_id, Answerer::Bee(builder.clone()));
                 self.thrum.thrum_to(&builder, reach);
             }
             None => {
@@ -1104,6 +1187,7 @@ impl HumdSink {
         if !call_id.is_empty() {
             self.tendril_routes.write().insert(call_id.to_string(), nurse.to_string());
             self.tendril_routes_peer.write().insert(call_id.to_string(), humd);
+            self.answered_by(call_id, Answerer::Peer(humd));
         }
         if let Some(obj) = reach.as_object_mut() {
             obj.insert("to".into(), Value::String(humd.to_hex()));
@@ -1115,6 +1199,7 @@ impl HumdSink {
             warn!(err = %e, %name, "tendril-reach.peer.route.failed");
             self.tendril_routes.write().remove(call_id);
             self.tendril_routes_peer.write().remove(call_id);
+            self.tendril_answerers.write().remove(call_id);
             self.unserved(nurse, sid, call_id, failed);
         }
     }
@@ -1390,6 +1475,7 @@ impl ToneSink for HumdSink {
             if let Some(from_peer) = from_peer
                 && !call_id.is_empty()
             {
+                self.answered_by(&call_id, Answerer::Bee(reached.clone()));
                 self.incoming_tendrils.write().insert(call_id, from_peer);
             }
             trace!(from = "ensemble", to = %reached, %name, "tendril-reach.peer.route.local");
@@ -1443,6 +1529,7 @@ impl ToneSink for HumdSink {
                         if !call_id.is_empty() {
                             self.tendril_routes.write().insert(call_id.clone(), client_id.to_string());
                         }
+                        self.answered_by(&call_id, Answerer::Bee(reached.clone()));
                         trace!(from = client_id, to = %reached, %model, %call_id, "tendril-reach.scent.local");
                         let mut local = tone;
                         if let Some(obj) = local.as_object_mut() {
@@ -1463,6 +1550,7 @@ impl ToneSink for HumdSink {
                         if !call_id.is_empty() {
                             self.tendril_routes.write().insert(call_id.clone(), client_id.to_string());
                         }
+                        self.answered_by(&call_id, Answerer::Bee(reached.clone()));
                         trace!(from = client_id, to = %reached, %name, %call_id, "tendril-reach.route.local");
                         let mut local = tone;
                         if let Some(obj) = local.as_object_mut() {
@@ -1488,8 +1576,12 @@ impl ToneSink for HumdSink {
                     if is_nurse && offered && !call_id.is_empty() {
                         trace!(from = client_id, %name, %call_id, "tendril-reach.route.forager");
                         self.tendril_routes.write().insert(call_id.clone(), client_id.to_string());
+                        self.answered_by(&call_id, Answerer::Forager);
                     }
                 }
+            }
+            if matches!(chi, Some(Chi::TendrilMeta)) && !is_nurse && self.carries_on_its_way(&tone).await {
+                return;
             }
             if is_nurse {
                 if let Some(sid) = tone.get("sid").and_then(Value::as_str).map(str::to_string)
@@ -2015,6 +2107,10 @@ impl ToneSink for HumdSink {
                 self.thrum.thrum_to(&nurse, forward);
                 self.waneman.tick(&sid);
             }
+            Some(Chi::Cancel) if tone.get("callId").and_then(Value::as_str).is_some_and(|c| !c.is_empty()) => {
+                let call_id = tone.get("callId").and_then(Value::as_str).unwrap_or("").to_string();
+                self.stops_tendril(&call_id, tone).await;
+            }
             Some(Chi::Cancel) => {
                 if let Some(sid) = tone.get("sid").and_then(Value::as_str) {
                     self.follow_to_grower(client_id, sid, &tone, false).await;
@@ -2194,6 +2290,7 @@ impl ToneSink for HumdSink {
                     }
                     let origin_peer = self.incoming_tendrils.write().remove(cid);
                     self.tendril_routes_peer.write().remove(cid);
+                    self.tendril_answerers.write().remove(cid);
                     let reacher = self.tendril_routes.write().remove(cid);
                     if let (Some(origin_peer), Some(ens)) = (origin_peer, &self.ensemble) {
                         trace!(call_id = cid, to = %origin_peer.short(), "error.route.to-origin-peer");
@@ -2234,6 +2331,7 @@ impl ToneSink for HumdSink {
                         return;
                     }
                     self.tendril_routes_peer.write().remove(call_id);
+                    self.tendril_answerers.write().remove(call_id);
                     if let Some(nurse) = self.tendril_routes.write().remove(call_id) {
                         trace!(call_id, %nurse, "tendril-result.route.local");
                         self.thrum.thrum_to(&nurse, tone.clone());

@@ -160,7 +160,7 @@ Said on its prompt.
 
 | term | meaning |
 |---|---|
-| **tendril** | a brokered tool call. It reaches across the thrum for execution (`tendril-reach`), and comes back with what it grasped (`tendril-result`). |
+| **tendril** | a brokered tool call. It reaches across the thrum for execution (`tendril-reach`), may carry what it grasps on its way (`tendril-meta`), and comes back with what it grasped (`tendril-result`). A `cancel` under its `callId` lets it go early. |
 | **bash** | the thrum's own shell tendril, served by a builder where the bloom builds. |
 | **scent** | where a text sits among others: numbers near the scents of texts that mean alike, as a bee knows one flower from another by its smell. Nothing blooms for it, so it is not nursing: an attendant distils it, through the thrum's `scent` tendril. |
 

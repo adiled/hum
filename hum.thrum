@@ -34,7 +34,7 @@
 # tables are read out of it. For what a party does with a tone, THRUM.md
 # wins.
 
-THRUM 0.8.1
+THRUM 0.9.0
 
 ENVELOPE
 DOC what every tone carries, whatever its chi
@@ -146,10 +146,12 @@ FIELD graft [bloom]?
 DOC the blooms of its sigil before it, oldest first, for a cell they did not grow in
 
 CHI cancel
-DOC stop the open bloom
-EMITS forager
-HEARS nurse
+DOC stop the open bloom, or one tendril
+EMITS forager nurse
+HEARS nurse builder attendant forager
 CARRIES ensemble
+FIELD callId string?
+DOC the tendril to stop; the open bloom when absent
 
 CHI cleanup
 DOC drop humd's state for a sigil
@@ -302,16 +304,18 @@ FIELD cwd string?
 DOC on a bash reach to a builder: where its shell starts; its host's home directory when absent
 
 CHI tendril-meta
-DOC what a tendril carries besides its result
-EMITS nurse
-HEARS forager
+DOC what a tendril carries on its way to its result
+EMITS nurse builder attendant forager
+HEARS forager nurse
 CARRIES ensemble
 FIELD callId string?
 DOC the reach it is about
 FIELD name string?
 DOC the tool
+FIELD output string?
+DOC what it has grasped since the last, as text
 FIELD metadata any?
-DOC what it carries
+DOC what else it carries
 
 CHI tendril-info
 DOC a tendril that already came back, told whole, for showing only
@@ -628,10 +632,10 @@ STEP unfurl cancel
 CLOSE wilt error
 
 PATTERN tendril
-DOC a tool reaching and grasping, within a bloom or straight from a forager to an attendant
+DOC a tool reaching and grasping, within a bloom or straight from a forager to an attendant; what it grasps comes on its way as tendril-meta, and a cancel under its callId closes it early, as a tendril-result that says it was stopped
 KEY callId
 OPEN tendril-reach
-STEP tendril-meta
+STEP tendril-meta cancel
 CLOSE tendril-result error
 
 # Advisories: humd refuses what it must and advises on the rest. An

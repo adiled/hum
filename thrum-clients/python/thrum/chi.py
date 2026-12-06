@@ -6,7 +6,7 @@
 
 from __future__ import annotations
 
-THRUM_VERSION = "0.8.1"
+THRUM_VERSION = "0.9.0"
 
 class Chi:
     """Every wire-known chi value. Adding a new variant bumps the
@@ -15,7 +15,7 @@ class Chi:
     HELLO: str = "hello"
     # open a bloom: its petals, the blooms before it, and how it should grow
     PROMPT: str = "prompt"
-    # stop the open bloom
+    # stop the open bloom, or one tendril
     CANCEL: str = "cancel"
     # drop humd's state for a sigil
     CLEANUP: str = "cleanup"
@@ -39,7 +39,7 @@ class Chi:
     SCOUT: str = "scout"
     # a tendril reaching
     TENDRIL_REACH: str = "tendril-reach"
-    # what a tendril carries besides its result
+    # what a tendril carries on its way to its result
     TENDRIL_META: str = "tendril-meta"
     # a tendril that already came back, told whole, for showing only
     TENDRIL_INFO: str = "tendril-info"

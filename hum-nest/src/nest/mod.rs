@@ -564,7 +564,9 @@ impl Nest {
             let mut held = self.0.held.lock();
             let id = held.of_sid.get(sid).copied();
             id.and_then(|id| held.cells.get_mut(&id)).map(|cell| {
-                if let Some(call_id) = tone.get("callId").and_then(Value::as_str) {
+                if tone.get("chi").and_then(Value::as_str) == Some("tendril-result")
+                    && let Some(call_id) = tone.get("callId").and_then(Value::as_str)
+                {
                     cell.reaching.remove(call_id);
                 }
                 cell.last_touched = now_ms();

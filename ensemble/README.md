@@ -392,7 +392,7 @@ keeps the mesh layer thin and reusable.
 ## The protocol surface
 
 When a new bee wants to ride the mesh, it picks which chi values it
-speaks. The surface today, THRUM_VERSION 0.8.1:
+speaks. The surface today, THRUM_VERSION 0.9.0:
 
 | chi | direction | use |
 |---|---|---|

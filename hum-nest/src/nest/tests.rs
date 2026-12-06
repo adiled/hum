@@ -263,6 +263,24 @@ async fn a_cell_reaching_a_tendril_is_not_idle() {
 }
 
 #[tokio::test]
+async fn what_a_tendril_carries_on_its_way_reaches_its_cell_and_the_cell_still_waits() {
+    let nest = Hosted::new(Fake::default());
+    nest.opens("a", "build it").await;
+    let id = nest.cell_of("a").unwrap();
+    let cell = nest.raised()[0].clone();
+    let idle = |nest: &Hosted| nest.nest.0.held.lock().cells.get(&id).unwrap().idle(u64::MAX, 1);
+    cell.says(json!({ "chi": "tendril-reach", "callId": "c1", "name": "bash", "args": {} })).await;
+    until("the reach is heard", || !idle(&nest)).await;
+    nest.nest.feeds("a", json!({ "chi": "tendril-meta", "sid": "a", "callId": "c1", "output": "step 1" })).await;
+    assert!(!idle(&nest), "a tendril on its way is still out");
+    assert_eq!(cell.fed(), ["build it", "tendril-meta"]);
+    cell.says(json!({ "chi": "cancel", "callId": "c1" })).await;
+    until("the cell's cancel goes out", || nest.heard.all().iter().any(|t| t["chi"] == "cancel")).await;
+    let stop = nest.heard.all().into_iter().find(|t| t["chi"] == "cancel").unwrap();
+    assert_eq!((stop["sid"].clone(), stop["callId"].clone()), (json!("a"), json!("c1")), "it goes out under its sid, for its tendril");
+}
+
+#[tokio::test]
 async fn a_cancel_forgets_the_tendrils_its_bloom_reached() {
     let nest = Hosted::new(Fake::default());
     nest.opens("a", "build it").await;

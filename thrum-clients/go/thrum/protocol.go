@@ -64,6 +64,7 @@ type PromptBody struct {
 }
 
 type CancelBody struct {
+	CallId *string `json:"callId,omitempty"`
 }
 
 type CleanupBody struct {
@@ -146,6 +147,7 @@ type TendrilReachBody struct {
 type TendrilMetaBody struct {
 	CallId *string `json:"callId,omitempty"`
 	Name *string `json:"name,omitempty"`
+	Output *string `json:"output,omitempty"`
 	Metadata json.RawMessage `json:"metadata,omitempty"`
 }
 

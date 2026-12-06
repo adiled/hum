@@ -6,7 +6,7 @@
 
 package thrum
 
-const ThrumVersion = "0.8.1"
+const ThrumVersion = "0.9.0"
 
 // Chi is the discriminator on every tone.
 type Chi string
@@ -18,7 +18,7 @@ const (
     ChiHello Chi = "hello"
     // open a bloom: its petals, the blooms before it, and how it should grow
     ChiPrompt Chi = "prompt"
-    // stop the open bloom
+    // stop the open bloom, or one tendril
     ChiCancel Chi = "cancel"
     // drop humd's state for a sigil
     ChiCleanup Chi = "cleanup"
@@ -42,7 +42,7 @@ const (
     ChiScout Chi = "scout"
     // a tendril reaching
     ChiTendrilReach Chi = "tendril-reach"
-    // what a tendril carries besides its result
+    // what a tendril carries on its way to its result
     ChiTendrilMeta Chi = "tendril-meta"
     // a tendril that already came back, told whole, for showing only
     ChiTendrilInfo Chi = "tendril-info"

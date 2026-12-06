@@ -63,6 +63,7 @@ export interface PromptBody {
 }
 
 export interface CancelBody {
+  callId?: string;
 }
 
 export interface CleanupBody {
@@ -145,6 +146,7 @@ export interface TendrilReachBody {
 export interface TendrilMetaBody {
   callId?: string;
   name?: string;
+  output?: string;
   metadata?: unknown;
 }
 

@@ -275,6 +275,8 @@ pub struct TendrilMetaBody {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub output: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub metadata: Option<Value>,
 }
 
@@ -410,7 +412,10 @@ pub struct PerfMarkBody {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct CancelBody {}
+pub struct CancelBody {
+    #[serde(rename = "callId", skip_serializing_if = "Option::is_none")]
+    pub call_id: Option<String>,
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CleanupBody {}
