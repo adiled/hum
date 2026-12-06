@@ -100,7 +100,7 @@ Where a nurse's cells live. humd hosts none.
 |---|---|
 | **nest** | the cells a hive hosts and the blooms waiting for one. It has room for so many cells (`maxCells`), and its headroom comes from that. A hive turns it on by using hum-nest and sets it in the `nest` section of its `hives/<hive>.json`. A humd hosts no nest. |
 | **cell** | the compute itself, in a nurse's nest: where a `chi:"prompt"` grows into `chi:"unfurl"`s and a `chi:"wilt"`. A cell is empty or has a bloom in it. It has a model, and it is kept for one sid, whose blooms alone grow in it, or **open**, and any bloom of its model grows there, one at a time. The cell is where the hive meets the flower: a comb is made of cells, and so is every plant. |
-| **raise** | a nurse making a cell for a bloom that has none, from an egg. A nurse may also hand its nest a cell at any time. |
+| **raise** | a nurse making a cell for a bloom that has none, from an egg, when its nest asks. A cell may also come to be in a nest unasked. |
 | **headroom** | how many more blooms a nurse has a cell for, which it claims on its hello and on each cell pulse: its empty cells, and the cells it may still raise. humd sends a prompt to a nurse with room, here or on a peer, and a bloom that reaches a nest with no cell for it waits there. |
 | **bounds** | what a nest holds a cell to when the cell runs on a machine: how long it may sit untouched (`idleMs`), how long it may live (`wallClockMs`), and what its process may take (`rssBytes`, `fdCount`, `cpuSecs`, `nice`). The machine's terms are kept here and nowhere else in the nest. An open cell is outside them. |
 | **brood** | the state machine that walks a cell from cold to ready (PTY-only). |

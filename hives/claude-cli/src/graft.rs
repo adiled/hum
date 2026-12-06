@@ -11,12 +11,12 @@
 //! bloom is a user turn of its content's words, then what grew, the words
 //! and tendrils of the cell as assistant turns and each grasp as the tool
 //! result that answered them. A tendril is named as the cell knew it, a
-//! tool of the nest's `hum` MCP server.
+//! tool its cell offered claude as `hum`.
 //!
 //! Tool results a held transcript lacks are those it holds no answer like:
 //! the same call answered alike, or, for a call the nest named before it
 //! kept claude's ids, the same tool answered alike. A transcript may hold
-//! answers a client never saw, a tool the server ran or a call the nest
+//! answers a client never saw, a tool the server ran or a call its cell
 //! gave up on; a late answer to a call claude already holds an answer for
 //! is stitched on as a call of its own, since a call takes one answer.
 

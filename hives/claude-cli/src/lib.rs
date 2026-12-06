@@ -8,8 +8,8 @@
 //!
 //! A cell never works the host it runs on. Claude Code's own host tools,
 //! [`HOST_TOOLS`], are always turned off; its shell is the bloom's `bash`,
-//! one of the tools the nest offers it over MCP, which a builder serves
-//! wherever the bloom builds.
+//! one of the tools its cell offers it, which a builder serves wherever
+//! the bloom builds.
 //!
 //! A sigil's session is claude's, its id derived from the sid in
 //! [`SESSION_NS`], its transcript under `~/.claude/projects`, found by the
@@ -32,9 +32,9 @@
 //! raised on a session begun before reads what it was told from its
 //! transcript.
 //!
-//! Claude Code names each MCP call by its own tool use id, in the call's
-//! `_meta`, and the nest keeps it ([`hum_nest::Nurse::call_id`]), so a
-//! caller and claude's transcript name a call alike.
+//! Claude Code names each call by its own tool use id, in the call's
+//! `_meta`, and its cell keeps it, so a caller and claude's transcript
+//! name a call alike.
 //!
 //! How the bloom grows reaches claude where its CLI can take it: a
 //! `trellis` is its `--json-schema`, `"json"` being any object, and a
@@ -42,9 +42,11 @@
 //! prompt's `allowedTools` are its `--allowed-tools`.
 
 pub mod graft;
+pub mod reach;
 pub mod stream;
 
 use std::process::Stdio;
+use std::sync::Arc;
 
 use anyhow::{Context, Result};
 use async_trait::async_trait;
@@ -122,7 +124,6 @@ fn refused(model: &str, code: &str, message: &str) -> Cell {
     let (exit, emerged) = tokio::sync::oneshot::channel();
     let _ = exit.send(0);
     Cell {
-        mark: None,
         model: model.to_owned(),
         open: false,
         feed,
@@ -163,16 +164,7 @@ pub fn build_argv(spec: &Egg, session: Session<'_>) -> Vec<String> {
         "--output-format".to_string(), "stream-json".to_string(),
         "--include-partial-messages".to_string(),
     ];
-    if let Some(mcp_url) = spec.mcp_url.as_deref() {
-        let mcp_config = serde_json::json!({
-            "mcpServers": {
-                "hum": { "type": "http", "url": mcp_url }
-            }
-        }).to_string();
-        argv.push("--mcp-config".into());
-        argv.push(mcp_config);
-        argv.push("--strict-mcp-config".into());
-    }
+    argv.push("--strict-mcp-config".into());
     if let Some(allowed) = spec.prompt.allowed_tools.as_ref().filter(|a| !a.is_empty()) {
         argv.push("--allowed-tools".into());
         argv.push(allowed.join(" "));
@@ -224,7 +216,7 @@ pub fn instructed(text: &str) -> Option<&str> {
     text.strip_prefix("<system>\n")?.strip_suffix(TOLD_AFTER)
 }
 
-pub fn build_env(spec: &Egg) -> Vec<(String, String)> {
+pub fn build_env() -> Vec<(String, String)> {
     let mut env: Vec<(String, String)> = vec![
         ("CLAUDE_CODE_DISABLE_CLAUDE_MDS".into(), "1".into()),
         ("CLAUDE_CODE_DISABLE_AUTO_MEMORY".into(), "1".into()),
@@ -238,10 +230,26 @@ pub fn build_env(spec: &Egg) -> Vec<(String, String)> {
         env.push(("PATH".into(), path));
     }
     env.push(("HOME".into(), hum_paths::home().to_string_lossy().into_owned()));
-    for (k, v) in &spec.env {
-        env.push((k.clone(), v.clone()));
-    }
     env
+}
+
+async fn tells(stdin: &mut tokio::process::ChildStdin, line: String) -> std::io::Result<()> {
+    let mut buf = line.into_bytes();
+    buf.push(b'\n');
+    stdin.write_all(&buf).await?;
+    stdin.flush().await
+}
+
+fn gives_up_in_time(reaching: &Arc<std::sync::Mutex<reach::Reach>>, answers: &mpsc::UnboundedSender<String>, call_id: String) {
+    let reaching = reaching.clone();
+    let answers = answers.clone();
+    tokio::spawn(async move {
+        tokio::time::sleep(reach::WAIT).await;
+        let given_up = reaching.lock().unwrap_or_else(|held| held.into_inner()).gave_up(&call_id);
+        if let Some(answer) = given_up {
+            let _ = answers.send(answer);
+        }
+    });
 }
 
 #[async_trait]
@@ -249,9 +257,6 @@ impl Nurse for ClaudeCliNurse {
     fn ephemeral(&self) -> bool { false }
     fn propensity(&self) -> Propensity { Propensity::StatefulSession }
     fn grows_on(&self) -> bool { true }
-    fn call_id(&self, call: &Value) -> Option<String> {
-        call.get("_meta")?.get("claudecode/toolUseId")?.as_str().map(str::to_owned)
-    }
 
     async fn curate(&self, sid: &hum_identity::HumId, cwd: &str) -> Result<hum_nest::CurateReport> {
         let derived = session_of(sid);
@@ -313,7 +318,7 @@ impl Nurse for ClaudeCliNurse {
         };
         let cli = claude_program()?;
         let argv = build_argv(&spec, session);
-        let env = build_env(&spec);
+        let env = build_env();
         let mut grower = stream::Grower::new(spec.prompt.trellis.is_some());
 
         let mut cmd = Command::new(&cli);
@@ -335,18 +340,45 @@ impl Nurse for ClaudeCliNurse {
 
         let (tx_in, mut rx_in) = mpsc::channel::<Value>(64);
         let (tx_evt, rx_evt) = mpsc::channel::<Value>(256);
+        let (answers, mut answered) = mpsc::unbounded_channel::<String>();
+        let offered = reach::ToolDef::all_in(spec.prompt.tools.as_deref().unwrap_or_default());
+        let reaching = Arc::new(std::sync::Mutex::new(reach::Reach::offering(offered)));
 
+        let fed_reaching = reaching.clone();
+        let informs = tx_evt.downgrade();
         tokio::spawn(async move {
-            while let Some(tone) = rx_in.recv().await {
-                let Some(line) = stream::heard(&tone, &mut told) else { continue };
-                let mut buf = line.into_bytes();
-                buf.push(b'\n');
-                if let Err(e) = stdin.write_all(&buf).await {
+            if let Err(e) = tells(&mut stdin, reach::Reach::introduced()).await {
+                warn!(target: "claude-cli", "stdin.write.failed: {e}");
+                return;
+            }
+            loop {
+                let line = tokio::select! {
+                    tone = rx_in.recv() => {
+                        let Some(tone) = tone else { break };
+                        let grasped = {
+                            let mut reaching = fed_reaching.lock().unwrap_or_else(|held| held.into_inner());
+                            if tone.get("chi").and_then(Value::as_str) == Some("prompt") {
+                                reaching.offers(reach::ToolDef::of_tone(&tone));
+                            }
+                            reaching.grasped(&tone)
+                        };
+                        match grasped {
+                            Some((answer, info)) => {
+                                if let Some(tells) = informs.upgrade() {
+                                    let _ = tells.send(info).await;
+                                }
+                                answer
+                            }
+                            None => match stream::heard(&tone, &mut told) {
+                                Some(line) => line,
+                                None => continue,
+                            },
+                        }
+                    }
+                    Some(answer) = answered.recv() => answer,
+                };
+                if let Err(e) = tells(&mut stdin, line).await {
                     warn!(target: "claude-cli", "stdin.write.failed: {e}");
-                    break;
-                }
-                if let Err(e) = stdin.flush().await {
-                    warn!(target: "claude-cli", "stdin.flush.failed: {e}");
                     break;
                 }
             }
@@ -361,11 +393,27 @@ impl Nurse for ClaudeCliNurse {
                         let line = line.trim();
                         if line.is_empty() { continue; }
                         match serde_json::from_str::<Value>(line) {
-                            Ok(event) => {
-                                for tone in grower.grew(event) {
-                                    if tx_evt.send(tone).await.is_err() { return; }
+                            Ok(event) => match event.get("type").and_then(Value::as_str) {
+                                Some("control_request") => {
+                                    let asked = reaching.lock().unwrap_or_else(|held| held.into_inner()).asked(&event);
+                                    match asked {
+                                        reach::Asked::Answer(answer) => {
+                                            let _ = answers.send(answer);
+                                        }
+                                        reach::Asked::Reach(tendril) => {
+                                            let call_id = tendril.get("callId").and_then(Value::as_str).unwrap_or_default().to_owned();
+                                            gives_up_in_time(&reaching, &answers, call_id);
+                                            if tx_evt.send(tendril).await.is_err() { return; }
+                                        }
+                                    }
                                 }
-                            }
+                                Some("control_response") => {}
+                                _ => {
+                                    for tone in grower.grew(event) {
+                                        if tx_evt.send(tone).await.is_err() { return; }
+                                    }
+                                }
+                            },
                             Err(e) => {
                                 warn!(target: "claude-cli", "stdout.parse.failed: {e}, line={}", &line.chars().take(200).collect::<String>());
                             }
@@ -396,7 +444,6 @@ impl Nurse for ClaudeCliNurse {
         trace!(target: "claude-cli", "spawned pid={:?}", pid);
 
         Ok(Cell {
-            mark: pid,
             model: spec.model_id.clone(),
             open: false,
             feed: tx_in,
@@ -422,13 +469,6 @@ mod tests {
             "grew": [{ "kind": "tendril", "callId": "c-1", "name": "bash", "args": {} }, last],
         }]))
         .unwrap()
-    }
-
-    #[test]
-    fn a_call_keeps_claudes_own_id() {
-        let call = serde_json::json!({ "name": "bash", "arguments": {}, "_meta": { "claudecode/toolUseId": "toolu_01AB" } });
-        assert_eq!(ClaudeCliNurse.call_id(&call).as_deref(), Some("toolu_01AB"));
-        assert_eq!(ClaudeCliNurse.call_id(&serde_json::json!({ "name": "bash" })), None);
     }
 
     #[test]
@@ -479,15 +519,10 @@ mod tests {
     }
 
     #[test]
-    fn argv_names_mcp_only_when_the_nest_gives_it() {
-        let mut spec = egg();
-        assert!(!build_argv(&spec, Session::Begin("s")).iter().any(|a| a == "--mcp-config"));
-        spec.mcp_url = Some("http://127.0.0.1:29147/s/oai-1".into());
-        let argv = build_argv(&spec, Session::Begin("s"));
-        let idx = argv.iter().position(|a| a == "--mcp-config").expect("mcp-config flag");
-        let config: serde_json::Value = serde_json::from_str(&argv[idx + 1]).unwrap();
-        assert_eq!(config["mcpServers"]["hum"]["url"], "http://127.0.0.1:29147/s/oai-1");
+    fn argv_keeps_the_hosts_own_servers_out() {
+        let argv = build_argv(&egg(), Session::Begin("s"));
         assert!(argv.iter().any(|a| a == "--strict-mcp-config"));
+        assert!(!argv.iter().any(|a| a == "--mcp-config"), "its tools come from its cell alone");
     }
 
     #[test]
@@ -533,17 +568,8 @@ mod tests {
 
     #[test]
     fn env_turns_off_what_a_cell_must_not_do() {
-        let env = build_env(&egg());
+        let env = build_env();
         assert!(env.iter().any(|(k, v)| k == "CLAUDE_CODE_DISABLE_ADAPTIVE_THINKING" && v == "1"));
         assert!(env.iter().any(|(k, v)| k == "ENABLE_TOOL_SEARCH" && v == "false"));
-    }
-
-    #[test]
-    fn env_user_override_wins() {
-        let mut spec = egg();
-        spec.env.insert("CLAUDE_CODE_DISABLE_FAST_MODE".into(), "0".into());
-        let env = build_env(&spec);
-        let last = env.iter().rev().find(|(k, _)| k == "CLAUDE_CODE_DISABLE_FAST_MODE").unwrap();
-        assert_eq!(last.1, "0");
     }
 }

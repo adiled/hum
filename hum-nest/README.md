@@ -8,11 +8,10 @@ crate is that, for a Rust nurse, in parts that can be used apart.
 | part | what it is |
 |---|---|
 | the contract (`Nurse`, `Egg`, `Cell`) | what a hive writes: how it raises a cell, and what a cell is |
-| `Nest` (`hum_nest::nest`) | the cells and the waiting blooms. Give it tones with `opens`, `cancel` and `feeds`, give it cells with `take`, and it sounds what grows through the function it was made with |
+| `Nest` (`hum_nest::nest`) | the cells and the waiting blooms. Give it tones with `opens`, `cancel` and `feeds`, let a cell be in it with `be`, and it sounds what grows through the function it was made with |
 | `NestConfig` (`hum_nest::config`) | the `nest` section of a hive's config: its room, and its bounds |
 | `hum_nest::process` | what belongs to a cell that is a process: `Bounds`, `tend`, `Vitals` |
-| `hum_nest::mcp` | the MCP a cell reaches its bloom's tools through |
-| `serve_nurse` (`hum_nest::serve`) | a `Nest` run on a thrum link to humd, with its MCP |
+| `serve_nurse` (`hum_nest::serve`) | a `Nest` run on a thrum link to humd |
 | `hum_nest::suspicion` | classifiers humd's drone reads a cell's words with |
 
 ## A cell
@@ -26,14 +25,19 @@ it is `open`:
   empty again when that bloom closes. A cancel closes the bloom and
   leaves the cell.
 
-A nest gets a cell by asking its nurse to `raise` one for a bloom that
-has none, or by being handed one with `Nest::take`. A bloom with no cell
-waits, first opened first grown.
+A nest asks its nurse to `raise` a cell for a bloom that has none, and a
+cell may also come to be in it unasked, with `Nest::be`. A bloom with no
+cell waits, first opened first grown.
+
+A cell reaches its bloom's tools by saying `tendril-reach`, and the nest
+feeds it the `tendril-result`, as it does every tone of the bloom.
 
 ## Room, and bounds
 
 The nest has room for `maxCells` cells kept for a sid, and its
-`headroom` is its empty cells and the cells it may still raise.
+`headroom` is its empty cells and the cells it may still raise. A cell it
+lets go, to make room or past its bounds, is stilled, and speaks for the
+bloom in it until it leaves.
 
 Everything that speaks of a machine is apart from that: `idleMs`,
 `wallClockMs` and the process bounds, in `hum_nest::process` and the

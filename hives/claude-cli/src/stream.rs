@@ -14,7 +14,7 @@
 //! [`Grower`] turns claude's events into tones. Its init is a `cell-ready`
 //! pulse. Each content block unfurls as one petal by its index, text as
 //! text and thinking as a sepal sealed by its signature; a tool use unfurls
-//! nothing, since its call reaches through the nest's MCP. Its result wilts
+//! nothing, since its call reaches as a tendril of its own. Its result wilts
 //! the bloom with its usage as nectar, `max_tokens` when it ran out, or,
 //! when claude flags it an error, errs with claude's reason, which claude
 //! gives there and not on stderr.
@@ -82,7 +82,7 @@ pub fn heard(tone: &Value, told: &mut Option<String>) -> Option<String> {
         }
         "tendril-result" => {
             let call_id = tone.get("callId").and_then(Value::as_str)?;
-            let grasped = hum_nest::ToolResult::of(tone);
+            let grasped = crate::reach::ToolResult::of(tone);
             Some(json!({
                 "type": "user",
                 "message": { "role": "user", "content": [{ "type": "tool_result", "tool_use_id": call_id, "content": grasped.output }] }

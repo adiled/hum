@@ -23,7 +23,7 @@ It sits in a tight three-layer stack:
 nestlers                 ← humans, agents, plugins, HTTP frontends
   │   thrum tones (JSON over NDJSON)
   ▼
-humd                     ← per-machine daemon: admission, routing, MCP, drone
+humd                     ← per-machine daemon: admission, routing, drone
   │   ensemble routing (this crate)
   ▼
 peer transport           ← InMemory · TCP · TLS · Iroh (QUIC + Noise)

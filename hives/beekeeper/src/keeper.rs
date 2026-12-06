@@ -75,7 +75,7 @@ impl Keeper {
             left,
             stilled: silence.clone(),
         }));
-        nest.take(Cell { mark: None, model: flower, open: true, feed, mmm: Arc::new(tokio::sync::Mutex::new(mmm)), emerged, ephemeral: false, silence });
+        nest.be(Cell { model: flower, open: true, feed, mmm: Arc::new(tokio::sync::Mutex::new(mmm)), emerged, ephemeral: false, silence });
     }
 
     fn cell_left(&self, sid: &str) -> bool {
@@ -259,7 +259,7 @@ mod tests {
             let keeper = Arc::new(Keeper::new(HIVE, vec!["flora".into()], Arc::new(hive_of)));
             let sounded = Arc::new(Mutex::new(Vec::new()));
             let heard = sounded.clone();
-            let ground = Ground { home: std::env::temp_dir().to_string_lossy().into_owned(), first_model: "flora".into(), mcp_url: None };
+            let ground = Ground { home: std::env::temp_dir().to_string_lossy().into_owned(), first_model: "flora".into() };
             let nest = Nest::new(keeper.clone(), NestConfig::default(), ground, move |tone| heard.lock().unwrap().push(tone));
             Hosting { keeper, nest, sounded }
         }

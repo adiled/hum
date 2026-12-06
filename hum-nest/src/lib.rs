@@ -1,4 +1,3 @@
-use std::collections::HashMap;
 use std::sync::Arc;
 
 use anyhow::Result;
@@ -9,14 +8,12 @@ use tokio::sync::{mpsc, Mutex};
 use tokio_util::sync::CancellationToken;
 
 pub mod config;
-pub mod mcp;
 pub mod nest;
 pub mod process;
 pub mod serve;
 pub mod suspicion;
 
 pub use config::NestConfig;
-pub use mcp::{ToolDef, ToolResult};
 pub use nest::{Ground, Nest};
 pub use serve::{serve_nurse, NurseAdvert};
 pub use suspicion::{Classifier, NoopClassifier, RegexClassifier, Suspicion};
@@ -26,8 +23,6 @@ pub struct Egg {
     pub sid: HumId,
     pub model_id: String,
     pub cwd: String,
-    pub mcp_url: Option<String>,
-    pub env: HashMap<String, String>,
     pub bounds: process::Bounds,
     pub prompt: thrum_core::PromptBody,
 }
@@ -38,8 +33,6 @@ impl Egg {
             sid,
             model_id: model_id.into(),
             cwd: cwd.into(),
-            mcp_url: None,
-            env: HashMap::new(),
             bounds: process::Bounds::default(),
             prompt: thrum_core::PromptBody::default(),
         }
@@ -47,7 +40,6 @@ impl Egg {
 }
 
 pub struct Cell {
-    pub mark: Option<u32>,
     pub model: String,
     pub open: bool,
     pub feed: mpsc::Sender<Value>,
@@ -98,10 +90,6 @@ pub trait Nurse: Send + Sync {
 
     fn grows_on(&self) -> bool {
         false
-    }
-
-    fn call_id(&self, _call: &Value) -> Option<String> {
-        None
     }
 
     async fn curate(&self, _sid: &HumId, _cwd: &str) -> Result<CurateReport> {

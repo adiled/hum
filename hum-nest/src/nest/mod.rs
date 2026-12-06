@@ -83,9 +83,16 @@ enum Way {
     Waits,
 }
 
+enum Said {
+    Gone,
+    Unheard,
+    For { sid: String, emptied: bool },
+}
+
 #[derive(Default)]
 struct Held {
     cells: HashMap<u64, Kept>,
+    leaving: HashMap<u64, Kept>,
     of_sid: HashMap<String, u64>,
     raising: usize,
     emptied: u64,
@@ -113,7 +120,7 @@ impl Held {
         self.cells.values().filter(|cell| cell.open).count()
     }
 
-    fn kept_for_a_sid(&self) -> usize {
+    fn not_open(&self) -> usize {
         self.cells.len() - self.open()
     }
 
@@ -157,13 +164,43 @@ impl Held {
         }
         Some(cell)
     }
+
+    fn lets_go(&mut self, id: u64) -> bool {
+        let Some(cell) = self.removes(id) else { return false };
+        cell.silence.cancel();
+        self.leaving.insert(id, cell);
+        true
+    }
+
+    fn said(&mut self, id: u64, chi: &str) -> Said {
+        let kept = self.cells.contains_key(&id);
+        let Some(cell) = self.cells.get_mut(&id).or_else(|| self.leaving.get_mut(&id)) else { return Said::Gone };
+        cell.last_touched = now_ms();
+        let Some(sid) = cell.sid.clone() else { return Said::Unheard };
+        let closes = chi == "wilt" || chi == "error";
+        cell.unfurled = true;
+        if chi == "wilt" {
+            cell.grown += 1;
+        }
+        if closes {
+            cell.wilted = true;
+        }
+        let open = cell.open;
+        if !kept {
+            return if self.of_sid.contains_key(&sid) { Said::Unheard } else { Said::For { sid, emptied: false } };
+        }
+        let emptied = closes && open;
+        if emptied {
+            self.empties(id);
+        }
+        Said::For { sid, emptied }
+    }
 }
 
 #[derive(Debug, Clone, Default)]
 pub struct Ground {
     pub home: String,
     pub first_model: String,
-    pub mcp_url: Option<String>,
 }
 
 struct Whole {
@@ -192,8 +229,7 @@ impl Nest {
     }
 
     fn room(&self, held: &Held) -> Value {
-        let kept = self.0.nurse.raises().then_some(held.kept_for_a_sid() + held.raising);
-        self.0.limits.headroom(kept, held.open(), held.empty())
+        self.0.limits.headroom(self.0.nurse.raises(), held.not_open() + held.raising, held.open(), held.empty())
     }
 
     fn pulse(&self, held: &Held, kind: &str) {
@@ -260,7 +296,7 @@ impl Nest {
                 || (shape.grafted > 0 && cell.grown != shape.grafted);
             if stale {
                 trace!(sid = %open.sid, grafted = shape.grafted, "nurse.cell.raised-anew");
-                held.removes(id);
+                held.lets_go(id);
             } else if let Some(cell) = held.cells.get_mut(&id) {
                 cell.wilted = false;
                 cell.last_touched = now_ms();
@@ -276,11 +312,11 @@ impl Nest {
         if !self.0.nurse.raises() {
             return Way::Waits;
         }
-        if held.kept_for_a_sid() + held.raising >= self.0.limits.max_cells() {
+        if held.not_open() + held.raising >= self.0.limits.max_cells() {
             let Some(wilted) = held.longest_wilted() else {
                 return Way::Waits;
             };
-            held.removes(wilted);
+            held.lets_go(wilted);
             warn!(cell = wilted, "nurse.cell.evict.lru");
             metrics::counter!("hum_cell_evictions_total", "reason" => "lru").increment(1);
             self.pulse(held, "cell-evicted");
@@ -295,7 +331,7 @@ impl Nest {
         }
         held.empty_for(&open.model).is_some()
             || (self.0.nurse.raises()
-                && (held.kept_for_a_sid() + held.raising < self.0.limits.max_cells() || held.longest_wilted().is_some()))
+                && (held.not_open() + held.raising < self.0.limits.max_cells() || held.longest_wilted().is_some()))
     }
 
     fn takes_up_the_waiting(&self) {
@@ -320,7 +356,6 @@ impl Nest {
         let hum_sid = hum_identity::HumId::parse(&open.sid).unwrap_or_else(|_| hum_identity::HumId::from_foreign(&open.sid));
         let mut egg = Egg::new(hum_sid, open.model.clone(), self.0.ground.home.clone());
         egg.prompt = shape.body.clone();
-        egg.mcp_url = self.0.ground.mcp_url.as_ref().map(|url| format!("{url}/s/{}", path_safe(&open.sid)));
         egg.bounds = self.0.limits.bounds.clone();
 
         let cell = match self.0.nurse.raise(egg).await {
@@ -340,7 +375,7 @@ impl Nest {
         trace!(sid = %open.sid, "nurse.cell.spawned");
     }
 
-    pub fn take(&self, cell: Cell) {
+    pub fn be(&self, cell: Cell) {
         self.settles(cell, None);
         self.takes_up_the_waiting();
     }
@@ -394,23 +429,16 @@ impl Nest {
                     let closes = chi == "wilt" || chi == "error";
                     let sid = {
                         let mut held = nest.0.held.lock();
-                        let Some(cell) = held.cells.get_mut(&id) else { break };
-                        cell.last_touched = now_ms();
-                        let sid = cell.sid.clone();
-                        if sid.is_some() {
-                            cell.unfurled = true;
-                            if chi == "wilt" {
-                                cell.grown += 1;
-                            }
-                            if closes {
-                                cell.wilted = true;
-                                if cell.open {
-                                    held.empties(id);
+                        match held.said(id, &chi) {
+                            Said::Gone => break,
+                            Said::Unheard => None,
+                            Said::For { sid, emptied } => {
+                                if emptied {
                                     nest.pulse(&held, "cell-idle");
                                 }
+                                Some(sid)
                             }
                         }
-                        sid
                     };
                     let Some(sid) = sid else {
                         trace!(cell = id, %chi, "nurse.cell.empty.said");
@@ -439,8 +467,17 @@ impl Nest {
             }
             {
                 let mut held = nest.0.held.lock();
-                let Some(mut left) = held.removes(id) else { return };
-                if !left.wilted && let Some(sid) = left.sid.take() {
+                let (mut left, kept) = match held.removes(id) {
+                    Some(left) => (left, true),
+                    None => match held.leaving.remove(&id) {
+                        Some(left) => (left, false),
+                        None => return,
+                    },
+                };
+                if !left.wilted
+                    && let Some(sid) = left.sid.take()
+                    && !held.of_sid.contains_key(&sid)
+                {
                     match left.bloom.take().filter(|_| !left.unfurled) {
                         Some(bloom) => held.waiting.push_front(bloom),
                         None => nest.sound(json!({
@@ -451,7 +488,9 @@ impl Nest {
                         })),
                     }
                 }
-                nest.pulse(&held, "cell-died");
+                if kept {
+                    nest.pulse(&held, "cell-died");
+                }
             }
             nest.takes_up_the_waiting();
             trace!(cell = id, exit_code, "nurse.cell.exit");
@@ -461,7 +500,7 @@ impl Nest {
     pub(super) fn leaves(&self, id: u64, kind: &str) -> bool {
         {
             let mut held = self.0.held.lock();
-            if held.removes(id).is_none() {
+            if !held.lets_go(id) {
                 return false;
             }
             self.pulse(&held, kind);
@@ -513,19 +552,11 @@ impl Nest {
     pub fn humd_went_away(&self) {
         let mut held = self.0.held.lock();
         held.cells.clear();
+        held.leaving.clear();
         held.of_sid.clear();
         held.waiting.clear();
         self.pulse(&held, "cell-died");
     }
-}
-
-fn path_safe(sid: &str) -> String {
-    sid.bytes()
-        .map(|b| match b {
-            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => (b as char).to_string(),
-            _ => format!("%{b:02X}"),
-        })
-        .collect()
 }
 
 fn now_ms() -> u64 {

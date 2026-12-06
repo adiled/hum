@@ -44,7 +44,7 @@ impl Living {
             says: std::sync::Mutex::new(Some(says)),
             leaves: std::sync::Mutex::new(Some(leaves)),
         });
-        (living, Cell { mark: None, model: model.into(), open, feed, mmm: Arc::new(Mutex::new(mmm)), emerged, ephemeral, silence })
+        (living, Cell { model: model.into(), open, feed, mmm: Arc::new(Mutex::new(mmm)), emerged, ephemeral, silence })
     }
 
     fn fed(&self) -> Vec<String> {
@@ -120,7 +120,7 @@ impl Hosted {
         let nurse = Arc::new(nurse);
         let heard = Heard::default();
         let limits = NestConfig { max_cells, ..NestConfig::default() };
-        let ground = Ground { home: std::env::temp_dir().to_string_lossy().into_owned(), first_model: "m".into(), mcp_url: None };
+        let ground = Ground { home: std::env::temp_dir().to_string_lossy().into_owned(), first_model: "m".into() };
         let sounded = heard.clone();
         let nest = Nest::new(nurse.clone(), limits, ground, move |tone| sounded.0.lock().unwrap().push(tone));
         Self { nurse, heard, nest }
@@ -147,9 +147,9 @@ impl Hosted {
         self.nurse.raised.lock().unwrap().clone()
     }
 
-    fn takes(&self, model: &str) -> Arc<Living> {
+    fn open_cell(&self, model: &str) -> Arc<Living> {
         let (living, cell) = Living::cell(model, true, false);
-        self.nest.take(cell);
+        self.nest.be(cell);
         living
     }
 
@@ -189,6 +189,32 @@ async fn a_cell_outliving_its_wall_clock_is_evicted() {
 }
 
 #[tokio::test]
+async fn a_cell_past_its_wall_clock_still_closes_its_bloom() {
+    let nest = Hosted::new(Fake::default());
+    nest.opens("a", "one").await;
+    let id = nest.cell_of("a").unwrap();
+    let cell = nest.raised()[0].clone();
+    assert!(nest.nest.outlived(id, cell.stilled.clone(), Duration::from_millis(10)).await);
+    cell.says(json!({ "chi": "wilt", "reason": "cancel" })).await;
+    until("the bloom wilts", || !nest.heard.ended("a").is_empty()).await;
+    cell.leaves();
+    until("the cell is gone", || nest.nest.0.held.lock().leaving.is_empty()).await;
+    assert_eq!(nest.heard.ended("a"), ["wilt cancel"], "its own wilt closes the bloom, and once");
+}
+
+#[tokio::test]
+async fn a_bloom_whose_cell_was_let_go_wilts_when_the_cell_leaves() {
+    let nest = Hosted::new(Fake::default());
+    nest.opens("a", "one").await;
+    let id = nest.cell_of("a").unwrap();
+    let cell = nest.raised()[0].clone();
+    assert!(nest.nest.outlived(id, cell.stilled.clone(), Duration::from_millis(10)).await);
+    cell.leaves_with(1);
+    until("the bloom wilts", || !nest.heard.ended("a").is_empty()).await;
+    assert_eq!(nest.heard.ended("a"), ["wilt error"]);
+}
+
+#[tokio::test]
 async fn a_wall_clock_leaves_the_cell_raised_after_its_own() {
     let nest = Hosted::new(Fake::default());
     nest.opens("a", "one").await;
@@ -211,7 +237,8 @@ async fn an_old_cells_exit_leaves_the_cell_raised_after_it() {
     nest.opens("a", "two").await;
     let next = nest.cell_of("a").unwrap();
     nest.raised()[0].leaves_with(137);
-    until("the old cell is gone", || nest.nest.0.held.lock().cells.len() == 1).await;
+    until("the old cell is gone", || nest.nest.0.held.lock().leaving.is_empty()).await;
+    assert!(nest.heard.ended("a").is_empty(), "the old cell's leaving closes no bloom of the sid its successor holds");
     assert!(!nest.raised()[1].stilled.is_cancelled(), "the old cell's exit leaves its successor alive");
     assert_eq!(nest.cell_of("a"), Some(next));
 }
@@ -377,7 +404,7 @@ async fn a_nest_that_raises_none_keeps_a_bloom_waiting_for_a_cell() {
     assert!(nest.raised().is_empty());
     assert!(nest.heard.ended("a").is_empty(), "the bloom stays open");
 
-    let cell = nest.takes("m");
+    let cell = nest.open_cell("m");
     until("the cell takes up the bloom", || nest.waiting().is_empty()).await;
     until("the cell is fed", || !cell.fed.lock().unwrap().is_empty()).await;
     assert_eq!(cell.fed(), ["what flowers today?"]);
@@ -392,7 +419,7 @@ async fn a_nest_that_raises_none_keeps_a_bloom_waiting_for_a_cell() {
 #[tokio::test]
 async fn a_bloom_opens_into_an_empty_cell_that_was_there_first() {
     let nest = Hosted::raising_none();
-    let cell = nest.takes("m");
+    let cell = nest.open_cell("m");
     assert_eq!(nest.heard.room(), json!({ "freeSlots": 1, "totalSlots": 1 }));
     nest.opens("a", "hello").await;
     assert_eq!(cell.fed(), ["hello"]);
@@ -406,7 +433,7 @@ async fn first_opened_is_first_grown() {
     let nest = Hosted::raising_none();
     nest.opens("a", "first").await;
     nest.opens("b", "second").await;
-    let cell = nest.takes("m");
+    let cell = nest.open_cell("m");
     until("the first bloom is taken up", || nest.waiting() == ["b"]).await;
     cell.grows("one").await;
     until("the second bloom is taken up", || nest.waiting().is_empty()).await;
@@ -420,8 +447,8 @@ async fn first_opened_is_first_grown() {
 #[tokio::test]
 async fn two_cells_each_hold_their_own_bloom() {
     let nest = Hosted::raising_none();
-    let one = nest.takes("m");
-    let two = nest.takes("m");
+    let one = nest.open_cell("m");
+    let two = nest.open_cell("m");
     nest.opens("a", "for the first").await;
     nest.opens("b", "for the second").await;
     assert_eq!(one.fed(), ["for the first"]);
@@ -436,11 +463,11 @@ async fn two_cells_each_hold_their_own_bloom() {
 #[tokio::test]
 async fn a_bloom_grows_only_in_a_cell_of_its_model() {
     let nest = Hosted::raising_none();
-    let clover = nest.takes("clover");
+    let clover = nest.open_cell("clover");
     nest.tone(json!({ "chi": "prompt", "sid": "a", "modelId": "thyme", "text": "for thyme" })).await.unwrap();
     assert_eq!(nest.waiting(), ["a"]);
     assert!(clover.fed().is_empty());
-    let thyme = nest.takes("thyme");
+    let thyme = nest.open_cell("thyme");
     until("thyme's cell takes it up", || nest.waiting().is_empty()).await;
     until("thyme's cell is fed", || !thyme.fed.lock().unwrap().is_empty()).await;
     assert_eq!(thyme.fed(), ["for thyme"]);
@@ -449,8 +476,8 @@ async fn a_bloom_grows_only_in_a_cell_of_its_model() {
 #[tokio::test]
 async fn blooms_of_one_sid_grow_one_after_another() {
     let nest = Hosted::raising_none();
-    let one = nest.takes("m");
-    let two = nest.takes("m");
+    let one = nest.open_cell("m");
+    let two = nest.open_cell("m");
     nest.opens("a", "first").await;
     nest.opens("a", "then").await;
     assert_eq!(nest.waiting(), ["a"], "its second bloom waits though a cell is empty");
@@ -462,7 +489,7 @@ async fn blooms_of_one_sid_grow_one_after_another() {
 #[tokio::test]
 async fn a_cancel_closes_the_bloom_in_an_open_cell_and_leaves_the_cell_empty() {
     let nest = Hosted::raising_none();
-    let cell = nest.takes("m");
+    let cell = nest.open_cell("m");
     nest.opens("a", "never mind").await;
     nest.cancels("a").await;
     assert_eq!(nest.heard.ended("a"), ["wilt cancel"]);
@@ -479,7 +506,7 @@ async fn a_cancel_closes_the_bloom_in_an_open_cell_and_leaves_the_cell_empty() {
 #[tokio::test]
 async fn a_bloom_whose_open_cell_left_before_it_unfurled_goes_to_the_next_cell() {
     let nest = Hosted::raising_none();
-    let gone = nest.takes("m");
+    let gone = nest.open_cell("m");
     nest.opens("a", "anyone?").await;
     nest.opens("b", "later").await;
     gone.leaves();
@@ -487,7 +514,7 @@ async fn a_bloom_whose_open_cell_left_before_it_unfurled_goes_to_the_next_cell()
     assert!(nest.heard.ended("a").is_empty());
     assert_eq!(nest.heard.room(), json!({ "freeSlots": 0, "totalSlots": 1 }));
 
-    let next = nest.takes("m");
+    let next = nest.open_cell("m");
     until("the next cell is fed", || !next.fed.lock().unwrap().is_empty()).await;
     assert_eq!(next.fed(), ["anyone?"]);
 }
@@ -495,7 +522,7 @@ async fn a_bloom_whose_open_cell_left_before_it_unfurled_goes_to_the_next_cell()
 #[tokio::test]
 async fn a_bloom_whose_open_cell_left_mid_growth_breaks_off() {
     let nest = Hosted::raising_none();
-    let gone = nest.takes("m");
+    let gone = nest.open_cell("m");
     nest.opens("a", "anyone?").await;
     gone.says(json!({ "chi": "unfurl", "petal": 0, "kind": "text", "text": "well" })).await;
     until("it unfurls", || nest.heard.said("a") == "well").await;
@@ -508,7 +535,7 @@ async fn a_bloom_whose_open_cell_left_mid_growth_breaks_off() {
 #[tokio::test]
 async fn a_bloom_takes_an_empty_cell_before_one_is_raised() {
     let nest = Hosted::new(Fake::default());
-    let cell = nest.takes("m");
+    let cell = nest.open_cell("m");
     nest.opens("a", "one").await;
     nest.opens("b", "two").await;
     assert_eq!(cell.fed(), ["one"]);
@@ -519,7 +546,7 @@ async fn a_bloom_takes_an_empty_cell_before_one_is_raised() {
 #[tokio::test]
 async fn when_humd_goes_away_every_cell_is_stilled_and_no_bloom_waits() {
     let nest = Hosted::holding(Fake::default(), 1);
-    let open = nest.takes("other");
+    let open = nest.open_cell("other");
     nest.opens("a", "one").await;
     nest.opens("b", "two").await;
     nest.nest.humd_went_away();

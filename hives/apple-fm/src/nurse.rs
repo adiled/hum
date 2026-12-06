@@ -98,7 +98,6 @@ impl Nurse for AppleFm {
         });
 
         Ok(Cell {
-            mark: None,
             model,
             open: false,
             feed: tx_feed,

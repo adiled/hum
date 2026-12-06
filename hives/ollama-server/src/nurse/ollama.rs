@@ -309,7 +309,6 @@ impl Nurse for OllamaNurse {
         });
 
         Ok(Cell {
-            mark: None,
             model,
             open: false,
             feed: tx_feed,
