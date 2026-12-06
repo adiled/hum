@@ -113,6 +113,14 @@ Where a nurse's cells live. humd hosts none.
 | **graft** | the blooms before a prompt, carried on it for a cell that did not grow them, as a grown branch is joined to new roots and grows on as one plant. |
 | **scout** | a subagent a cell sends out from its bloom to explore, which comes back with what it found. |
 
+## The beekeeper
+
+| term | meaning |
+|---|---|
+| **beekeeper** | a nurse that grows nothing itself. It keeps flowers, and each is grown by whoever visits it. |
+| **flower** | a model a beekeeper keeps. A bloom opened on it stays open and waits for a visit. |
+| **visit** | a bloom opened on a flower by a bee of the beekeeper's own hive. It leaves carrying the oldest bloom waiting there, and the next bloom on its sid brings what that one grows. |
+
 ## How a bloom grows
 
 Said on its prompt.

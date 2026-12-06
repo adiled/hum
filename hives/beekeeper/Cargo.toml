@@ -1,0 +1,31 @@
+[package]
+name = "beekeeper"
+version = "0.35.2"
+edition = "2024"
+license = "MIT"
+description = "A nurse that grows nothing itself: it keeps flowers, and each is grown by whoever visits it."
+
+[dependencies]
+thrum-core = { path = "../../thrum-core" }
+hum-identity = { path = "../../hum-identity" }
+hum-thrum = { path = "../../hum-thrum" }
+hum-paths = { path = "../../hum-paths" }
+tokio = { version = "1", features = ["full"] }
+serde_json = "1"
+anyhow = "1"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+[dev-dependencies]
+humd = { path = "../../humd" }
+tempfile = "3"
+
+[lib]
+name = "beekeeper"
+path = "src/lib.rs"
+
+[[bin]]
+name = "beekeeper"
+path = "src/main.rs"
+
+[workspace]
