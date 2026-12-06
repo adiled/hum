@@ -34,7 +34,7 @@
 # tables are read out of it. For what a party does with a tone, THRUM.md
 # wins.
 
-THRUM 0.8.0
+THRUM 0.8.1
 
 ENVELOPE
 DOC what every tone carries, whatever its chi
@@ -43,9 +43,11 @@ DOC which vibration this is
 FIELD rid string
 DOC the echo key: an echo, or a reply, carries the rid of what it answers; never a dedup key
 FIELD from string?
-DOC who sounded it: a humd's hid in hex when crossing humds, a bee's name on a local socket
+DOC the humd it came from, in hex: the one that sounded it, or the one that carried it across; a bee's tone that stays local has none
 FIELD to string?
 DOC the humd it is for, in hex; absent when it stays local
+FIELD bid string?
+DOC the bee that sounded it, by its hid; humd writes it on every tone it carries from a bee, and drops what a bee wrote there
 FIELD sigil string?
 DOC the 12-character hash of the sid, stable across reconnects
 FIELD sid string?
@@ -95,21 +97,21 @@ DOC the chi values the bee speaks
 FIELD propensity any?
 DOC the bee's typology: statefulness, richness, wire
 FIELD headroom headroom?
-DOC a nurse: how many more cells it can take
+DOC a nurse: how many more blooms it has a cell for
 FIELD source string?
 DOC where the bee's source lives, a URL
 FIELD bind any?
 DOC an address the bee may be reached at, for the ensemble's manifest of it
 
 CHI prompt
-DOC open a bloom: its petals, the blooms before it, and how the cell should grow it
+DOC open a bloom: its petals, the blooms before it, and how it should grow
 EMITS forager
 HEARS nurse
 CARRIES ensemble
 FIELD modelId string?
 DOC the model to grow it; any nurse with room, growing with a model of its own, when absent
 FIELD cwd string?
-DOC where the bloom builds: hum://<humdid>/<path>
+DOC where the bloom builds: hum://<humdid>/<path>, or hum:///<path> on the bee's own humd
 FIELD systemPrompt string?
 DOC the words the cell is given before the bloom's
 FIELD text string?
@@ -141,7 +143,7 @@ DOC how much the cell reasons first
 FIELD scion string?
 DOC the text that comes after the bloom: it grows what joins where it starts to this
 FIELD graft [bloom]?
-DOC the blooms of its sigil before it, oldest first, for a cell that did not grow them
+DOC the blooms of its sigil before it, oldest first, for a cell they did not grow in
 
 CHI cancel
 DOC stop the open bloom
@@ -240,7 +242,7 @@ DOC stop; max_tokens when its season ran out; refusal; cancel; or the cell's own
 FIELD nectar any?
 DOC what the bloom took: tokens in and out, cache reads and writes
 FIELD exitCode int?
-DOC the cell process's exit code, when it had one
+DOC the exit code of the cell's process, when the cell is one
 FIELD subtype string?
 DOC the cell's own word for how it closed
 
@@ -266,7 +268,7 @@ CARRIES ensemble
 FIELD kind pulse-kind
 DOC the moment in the cell's life
 FIELD pid int?
-DOC the cell's process
+DOC the cell's process, when the cell is one
 FIELD headroom headroom?
 DOC the nurse's headroom after this
 FIELD cell string?
@@ -475,11 +477,11 @@ DOC the event, as thehum logged it
 # Shapes nested in bodies.
 
 SHAPE headroom
-DOC how many more cells a nurse can take
+DOC how many more blooms a nurse has a cell for
 FIELD freeSlots uint
-DOC cells it can still take
+DOC its empty cells, and the cells it may still raise
 FIELD totalSlots uint
-DOC cells it can hold at most
+DOC its open cells, and the most it may raise
 
 SHAPE petal
 DOC one unit of content: in a prompt's content, and in a graft
@@ -600,15 +602,15 @@ DOC several candidate petals for one prompt: `bouquet`
 KIND pulse-kind
 DOC a moment in a cell's life
 VALUE cell-spawned
-DOC process created
+DOC a bloom has a cell: one raised for it, or an empty one that took it
 VALUE cell-ready
 DOC brooded: accepting prompts, its id, model and tools known
 VALUE cell-idle
-DOC the bloom wilted, no listeners
+DOC its bloom closed, and it is empty
 VALUE cell-died
-DOC process exited
+DOC the cell is gone from its nest
 VALUE cell-evicted
-DOC killed to make room
+DOC stilled by its nest: for room, left idle, or past its wall clock
 
 # Patterns: the figures tones make together.
 

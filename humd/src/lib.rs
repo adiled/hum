@@ -620,6 +620,13 @@ impl BuildSite {
         let host = self.humd.map(|h| h.to_hex()).unwrap_or_default();
         format!("hum://{host}/{}", self.path)
     }
+
+    fn uri_from(&self, here: Option<ensemble::Hid>) -> String {
+        match self.humd {
+            Some(humd) if Some(humd) != here => self.uri(),
+            _ => format!("hum:///{}", self.path),
+        }
+    }
 }
 
 enum Unserved {
@@ -1310,6 +1317,20 @@ impl ToneSink for HumdSink {
     }
 
     async fn hear(&self, client_id: &str, tone: Tone) {
+        let mut tone = tone;
+        if client_id != "ensemble"
+            && let Some(obj) = tone.as_object_mut()
+        {
+            let bee = self.manifests.read().get(client_id).and_then(|m| m.hid);
+            match bee {
+                Some(bee) => {
+                    obj.insert("bid".into(), Value::String(bee.to_hex()));
+                }
+                None => {
+                    obj.remove("bid");
+                }
+            }
+        }
         let chi_str = tone.get("chi").and_then(Value::as_str).unwrap_or("?");
         let chi: Option<Chi> = tone
             .get("chi")
@@ -1974,6 +1995,10 @@ impl ToneSink for HumdSink {
                         && let Some(sp) = system_prompt.as_ref()
                     {
                         obj.insert("systemPrompt".into(), Value::String(sp.clone()));
+                    }
+                    if let Some(site) = &site {
+                        let here = self.ensemble.as_ref().map(|e| e.me());
+                        obj.insert("cwd".into(), Value::String(site.uri_from(here)));
                     }
                     let tools = self.bloom_tools(client_id, site.is_some(), obj.get("tools"));
                     if tools.is_empty() {

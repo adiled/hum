@@ -1370,13 +1370,11 @@ version = "0.35.2"
 dependencies = [
  "anyhow",
  "async-trait",
- "axum",
  "command-group",
  "hum-identity",
  "hum-paths",
  "hum-thrum",
  "libc",
- "lru 0.12.5",
  "metrics",
  "parking_lot",
  "rand 0.8.8",
@@ -3990,10 +3988,8 @@ name = "thehum"
 version = "0.35.2"
 dependencies = [
  "anyhow",
- "async-trait",
  "chrono",
  "ed25519-dalek 2.2.0",
- "ensemble",
  "hex",
  "hum-identity",
  "hum-paths",
@@ -4001,8 +3997,6 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2 0.10.9",
- "thiserror 1.0.69",
- "thrum-core",
  "tokio",
  "tracing",
 ]

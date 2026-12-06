@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use tracing::warn;
 
-use crate::limits::Bounds;
+use crate::process::Bounds;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -46,9 +46,13 @@ impl NestConfig {
         self.max_cells.max(1)
     }
 
-    pub fn headroom(&self, live: usize) -> Value {
-        let total = self.max_cells();
-        json!({"freeSlots": total.saturating_sub(live), "totalSlots": total})
+    pub fn headroom(&self, raises: bool, not_open: usize, open: usize, empty: usize) -> Value {
+        let (to_raise, held) = if raises {
+            (self.max_cells().saturating_sub(not_open), self.max_cells())
+        } else {
+            (0, not_open)
+        };
+        json!({"freeSlots": to_raise + empty, "totalSlots": (held + open).max(1)})
     }
 }
 
@@ -73,10 +77,24 @@ mod tests {
     #[test]
     fn headroom_is_what_is_left_under_the_limit() {
         let cfg = NestConfig { max_cells: 2, ..NestConfig::default() };
-        assert_eq!(cfg.headroom(0), json!({"freeSlots": 2, "totalSlots": 2}));
-        assert_eq!(cfg.headroom(2), json!({"freeSlots": 0, "totalSlots": 2}));
-        assert_eq!(cfg.headroom(5), json!({"freeSlots": 0, "totalSlots": 2}));
+        assert_eq!(cfg.headroom(true, 0, 0, 0), json!({"freeSlots": 2, "totalSlots": 2}));
+        assert_eq!(cfg.headroom(true, 2, 0, 0), json!({"freeSlots": 0, "totalSlots": 2}));
+        assert_eq!(cfg.headroom(true, 5, 0, 0), json!({"freeSlots": 0, "totalSlots": 2}));
         let none = NestConfig { max_cells: 0, ..NestConfig::default() };
-        assert_eq!(none.headroom(0), json!({"freeSlots": 1, "totalSlots": 1}));
+        assert_eq!(none.headroom(true, 0, 0, 0), json!({"freeSlots": 1, "totalSlots": 1}));
+    }
+
+    #[test]
+    fn a_nest_that_raises_no_cell_has_the_room_of_its_empty_cells() {
+        let cfg = NestConfig::default();
+        assert_eq!(cfg.headroom(false, 0, 0, 0), json!({"freeSlots": 0, "totalSlots": 1}), "with no cell it is full");
+        assert_eq!(cfg.headroom(false, 0, 3, 2), json!({"freeSlots": 2, "totalSlots": 3}));
+        assert_eq!(cfg.headroom(false, 2, 1, 2), json!({"freeSlots": 2, "totalSlots": 3}), "every cell it holds is counted");
+    }
+
+    #[test]
+    fn empty_cells_add_to_the_room_of_a_nest_that_raises() {
+        let cfg = NestConfig { max_cells: 2, ..NestConfig::default() };
+        assert_eq!(cfg.headroom(true, 1, 3, 1), json!({"freeSlots": 2, "totalSlots": 5}));
     }
 }

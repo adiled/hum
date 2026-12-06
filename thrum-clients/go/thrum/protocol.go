@@ -13,6 +13,7 @@ type Envelope struct {
 	Rid string `json:"rid"`
 	From *string `json:"from,omitempty"`
 	To *string `json:"to,omitempty"`
+	Bid *string `json:"bid,omitempty"`
 	Sigil *string `json:"sigil,omitempty"`
 	Sid *string `json:"sid,omitempty"`
 	Wane *uint64 `json:"wane,omitempty"`

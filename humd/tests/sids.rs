@@ -190,3 +190,49 @@ async fn a_peer_attendants_error_comes_back_to_the_nurse_as_a_failed_grasp() {
     let late = grasp(&mut n_rx, "c4", QUIET).await;
     assert!(late.is_none(), "the reach's route outlived its answer: {late:?}");
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn every_tone_says_which_bee_sounded_it() {
+    let humd = Humd::start().await;
+    let nurse_key = humd.enter(thrum_core::Role::Nurse);
+    let n = hum_identity::HumId::mint().to_string();
+    let mut n_rx = humd.thrum.register_synthetic(n.clone());
+    humd.say(&n, hello(&nurse_key, thrum_core::Role::Nurse, json!({"models": [MODEL]}))).await;
+    let key = humd.enter(thrum_core::Role::Forager);
+    let f = hum_identity::HumId::mint().to_string();
+    let mut f_rx = humd.thrum.register_synthetic(f.clone());
+    humd.say(&f, hello(&key, thrum_core::Role::Forager, json!({}))).await;
+
+    humd.say(&f, prompt("mine")).await;
+    let heard = hear(&mut n_rx, "prompt", "mine").await;
+    assert_eq!(heard["bid"], key.hid.to_hex(), "{heard}");
+
+    let mut forged = prompt("forged");
+    forged["bid"] = json!("bee_someone_else");
+    humd.say(&f, forged).await;
+    let heard = hear(&mut n_rx, "prompt", "forged").await;
+    assert_eq!(heard["bid"], key.hid.to_hex(), "a bee said who it was, and was believed: {heard}");
+
+    humd.say(&n, unfurl("mine")).await;
+    let grown = hear(&mut f_rx, "unfurl", "mine").await;
+    assert_eq!(grown["bid"], nurse_key.hid.to_hex(), "{grown}");
+    assert!(humd.thrum.wire_strays().is_empty(), "{:?}", humd.thrum.wire_strays());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_tone_from_a_peer_names_the_bee_that_sounded_it_there() {
+    let near = Humd::start().await;
+    let far = Humd::start().await;
+    wire(&near, &far);
+    let (_, mut n_rx) = far.nurse().await;
+    let key = near.enter(thrum_core::Role::Forager);
+    let f = hum_identity::HumId::mint().to_string();
+    let mut f_rx = near.thrum.register_synthetic(f.clone());
+    near.say(&f, hello(&key, thrum_core::Role::Forager, json!({}))).await;
+    reaches(&mut f_rx, "models", MODEL).await;
+
+    near.say(&f, prompt("far")).await;
+    let heard = hear(&mut n_rx, "prompt", "far").await;
+    assert_eq!(heard["bid"], key.hid.to_hex(), "{heard}");
+    assert_eq!(heard["from"], near.ens.me().to_hex(), "from is still the humd it came through: {heard}");
+}

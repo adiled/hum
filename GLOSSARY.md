@@ -81,7 +81,7 @@ carries over.
 |---|---|
 | **forager** | the bee that prompts. It brings the outside world into the thrum, an HTTP / gRPC / SMS / stdio surface, and opens blooms. A tendril for a tool it put on its prompt reaches back to it. |
 | **nurse** | grows blooms in its cells. It claims the models it serves and its headroom, takes `chi:"prompt"` and answers with `chi:"unfurl"`s and a `chi:"wilt"`, reaching tendrils for its cells. All inference is nursing, and what it makes is words. |
-| **builder** | changes the world. It works the host it is on, running what a bloom composes there: a shell (`bash`) today, anything executable in time. A bloom says where it builds with its `cwd`, `hum://<humdid>/<path>` (`hum:///<path>` for its forager's own humd), and with no path the shell starts in the home directory of that host. With no `cwd` it builds at its forager's humd's home if the forager `builds`, and nowhere otherwise. |
+| **builder** | changes the world. It works the host it is on, running what a bloom composes there: a shell (`bash`) today, anything executable in time. A bloom says where it builds with its `cwd`, `hum://<humdid>/<path>` (`hum:///<path>` for the bee's own humd), and with no path the shell starts in the home directory of that host. With no `cwd` it builds at its forager's humd's home if the forager `builds`, and nowhere otherwise. |
 | **attendant** | serves the tools it offers, fixed and named, and runs nothing else, whether they read the world or change it. The scents of the models it names are among them. The line with a builder is who writes what runs: on a builder the bloom does, on an attendant the attendant does. |
 
 ## humd
@@ -98,9 +98,11 @@ Where a nurse's cells live. humd hosts none.
 
 | term | meaning |
 |---|---|
-| **nest** | the cells a hive hosts and the limits it keeps them under. A hive turns it on by using hum-nest, and the limits (`maxCells`, `idleMs`, cell `bounds`) are its own, in the `nest` section of its `hives/<hive>.json`. A humd hosts no nest. |
-| **cell** | one live LLM subprocess in a nurse's nest: the compute itself, what grows a `chi:"prompt"` into `chi:"unfurl"`s and a `chi:"wilt"`. Fungible: spawn, kill, respawn. The cell is where the hive meets the flower: a comb is made of cells, and so is every plant. |
-| **headroom** | how many more cells a nurse can take, which it claims on its hello and on each cell pulse. humd sends a prompt to a nurse with room, here or on a peer. |
+| **nest** | the cells a hive hosts and the blooms waiting for one. It has room for so many cells (`maxCells`), and its headroom comes from that. A hive turns it on by using hum-nest and sets it in the `nest` section of its `hives/<hive>.json`. A humd hosts no nest. |
+| **cell** | the compute itself, in a nurse's nest: where a `chi:"prompt"` grows into `chi:"unfurl"`s and a `chi:"wilt"`. A cell is empty or has a bloom in it. It has a model, and it is kept for one sid, whose blooms alone grow in it, or **open**, and any bloom of its model grows there, one at a time. The cell is where the hive meets the flower: a comb is made of cells, and so is every plant. |
+| **raise** | a nurse making a cell for a bloom that has none, from an egg, when its nest asks. A cell may also come to be in a nest unasked. |
+| **headroom** | how many more blooms a nurse has a cell for, which it claims on its hello and on each cell pulse: its empty cells, and the cells it may still raise. humd sends a prompt to a nurse with room, here or on a peer, and a bloom that reaches a nest with no cell for it waits there. |
+| **bounds** | what a nest holds a cell to when the cell runs on a machine: how long it may sit untouched, waiting on no tendril (`idleMs`), how long it may live (`wallClockMs`), and what its process may take (`rssBytes`, `fdCount`, `cpuSecs`, `nice`). The machine's terms are kept here and nowhere else in the nest. An open cell is outside them. |
 | **brood** | the state machine that walks a cell from cold to ready (PTY-only). |
 
 ## The bloom
@@ -110,8 +112,16 @@ Where a nurse's cells live. humd hosts none.
 | **bloom** | one turn of conversation. Opens with a `prompt`, grows by `unfurl`s, and closes with a `wilt`, or breaks off with an `error`; a `cancel` closes it early. |
 | **unfurl** | a petal growing, one tone at a time, until it is closed. |
 | **wilt** | the bloom closing. It carries the bloom's nectar. |
-| **graft** | the blooms before a prompt, carried on it for a cell that did not grow them, as a grown branch is joined to new roots and grows on as one plant. |
+| **graft** | the blooms before a prompt, carried on it for a cell they did not grow in, as a grown branch is joined to new roots and grows on as one plant. |
 | **scout** | a subagent a cell sends out from its bloom to explore, which comes back with what it found. |
+
+## The beekeeper
+
+| term | meaning |
+|---|---|
+| **beekeeper** | a nurse with no cells of its own. It keeps flowers, and its cells come to it as blooms from its own hive: open cells in its nest. |
+| **flower** | a model a beekeeper keeps. A bloom opened on it stays open and waits for a cell. |
+| **cross** | a beekeeper's cell meeting the oldest bloom waiting on its flower: the cell's bloom grows the words the waiting one opened with, and the cell's next bloom brings the words the waiting one grows. |
 
 ## How a bloom grows
 

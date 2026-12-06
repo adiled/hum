@@ -10,6 +10,7 @@ exclude = [
     "hives/ollama-server",
     "hives/bp7",
     "hives/bash",
+    "hives/beekeeper",
 ]
 members = [
     "thrum-core",

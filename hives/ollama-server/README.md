@@ -239,8 +239,9 @@ keeps at once, and the headroom the nurse claims; it pulses
 prompt evicts the least recently used cell, `idleMs` (default five
 minutes) ends a cell that has grown nothing for that long, and
 `bounds.wallClockMs`, when set, one that has lived that long since it
-was raised; each pulses `cell-evicted`. A `cancel` ends its cell too,
-which pulses `cell-died`. However a cell ends, the bloom growing in it
+was raised; each pulses `cell-evicted`. A `cancel` stops the bloom
+growing in its cell, which wilts it `cancel` and lives on for its sigil's
+next prompt. However a cell ends, the bloom growing in it
 wilts `cancel`, and a prompt still waiting for it is answered
 `ollama_cell_stilled`. The other `bounds` cap nothing here.
 

@@ -49,8 +49,9 @@ from the wire, not null.
 |---|---|---|
 | `chi` | `chi` | which vibration this is |
 | `rid` | `string` | the echo key: an echo, or a reply, carries the rid of what it answers; never a dedup key |
-| `from` | `string?` | who sounded it: a humd's hid in hex when crossing humds, a bee's name on a local socket |
+| `from` | `string?` | the humd it came from, in hex: the one that sounded it, or the one that carried it across; a bee's tone that stays local has none |
 | `to` | `string?` | the humd it is for, in hex; absent when it stays local |
+| `bid` | `string?` | the bee that sounded it, by its hid; humd writes it on every tone it carries from a bee, and drops what a bee wrote there |
 | `sigil` | `string?` | the 12-character hash of the sid, stable across reconnects |
 | `sid` | `string?` | the line of blooms it belongs to; the forager picks it |
 | `wane` | `uint?` | its place in its sigil's order: a Lamport clock, one per sigil |
@@ -64,6 +65,12 @@ from the wire, not null.
 Beyond the envelope, each chi declares its own body: a `prompt` carries
 `content`, `modelId`, `cwd` and the rest of [its fields](#prompt). What a
 tone may carry beyond that is the [declared keys](#declared-keys) law.
+
+humd writes `bid` on every tone it carries from a bee: the hid the bee's
+hello was admitted under. A bee cannot say it of itself, since humd
+replaces what it wrote there, and a tone from a connection with no
+admitted bee carries none. It rides unchanged across humds, where `from`
+and `to` name the humds at each end.
 
 ### Sigil
 
@@ -117,7 +124,7 @@ ensemble; the rest stay between a bee and its humd.
 | chi | sounded by | heard by | crosses humds | meaning |
 |---|---|---|---|---|
 | [`hello`](#hello) | any bee | humd |  | announce self: hive, role, signed identity |
-| [`prompt`](#prompt) | forager | nurse | yes | open a bloom: its petals, the blooms before it, and how the cell should grow it |
+| [`prompt`](#prompt) | forager | nurse | yes | open a bloom: its petals, the blooms before it, and how it should grow |
 | [`cancel`](#cancel) | forager | nurse | yes | stop the open bloom |
 | [`cleanup`](#cleanup) | forager | nurse, builder | yes | drop humd's state for a sigil |
 | [`curate`](#curate) | forager | nurse |  | manual compaction request |
@@ -208,20 +215,20 @@ announce self: hive, role, signed identity
 | `tools` | `[any]?` | an attendant: the fixed, named tools it serves |
 | `chis` | `[string]?` | the chi values the bee speaks |
 | `propensity` | `any?` | the bee's typology: statefulness, richness, wire |
-| `headroom` | `headroom?` | a nurse: how many more cells it can take |
+| `headroom` | `headroom?` | a nurse: how many more blooms it has a cell for |
 | `source` | `string?` | where the bee's source lives, a URL |
 | `bind` | `any?` | an address the bee may be reached at, for the ensemble's manifest of it |
 
 #### `prompt`
 
-open a bloom: its petals, the blooms before it, and how the cell should grow it
+open a bloom: its petals, the blooms before it, and how it should grow
 
 `EMITS forager` · `HEARS nurse` · `CARRIES ensemble`
 
 | field | type | meaning |
 |---|---|---|
 | `modelId` | `string?` | the model to grow it; any nurse with room, growing with a model of its own, when absent |
-| `cwd` | `string?` | where the bloom builds: hum://<humdid>/<path> |
+| `cwd` | `string?` | where the bloom builds: hum://<humdid>/<path>, or hum:///<path> on the bee's own humd |
 | `systemPrompt` | `string?` | the words the cell is given before the bloom's |
 | `text` | `string?` | the words, when the bloom is only words |
 | `content` | `[petal]?` | the petals the bloom opens with |
@@ -237,7 +244,7 @@ open a bloom: its petals, the blooms before it, and how the cell should grow it
 | `tendrils` | `tendrils?` | how the bloom reaches its tendrils |
 | `sepal` | `sepal?` | how much the cell reasons first |
 | `scion` | `string?` | the text that comes after the bloom: it grows what joins where it starts to this |
-| `graft` | `[bloom]?` | the blooms of its sigil before it, oldest first, for a cell that did not grow them |
+| `graft` | `[bloom]?` | the blooms of its sigil before it, oldest first, for a cell they did not grow in |
 
 #### `cancel`
 
@@ -333,7 +340,7 @@ close the bloom, with its nectar
 |---|---|---|
 | `reason` | `string` | stop; max_tokens when its season ran out; refusal; cancel; or the cell's own word |
 | `nectar` | `any?` | what the bloom took: tokens in and out, cache reads and writes |
-| `exitCode` | `int?` | the cell process's exit code, when it had one |
+| `exitCode` | `int?` | the exit code of the cell's process, when the cell is one |
 | `subtype` | `string?` | the cell's own word for how it closed |
 
 #### `error`
@@ -358,7 +365,7 @@ a cell's life, and headroom
 | field | type | meaning |
 |---|---|---|
 | `kind` | `pulse-kind` | the moment in the cell's life |
-| `pid` | `int?` | the cell's process |
+| `pid` | `int?` | the cell's process, when the cell is one |
 | `headroom` | `headroom?` | the nurse's headroom after this |
 | `cell` | `string?` | on cell-ready: the cell's id |
 | `model` | `string?` | on cell-ready: its model |
@@ -587,12 +594,12 @@ Shapes nested in bodies, not chis of their own.
 
 #### `headroom`
 
-how many more cells a nurse can take
+how many more blooms a nurse has a cell for
 
 | field | type | meaning |
 |---|---|---|
-| `freeSlots` | `uint` | cells it can still take |
-| `totalSlots` | `uint` | cells it can hold at most |
+| `freeSlots` | `uint` | its empty cells, and the cells it may still raise |
+| `totalSlots` | `uint` | its open cells, and the most it may raise |
 
 #### `petal`
 
@@ -720,11 +727,11 @@ a moment in a cell's life
 
 | value | meaning |
 |---|---|
-| `cell-spawned` | process created |
+| `cell-spawned` | a bloom has a cell: one raised for it, or an empty one that took it |
 | `cell-ready` | brooded: accepting prompts, its id, model and tools known |
-| `cell-idle` | the bloom wilted, no listeners |
-| `cell-died` | process exited |
-| `cell-evicted` | killed to make room |
+| `cell-idle` | its bloom closed, and it is empty |
+| `cell-died` | the cell is gone from its nest |
+| `cell-evicted` | stilled by its nest: for room, left idle, or past its wall clock |
 
 <!-- /thrum -->
 
@@ -853,10 +860,10 @@ breathes again whenever that changes:
 ### The bloom
 
 A bloom is one turn of conversation. It opens with a `prompt` on a `sid`
-the forager picks, carrying its petals in `content` and how the cell
-should grow it: `temperature`, `prune`, `season`, `frost`, `seed`,
-`trellis`, `tendrils`, `sepal`, `scion` ([prompt](#prompt)). What the
-cell grows comes back as `unfurl` tones, each growing one petal named by
+the forager picks, carrying its petals in `content` and how it should
+grow: `temperature`, `prune`, `season`, `frost`, `seed`,
+`trellis`, `tendrils`, `sepal`, `scion` ([prompt](#prompt)). What
+grows comes back as `unfurl` tones, each growing one petal named by
 its [kind](#petal-kind) until the petal is `closed`, and the nectar the
 bloom took rides on its `wilt`. A `cancel` closes it early, as a wilt
 whose reason is `cancel`; an `error` is the bloom breaking off. A prompt
@@ -877,10 +884,10 @@ off with `code: "nurse-gone"`, and its forager may prompt it again.
 A prompt's `graft` is the blooms of its sigil before it, oldest first, as
 its forager has them: each the `content` its prompt carried and the
 petals that `grew`, its tendrils and their grasps among them. It is for a
-cell that did not grow them: a stateless nurse, a fresh cell, another
-nurse than last time, a history its forager has edited. A nurse whose
-cell grew every bloom the graft holds grows on from its own; any other
-grows from the graft, as if its cell had grown it.
+cell they did not grow in: a stateless nurse, a fresh cell, another
+nurse than last time, a history its forager has edited. A nurse in whose
+cell every bloom the graft holds grew grows on from its own; any other
+grows from the graft, as if they had grown in its cell.
 
 A prompt with no `content` opens no new turn: its bloom grows on from
 the graft's last bloom, from where that stopped. A last bloom whose
@@ -979,11 +986,13 @@ A prompt's `cwd` says where its bloom builds: `hum://<humdid>/<path>`,
 the builder on that humd, its shell starting in `<path>`. The host may be
 a full hid, a short one, or an alias from the forager's humd's
 `peers.json`; the forager's humd resolves it to a full hid before the
-prompt goes anywhere.
+prompt goes to a peer. A nurse is handed a place on the humd it is
+nestled on as `hum:///<path>`, so it knows the place is its own.
 
 - `hum://<humdid>` with no path starts in the home directory of that
   host.
-- `hum:///<path>`, with no host, is the forager's own humd.
+- `hum:///<path>`, with no host, is the bee's own humd: the forager's
+  when a forager says it, the nurse's when humd hands it on.
 - No `cwd` builds in the home directory of the forager's own humd, but
   only when the forager's hello says `builds: true`. Otherwise the bloom
   builds nowhere, and its `bash` reaches are answered as unserved.
@@ -1081,8 +1090,8 @@ Both ends converge in O(1) round-trips after the link heals.
 
 ### Carrying
 
-humd hosts no cells. A **nest** is the cells a hive hosts (live LLM
-subprocesses) and the limits it keeps them under, turned on with
+humd hosts no cells. A **nest** is the cells a hive hosts, the blooms
+waiting for one, and the limits it keeps, turned on with
 hum-nest. The wire never sees a nest as a thing of its own; it sees the
 chi traffic that flows through it, and the `headroom` a nurse claims on
 its hello and on each `chi:"pulse"` about its cells (`freeSlots`,
@@ -1294,6 +1303,7 @@ link, or the wire itself. The wire, as hum's client speaks it:
 
 | THRUM_VERSION | what changed |
 |---|---|
+| 0.8.1 | every tone humd carries from a bee says which bee sounded it: the envelope's `bid`, written by humd |
 | 0.8.0 | hello names its `hive` and its one `role` (`forager`, `nurse`, `builder`, `attendant`; was `roles`, and before that `bee`), both required, and is signed by a key its hive entered for that role; bee hids are `bee_`; `sigil(sid)` drops its nest; a nurse claims `headroom` on hello and `pulse`; humd hosts no cells; `permission-ask` and `release-permit` are gone, and the drone `load`'s `pending_permissions` with them. The thrum declares `bash`, which a builder serves; a prompt's `cwd` is where its bloom builds, `hum://`, and a forager's hello may say `builds`; humd hands a nurse the bloom's tools in the prompt's `tools`, so `provides`, `foragerTools`, `provided` and `disallowedTools` are gone. The wire speaks hum's building blocks: `chunk` is `unfurl` (a petal growing, by kind), `finish` is `wilt`, `usage` is `nectar`, `tool-*` are `tendril-*`, subagents are `scout`s, `session-ready` folds into the `cell-ready` pulse, breath carries `sigils`, and a forager's breath what it can reach (`models`, `scents`, `tools`), breathed again on change; prompt `content` is petals, and a prompt says how its bloom grows, `scion` among it; a prompt's `graft` carries the blooms before it, so petals no longer carry a `role` and `petal-cell` is gone, and a prompt with no content grows on from its graft; the thrum declares `scent`, which an attendant serves by model; a reach for a forager's own tool comes back to the nurse that reached; a cancel and a cleanup follow a bloom to the peer that grows it; a prompt with no `modelId` goes to any nurse with room, and one no nurse grows is refused with `code: "no-nurse"`; `backfill-event`, which humd always sounded, is in the range |
 | 0.7.0 | ensemble plumbing chi (peer-add/remove, attach/detach, wane-sync, gossip-publish, kad-find-node, kad-find-node-resp) |
 | 0.6.0 | drone, drone-retrofit, perf-mark first-classed |

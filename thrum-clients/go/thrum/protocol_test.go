@@ -12,7 +12,7 @@ import (
 
 var envKeys = map[string]bool{
 	"chi": true, "rid": true, "from": true, "to": true, "sigil": true,
-	"sid": true, "wane": true, "sentAt": true, "dusk": true, "ext": true,
+	"bid": true, "sid": true, "wane": true, "sentAt": true, "dusk": true, "ext": true,
 }
 
 func goldenLines(t *testing.T) []map[string]json.RawMessage {

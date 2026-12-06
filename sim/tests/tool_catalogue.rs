@@ -105,7 +105,7 @@ async fn a_bloom_is_handed_every_tool_it_may_reach() {
         assert!(t["inputSchema"].is_object(), "every tool has an object inputSchema: {t}");
     }
     assert_eq!(handed["tools"][1]["description"], "mock quote", "the attendant's quote wins the name");
-    assert_eq!(handed["cwd"], format!("hum://{}/", humd.id.to_hex()), "a forager that builds builds at home");
+    assert_eq!(handed["cwd"], "hum:///", "a forager that builds builds at home, and the nurse is told home is its own");
     for gone in ["foragerTools", "provided", "disallowedTools"] {
         assert!(handed.get(gone).is_none(), "{gone} is not on the wire");
     }
@@ -132,7 +132,7 @@ async fn bash_reaches_the_builder_where_the_bloom_builds() {
     prompt(&humd, &f, "hum-builds-1", json!({ "cwd": "hum:///repo" })).await;
     let handed = heard(&mut nurse_rx, "prompt").await;
     assert_eq!(names(&handed), ["bash"]);
-    assert_eq!(handed["cwd"], format!("hum://{}/repo", humd.id.to_hex()), "here resolves to this humd");
+    assert_eq!(handed["cwd"], "hum:///repo", "a place on this humd reaches its nurse as its own");
 
     reach_bash(&humd, &n, "hum-builds-1", "ls missing").await;
     let grasped = heard(&mut nurse_rx, "tendril-result").await;
@@ -144,6 +144,23 @@ async fn bash_reaches_the_builder_where_the_bloom_builds() {
     prompt(&humd, &f, "hum-builds-1", json!({})).await;
     let again = heard(&mut nurse_rx, "prompt").await;
     assert_eq!(again["cwd"], handed["cwd"], "a sigil keeps where it builds until told otherwise");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_place_on_another_humd_reaches_a_nurse_by_its_full_address() {
+    let _ = tracing_subscriber::fmt::try_init();
+    let sim = sim::Sim::new();
+    let humd = sim.spawn_humd(ensemble::Hid::random_humd()).await;
+    let elsewhere = ensemble::Hid::random_humd();
+
+    let (_n, mut nurse_rx) = nurse(&humd).await;
+    let (f, _forager_rx) = forager(&humd, false).await;
+    tokio::time::sleep(Duration::from_millis(100)).await;
+
+    let there = format!("hum://{}/work", elsewhere.to_hex());
+    prompt(&humd, &f, "hum-elsewhere-1", json!({ "cwd": there })).await;
+    let handed = heard(&mut nurse_rx, "prompt").await;
+    assert_eq!(handed["cwd"], there.as_str());
 }
 
 #[tokio::test(flavor = "multi_thread")]

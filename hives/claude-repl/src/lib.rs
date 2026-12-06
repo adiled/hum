@@ -5,8 +5,8 @@
 //! cell compiles and runs but can't carry a bloom.
 //!
 //! As in claude-cli, a cell never works the host it runs on: Claude
-//! Code's own host tools, [`HOST_TOOLS`], are always off, and its shell
-//! is the bloom's `bash` over the nest's MCP. It is held to its nest's
+//! Code's own host tools, [`HOST_TOOLS`], are always off, and it reaches
+//! no tool until it can carry a bloom. It is held to its nest's
 //! bounds too, laid on it as it spawns, since a PTY spawn takes no
 //! `pre_exec`.
 //!
@@ -54,16 +54,7 @@ pub fn build_argv(spec: &Egg) -> Vec<String> {
         "--dangerously-skip-permissions".to_string(),
         "--disable-slash-commands".to_string(),
     ];
-    if let Some(mcp_url) = spec.mcp_url.as_deref() {
-        let mcp_config = serde_json::json!({
-            "mcpServers": {
-                "hum": { "type": "http", "url": mcp_url }
-            }
-        }).to_string();
-        argv.push("--mcp-config".into());
-        argv.push(mcp_config);
-        argv.push("--strict-mcp-config".into());
-    }
+    argv.push("--strict-mcp-config".into());
     argv.push("--disallowed-tools".into());
     argv.push(HOST_TOOLS.join(" "));
     if let Some(sp) = spec.prompt.system_prompt.as_deref() {
@@ -119,9 +110,6 @@ impl Nurse for ClaudeReplNurse {
         cmd.env("CLAUDE_CODE_DISABLE_AUTO_MEMORY", "1");
         cmd.env("CLAUDE_CODE_DISABLE_BACKGROUND_TASKS", "1");
         cmd.env("CLAUDE_CODE_DISABLE_ADAPTIVE_THINKING", "1");
-        for (k, v) in &spec.env {
-            cmd.env(k, v);
-        }
         for a in build_argv(&spec) {
             cmd.arg(a);
         }
@@ -229,7 +217,8 @@ impl Nurse for ClaudeReplNurse {
         trace!(target: "nest", "pty.spawned pid={:?}", pid);
 
         Ok(Cell {
-            mark: pid,
+            model: spec.model_id.clone(),
+            open: false,
             feed: tx_in,
             mmm: std::sync::Arc::new(Mutex::new(rx_evt)),
             emerged: rx_exit,
@@ -263,16 +252,25 @@ mod tests {
     #[tokio::test]
     async fn a_cell_is_held_to_its_bounds() {
         let cli = std::env::temp_dir().join(format!("hum-repl-bounds-{}", std::process::id()));
-        std::fs::write(&cli, "#!/bin/sh\nexec sleep 5\n").unwrap();
+        let marked = std::env::temp_dir().join(format!("hum-repl-bounds-{}.pid", std::process::id()));
+        std::fs::write(&cli, format!("#!/bin/sh\necho $$ > {}\nexec sleep 5\n", marked.display())).unwrap();
         std::fs::set_permissions(&cli, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
         unsafe { std::env::set_var("CLAUDE_CLI_PATH", &cli) };
         let mut egg = Egg::new(hum_identity::HumId::mint(), "claude-haiku-4-5", std::env::temp_dir().to_string_lossy());
-        egg.bounds = hum_nest::limits::Bounds { rss_bytes: Some(1 << 30), fd_count: Some(64), ..Default::default() };
+        egg.bounds = hum_nest::process::Bounds { rss_bytes: Some(1 << 30), fd_count: Some(64), ..Default::default() };
         let cell = ClaudeReplNurse.raise(egg).await.expect("raise");
-        let pid = cell.mark.expect("pid");
-        let limits = std::fs::read_to_string(format!("/proc/{pid}/limits")).unwrap();
+        let mut pid = String::new();
+        for _ in 0..100 {
+            pid = std::fs::read_to_string(&marked).unwrap_or_default();
+            if !pid.trim().is_empty() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        let limits = std::fs::read_to_string(format!("/proc/{}/limits", pid.trim())).unwrap();
         cell.still();
         let _ = std::fs::remove_file(&cli);
+        let _ = std::fs::remove_file(&marked);
         let of = |name: &str| limits.lines().find(|l| l.starts_with(name)).unwrap()[name.len()..]
             .split_whitespace().take(2).collect::<Vec<_>>().join(" ");
         assert_eq!(of("Max address space"), "1073741824 1073741824");
