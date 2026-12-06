@@ -11,7 +11,7 @@ export const THRUM_VERSION = "0.8.1" as const;
 export const Chi = {
   /** announce self: hive, role, signed identity */
   hello: "hello",
-  /** open a bloom: its petals, the blooms before it, and how the cell should grow it */
+  /** open a bloom: its petals, the blooms before it, and how it should grow */
   prompt: "prompt",
   /** stop the open bloom */
   cancel: "cancel",
@@ -79,15 +79,15 @@ export function isValidChi(s: string): s is ChiKind { return ALL_CHI.has(s as Ch
 
 // pulse.kind is its own enum within chi:"pulse" tones.
 export const PulseKind = {
-  /** process created */
+  /** a bloom has a cell: one raised for it, or an empty one that took it */
   cellSpawned: "cell-spawned",
   /** brooded: accepting prompts, its id, model and tools known */
   cellReady: "cell-ready",
-  /** the bloom wilted, no listeners */
+  /** its bloom closed, and it is empty */
   cellIdle: "cell-idle",
-  /** process exited */
+  /** the cell is gone from its nest */
   cellDied: "cell-died",
-  /** killed to make room */
+  /** stilled by its nest: for room, left idle, or past its wall clock */
   cellEvicted: "cell-evicted",
 } as const;
 export type PulseKindT = typeof PulseKind[keyof typeof PulseKind];

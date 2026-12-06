@@ -124,7 +124,7 @@ ensemble; the rest stay between a bee and its humd.
 | chi | sounded by | heard by | crosses humds | meaning |
 |---|---|---|---|---|
 | [`hello`](#hello) | any bee | humd |  | announce self: hive, role, signed identity |
-| [`prompt`](#prompt) | forager | nurse | yes | open a bloom: its petals, the blooms before it, and how the cell should grow it |
+| [`prompt`](#prompt) | forager | nurse | yes | open a bloom: its petals, the blooms before it, and how it should grow |
 | [`cancel`](#cancel) | forager | nurse | yes | stop the open bloom |
 | [`cleanup`](#cleanup) | forager | nurse, builder | yes | drop humd's state for a sigil |
 | [`curate`](#curate) | forager | nurse |  | manual compaction request |
@@ -215,13 +215,13 @@ announce self: hive, role, signed identity
 | `tools` | `[any]?` | an attendant: the fixed, named tools it serves |
 | `chis` | `[string]?` | the chi values the bee speaks |
 | `propensity` | `any?` | the bee's typology: statefulness, richness, wire |
-| `headroom` | `headroom?` | a nurse: how many more cells it can take |
+| `headroom` | `headroom?` | a nurse: how many more blooms it has a cell for |
 | `source` | `string?` | where the bee's source lives, a URL |
 | `bind` | `any?` | an address the bee may be reached at, for the ensemble's manifest of it |
 
 #### `prompt`
 
-open a bloom: its petals, the blooms before it, and how the cell should grow it
+open a bloom: its petals, the blooms before it, and how it should grow
 
 `EMITS forager` · `HEARS nurse` · `CARRIES ensemble`
 
@@ -244,7 +244,7 @@ open a bloom: its petals, the blooms before it, and how the cell should grow it
 | `tendrils` | `tendrils?` | how the bloom reaches its tendrils |
 | `sepal` | `sepal?` | how much the cell reasons first |
 | `scion` | `string?` | the text that comes after the bloom: it grows what joins where it starts to this |
-| `graft` | `[bloom]?` | the blooms of its sigil before it, oldest first, for a cell that did not grow them |
+| `graft` | `[bloom]?` | the blooms of its sigil before it, oldest first, for a cell they did not grow in |
 
 #### `cancel`
 
@@ -340,7 +340,7 @@ close the bloom, with its nectar
 |---|---|---|
 | `reason` | `string` | stop; max_tokens when its season ran out; refusal; cancel; or the cell's own word |
 | `nectar` | `any?` | what the bloom took: tokens in and out, cache reads and writes |
-| `exitCode` | `int?` | the cell process's exit code, when it had one |
+| `exitCode` | `int?` | the exit code of the cell's process, when the cell is one |
 | `subtype` | `string?` | the cell's own word for how it closed |
 
 #### `error`
@@ -365,7 +365,7 @@ a cell's life, and headroom
 | field | type | meaning |
 |---|---|---|
 | `kind` | `pulse-kind` | the moment in the cell's life |
-| `pid` | `int?` | the cell's process |
+| `pid` | `int?` | the cell's process, when the cell is one |
 | `headroom` | `headroom?` | the nurse's headroom after this |
 | `cell` | `string?` | on cell-ready: the cell's id |
 | `model` | `string?` | on cell-ready: its model |
@@ -594,12 +594,12 @@ Shapes nested in bodies, not chis of their own.
 
 #### `headroom`
 
-how many more cells a nurse can take
+how many more blooms a nurse has a cell for
 
 | field | type | meaning |
 |---|---|---|
-| `freeSlots` | `uint` | cells it can still take |
-| `totalSlots` | `uint` | cells it can hold at most |
+| `freeSlots` | `uint` | its empty cells, and the cells it may still raise |
+| `totalSlots` | `uint` | its open cells, and the most it may raise |
 
 #### `petal`
 
@@ -727,11 +727,11 @@ a moment in a cell's life
 
 | value | meaning |
 |---|---|
-| `cell-spawned` | process created |
+| `cell-spawned` | a bloom has a cell: one raised for it, or an empty one that took it |
 | `cell-ready` | brooded: accepting prompts, its id, model and tools known |
-| `cell-idle` | the bloom wilted, no listeners |
-| `cell-died` | process exited |
-| `cell-evicted` | killed to make room |
+| `cell-idle` | its bloom closed, and it is empty |
+| `cell-died` | the cell is gone from its nest |
+| `cell-evicted` | stilled by its nest: for room, left idle, or past its wall clock |
 
 <!-- /thrum -->
 
@@ -860,10 +860,10 @@ breathes again whenever that changes:
 ### The bloom
 
 A bloom is one turn of conversation. It opens with a `prompt` on a `sid`
-the forager picks, carrying its petals in `content` and how the cell
-should grow it: `temperature`, `prune`, `season`, `frost`, `seed`,
-`trellis`, `tendrils`, `sepal`, `scion` ([prompt](#prompt)). What the
-cell grows comes back as `unfurl` tones, each growing one petal named by
+the forager picks, carrying its petals in `content` and how it should
+grow: `temperature`, `prune`, `season`, `frost`, `seed`,
+`trellis`, `tendrils`, `sepal`, `scion` ([prompt](#prompt)). What
+grows comes back as `unfurl` tones, each growing one petal named by
 its [kind](#petal-kind) until the petal is `closed`, and the nectar the
 bloom took rides on its `wilt`. A `cancel` closes it early, as a wilt
 whose reason is `cancel`; an `error` is the bloom breaking off. A prompt
@@ -884,10 +884,10 @@ off with `code: "nurse-gone"`, and its forager may prompt it again.
 A prompt's `graft` is the blooms of its sigil before it, oldest first, as
 its forager has them: each the `content` its prompt carried and the
 petals that `grew`, its tendrils and their grasps among them. It is for a
-cell that did not grow them: a stateless nurse, a fresh cell, another
-nurse than last time, a history its forager has edited. A nurse whose
-cell grew every bloom the graft holds grows on from its own; any other
-grows from the graft, as if its cell had grown it.
+cell they did not grow in: a stateless nurse, a fresh cell, another
+nurse than last time, a history its forager has edited. A nurse in whose
+cell every bloom the graft holds grew grows on from its own; any other
+grows from the graft, as if they had grown in its cell.
 
 A prompt with no `content` opens no new turn: its bloom grows on from
 the graft's last bloom, from where that stopped. A last bloom whose
@@ -1088,8 +1088,8 @@ Both ends converge in O(1) round-trips after the link heals.
 
 ### Carrying
 
-humd hosts no cells. A **nest** is the cells a hive hosts (live LLM
-subprocesses) and the limits it keeps them under, turned on with
+humd hosts no cells. A **nest** is the cells a hive hosts, the blooms
+waiting for one, and the limits it keeps, turned on with
 hum-nest. The wire never sees a nest as a thing of its own; it sees the
 chi traffic that flows through it, and the `headroom` a nurse claims on
 its hello and on each `chi:"pulse"` about its cells (`freeSlots`,
