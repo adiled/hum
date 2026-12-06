@@ -1,12 +1,12 @@
-//! A visit from a terminal: the plainest way to tend a flower.
+//! A terminal as a cell: the plainest way to grow a flower's blooms.
 //!
 //! It opens a bloom on the flower with no words and waits. What that
 //! bloom grows is the oldest bloom waiting there, printed as it came. A
 //! line typed here opens the next bloom on the same sid, which brings
-//! the line to the bloom that was carried and waits for the one after.
-//! Anything else that opens blooms as a bee of this hive visits the same
-//! way; nothing here is particular to a terminal but the reading and
-//! the printing.
+//! the line to the bloom being grown and waits for the one after.
+//! Anything else that opens blooms as a bee of this hive is a cell the
+//! same way; nothing here is particular to a terminal but the reading
+//! and the printing.
 
 use std::time::Duration;
 
@@ -59,7 +59,7 @@ async fn leave(bee: &mut Bee, sid: &str) -> Left {
             },
             Some(Event::Astray) => return Left::Astray,
             Some(Event::Refused(why)) => {
-                eprintln!("humd refused the visit: {why}");
+                eprintln!("humd refused the bee: {why}");
                 std::process::exit(3);
             }
             None => std::process::exit(1),
@@ -81,7 +81,7 @@ fn show(words: &str, beside: &Value) -> String {
     shown
 }
 
-pub async fn visit(label: &str, flower: &str) -> Result<()> {
+pub async fn cell(label: &str, flower: &str) -> Result<()> {
     let sid = format!("{HIVE}-{label}-{flower}");
     let hello = json!({
         "version": VERSION,
@@ -92,7 +92,7 @@ pub async fn visit(label: &str, flower: &str) -> Result<()> {
     let mut bee = Bee::link(Options::new(HIVE, label, Role::Forager).hello(hello)).await?;
     let mut lines = BufReader::new(tokio::io::stdin()).lines();
     let mut out = tokio::io::stdout();
-    out.write_all(format!("visiting {flower}\n").as_bytes()).await?;
+    out.write_all(format!("a cell for {flower}\n").as_bytes()).await?;
     let mut words = String::new();
     loop {
         bee.send(open(&sid, flower, &words));
@@ -113,7 +113,7 @@ pub async fn visit(label: &str, flower: &str) -> Result<()> {
                 out.write_all(format!("\n── that bloom closed before these words reached it ({message})\n").as_bytes()).await?;
             }
             Left::Empty { code, message } => {
-                out.write_all(format!("\n── {code}: {message}; visiting again\n").as_bytes()).await?;
+                out.write_all(format!("\n── {code}: {message}; waiting again\n").as_bytes()).await?;
                 tokio::time::sleep(AGAIN).await;
             }
             Left::Astray => tokio::time::sleep(AGAIN).await,

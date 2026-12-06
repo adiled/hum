@@ -1,6 +1,6 @@
-//! `beekeeper` keeps the flowers; `beekeeper visit [flower]` tends one
-//! from this terminal. `--as <label>` names the bee, so two visits can
-//! be two bees.
+//! `beekeeper` keeps the flowers; `beekeeper cell [flower]` makes this
+//! terminal a cell for one. `--as <label>` names the bee, so two cells
+//! can be two bees.
 
 use anyhow::{bail, Result};
 
@@ -27,10 +27,10 @@ async fn main() -> Result<()> {
                 .init();
             beekeeper::nurse::keep(label.as_deref().unwrap_or("main"), flowers).await
         }
-        Some("visit") => {
+        Some("cell") => {
             let flower = args.get(1).cloned().unwrap_or_else(|| flowers[0].clone());
-            beekeeper::visit::visit(label.as_deref().unwrap_or("visit"), &flower).await
+            beekeeper::cell::cell(label.as_deref().unwrap_or("cell"), &flower).await
         }
-        Some(other) => bail!("beekeeper: no such thing as {other:?}; it keeps flowers with no argument, and `visit [flower]` tends one"),
+        Some(other) => bail!("beekeeper: no such thing as {other:?}; it keeps flowers with no argument, and `cell [flower]` makes this terminal a cell for one"),
     }
 }

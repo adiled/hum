@@ -22,7 +22,7 @@ fn hello(keeper: &Keeper) -> Value {
     })
 }
 
-/// A visit waiting is a cell ready to grow; one that left, or a bloom
+/// A cell waiting is ready to grow; one that left, or a bloom
 /// that came to wait, is room gone.
 fn claim(bee: &Bee, keeper: &Keeper, claimed: &mut Value) {
     let now = keeper.headroom();

@@ -1,13 +1,16 @@
 //! What a beekeeper keeps: its flowers, the blooms waiting on each, the
-//! visits waiting on each, and what each visit left carrying.
+//! cells waiting on each, and the bloom each cell is growing.
 //!
-//! A bloom opened on a flower by a bee of another hive waits. A bloom
-//! opened on it by a bee of the keeper's own hive is a visit. humd says
-//! which bee sounded each tone, its `bid`, and the keeper is given a way
-//! to ask which hive a bee was entered under. A visit
-//! leaves carrying the oldest waiting bloom, as the words its own bloom
-//! grows; the next bloom opened on the visit's sid brings what the
-//! carried bloom grows. The keeper adds no words of its own to either.
+//! A keeper has no cells of its own. They come to it as blooms: a bloom
+//! opened on a flower by a bee of the keeper's own hive is a cell, and a
+//! bloom opened by any other bee waits for one. humd says which bee
+//! sounded each tone, its `bid`, and the keeper is given a way to ask
+//! which hive a bee was entered under.
+//!
+//! A cell crosses with the oldest waiting bloom: the cell's bloom grows
+//! the words the waiting one opened with, and the next bloom on the
+//! cell's sid brings the words the waiting one grows. The keeper adds no
+//! words of its own to either.
 //!
 //! This is the whole of it, with no thrum and no clock: [`Keeper::hear`]
 //! takes a tone and gives back the tones to sound.
@@ -17,7 +20,7 @@ use std::collections::{HashMap, VecDeque};
 use serde_json::{json, Map, Value};
 use thrum_core::PetalKind;
 
-/// A visit that brings words while its sid carries no bloom.
+/// A cell brought words while it was growing no bloom.
 pub const NOTHING_CARRIED: &str = "nothing-carried";
 
 struct Waiting {
@@ -29,7 +32,7 @@ struct Waiting {
 #[derive(Default)]
 struct Bed {
     waiting: VecDeque<Waiting>,
-    visits: VecDeque<String>,
+    cells: VecDeque<String>,
 }
 
 /// The hive a bee was entered under, by its hid.
@@ -70,9 +73,9 @@ impl Keeper {
         self.carried.clear();
     }
 
-    /// A flower has room while a visit waits on it with no bloom to carry.
+    /// A flower has room while a cell waits on it with no bloom to grow.
     pub fn headroom(&self) -> Value {
-        let free: usize = self.beds.values().map(|b| b.visits.len().saturating_sub(b.waiting.len())).sum();
+        let free: usize = self.beds.values().map(|b| b.cells.len().saturating_sub(b.waiting.len())).sum();
         let held: usize = self.beds.values().map(|b| b.waiting.len()).sum::<usize>() + self.carried.len();
         json!({ "freeSlots": free, "totalSlots": (free + held).max(1) })
     }
@@ -83,7 +86,7 @@ impl Keeper {
         };
         let words = words_of(tone);
         let mut out = if self.is_ours(tone) {
-            self.visit(sid, &flower, &words)
+            self.cell(sid, &flower, &words)
         } else {
             self.wait(sid, &flower, &words, tone)
         };
@@ -94,7 +97,7 @@ impl Keeper {
         out
     }
 
-    fn visit(&mut self, sid: &str, flower: &str, words: &str) -> Vec<Value> {
+    fn cell(&mut self, sid: &str, flower: &str, words: &str) -> Vec<Value> {
         let mut out = Vec::new();
         match self.carried.remove(sid) {
             Some(bloom) if words.is_empty() => {
@@ -102,13 +105,13 @@ impl Keeper {
             }
             Some(bloom) => out.extend(grown(&bloom.sid, words, None)),
             None if !words.is_empty() => {
-                return vec![broke(sid, NOTHING_CARRIED, "these words grow no bloom: this sid carries none")];
+                return vec![broke(sid, NOTHING_CARRIED, "these words grow no bloom: this cell is growing none")];
             }
             None => {}
         }
         let bed = self.beds.entry(flower.to_string()).or_default();
-        if !bed.visits.iter().any(|v| v == sid) {
-            bed.visits.push_back(sid.to_string());
+        if !bed.cells.iter().any(|v| v == sid) {
+            bed.cells.push_back(sid.to_string());
         }
         out
     }
@@ -131,28 +134,28 @@ impl Keeper {
         Vec::new()
     }
 
-    /// First opened, first visited: the oldest visit leaves carrying the
+    /// First opened, first grown: the oldest cell takes up the
     /// oldest waiting bloom, while there is one of each.
     fn cross(&mut self, flower: &str, out: &mut Vec<Value>) {
         loop {
             let Some(bed) = self.beds.get_mut(flower) else { return };
-            if bed.waiting.is_empty() || bed.visits.is_empty() {
+            if bed.waiting.is_empty() || bed.cells.is_empty() {
                 return;
             }
-            let (Some(visit), Some(bloom)) = (bed.visits.pop_front(), bed.waiting.pop_front()) else { return };
+            let (Some(cell), Some(bloom)) = (bed.cells.pop_front(), bed.waiting.pop_front()) else { return };
             let carrying = json!({ self.hive.clone(): self.carrying(&bloom) });
-            out.extend(grown(&visit, &words_of(&bloom.tone), Some(carrying)));
-            self.carried.insert(visit, bloom);
+            out.extend(grown(&cell, &words_of(&bloom.tone), Some(carrying)));
+            self.carried.insert(cell, bloom);
         }
     }
 
     fn cancelled(&mut self, sid: &str) -> Vec<Value> {
         let mut gone = false;
         for bed in self.beds.values_mut() {
-            let before = bed.waiting.len() + bed.visits.len();
+            let before = bed.waiting.len() + bed.cells.len();
             bed.waiting.retain(|w| w.sid != sid);
-            bed.visits.retain(|v| v != sid);
-            gone |= bed.waiting.len() + bed.visits.len() != before;
+            bed.cells.retain(|v| v != sid);
+            gone |= bed.waiting.len() + bed.cells.len() != before;
         }
         let before = self.carried.len();
         self.carried.retain(|_, bloom| bloom.sid != sid);
@@ -168,7 +171,7 @@ impl Keeper {
     }
 
     /// humd says which bee opened a bloom. One entered under this
-    /// keeper's own hive is a visit.
+    /// keeper's own hive is a cell.
     fn is_ours(&self, tone: &Value) -> bool {
         self.opener_hive(tone).as_deref() == Some(self.hive.as_str())
     }
@@ -177,7 +180,7 @@ impl Keeper {
         (self.hive_of)(tone.get("bid").and_then(Value::as_str)?)
     }
 
-    /// What a visit carries beside the words: the bloom's sid and flower,
+    /// What a cell carries beside the words: the bloom's sid and flower,
     /// the bee that opened it and its hive where known, the words it was
     /// given first, and the blooms before it.
     fn carrying(&self, bloom: &Waiting) -> Value {
@@ -254,7 +257,7 @@ mod tests {
                "bid": "bee_far"})
     }
 
-    fn visit(sid: &str, words: &str) -> Value {
+    fn cell(sid: &str, words: &str) -> Value {
         let mut tone = json!({"chi": "prompt", "sid": sid, "modelId": "flora", "bid": "bee_near"});
         if !words.is_empty() {
             tone["text"] = json!(words);
@@ -274,25 +277,25 @@ mod tests {
     }
 
     #[test]
-    fn a_bloom_waits_until_a_visit_carries_it_and_the_next_visit_brings_what_it_grows() {
+    fn a_bloom_waits_for_a_cell_and_the_cell_s_next_bloom_brings_what_it_grows() {
         let mut k = keeper();
-        assert!(k.hear(&bloom("a", "what flowers today?")).is_empty(), "a bloom with no visit waits");
+        assert!(k.hear(&bloom("a", "what flowers today?")).is_empty(), "a bloom with no cell waits");
 
-        let carried = k.hear(&visit("v", ""));
+        let carried = k.hear(&cell("v", ""));
         assert_eq!(said(&carried, "v").as_deref(), Some("what flowers today?"));
         assert_eq!(ended(&carried, "v").as_deref(), Some("wilt stop"));
         assert_eq!(ended(&carried, "a"), None, "the bloom stays open while it is carried");
 
-        let brought = k.hear(&visit("v", "clover"));
+        let brought = k.hear(&cell("v", "clover"));
         assert_eq!(said(&brought, "a").as_deref(), Some("clover"));
         assert_eq!(ended(&brought, "a").as_deref(), Some("wilt stop"));
-        assert_eq!(ended(&brought, "v"), None, "the visit waits for the next bloom");
+        assert_eq!(ended(&brought, "v"), None, "the cell waits for the next bloom");
     }
 
     #[test]
-    fn a_visit_that_came_first_waits_and_carries_the_bloom_as_it_opens() {
+    fn a_cell_that_came_first_waits_and_takes_up_the_bloom_as_it_opens() {
         let mut k = keeper();
-        assert!(k.hear(&visit("v", "")).is_empty());
+        assert!(k.hear(&cell("v", "")).is_empty());
         let carried = k.hear(&bloom("a", "hello"));
         assert_eq!(said(&carried, "v").as_deref(), Some("hello"));
     }
@@ -304,7 +307,7 @@ mod tests {
         asked["systemPrompt"] = json!("be brief");
         asked["graft"] = json!([{"content": [{"kind": "text", "text": "before"}], "grew": [{"kind": "text", "text": "after"}]}]);
         k.hear(&asked);
-        let carried = k.hear(&visit("v", ""));
+        let carried = k.hear(&cell("v", ""));
         assert_eq!(said(&carried, "v").as_deref(), Some("words"));
         let beside = &carried[0]["ext"][HIVE];
         assert_eq!(beside["sid"], "a");
@@ -316,69 +319,69 @@ mod tests {
     }
 
     #[test]
-    fn first_opened_is_first_visited() {
+    fn first_opened_is_first_grown() {
         let mut k = keeper();
         k.hear(&bloom("a", "first"));
         k.hear(&bloom("b", "second"));
-        assert_eq!(said(&k.hear(&visit("v", "")), "v").as_deref(), Some("first"));
-        let next = k.hear(&visit("v", "one"));
+        assert_eq!(said(&k.hear(&cell("v", "")), "v").as_deref(), Some("first"));
+        let next = k.hear(&cell("v", "one"));
         assert_eq!(said(&next, "a").as_deref(), Some("one"));
-        assert_eq!(said(&next, "v").as_deref(), Some("second"), "the visit that brought an answer leaves with the next bloom");
-        assert_eq!(said(&k.hear(&visit("v", "two")), "b").as_deref(), Some("two"));
+        assert_eq!(said(&next, "v").as_deref(), Some("second"), "the cell that brought an answer takes up the next bloom");
+        assert_eq!(said(&k.hear(&cell("v", "two")), "b").as_deref(), Some("two"));
     }
 
     #[test]
-    fn two_visits_each_bring_what_the_bloom_they_carried_grows() {
+    fn two_cells_each_bring_what_their_own_bloom_grows() {
         let mut k = keeper();
         k.hear(&bloom("a", "for the first"));
         k.hear(&bloom("b", "for the second"));
-        assert_eq!(said(&k.hear(&visit("v1", "")), "v1").as_deref(), Some("for the first"));
-        assert_eq!(said(&k.hear(&visit("v2", "")), "v2").as_deref(), Some("for the second"));
-        assert_eq!(said(&k.hear(&visit("v2", "second's")), "b").as_deref(), Some("second's"));
-        assert_eq!(said(&k.hear(&visit("v1", "first's")), "a").as_deref(), Some("first's"));
+        assert_eq!(said(&k.hear(&cell("v1", "")), "v1").as_deref(), Some("for the first"));
+        assert_eq!(said(&k.hear(&cell("v2", "")), "v2").as_deref(), Some("for the second"));
+        assert_eq!(said(&k.hear(&cell("v2", "second's")), "b").as_deref(), Some("second's"));
+        assert_eq!(said(&k.hear(&cell("v1", "first's")), "a").as_deref(), Some("first's"));
     }
 
     #[test]
-    fn a_visit_with_no_words_sets_down_what_it_carried_and_takes_it_up_again() {
+    fn a_cell_with_no_words_sets_down_its_bloom_and_takes_it_up_again() {
         let mut k = keeper();
         k.hear(&bloom("a", "again"));
         k.hear(&bloom("b", "later"));
-        k.hear(&visit("v", ""));
-        assert_eq!(said(&k.hear(&visit("v", "")), "v").as_deref(), Some("again"), "it is still the oldest");
+        k.hear(&cell("v", ""));
+        assert_eq!(said(&k.hear(&cell("v", "")), "v").as_deref(), Some("again"), "it is still the oldest");
     }
 
     #[test]
-    fn words_with_no_bloom_carried_break_the_visit_off() {
+    fn words_from_a_cell_growing_no_bloom_break_it_off() {
         let mut k = keeper();
-        assert_eq!(ended(&k.hear(&visit("v", "to no one")), "v").as_deref(), Some("error nothing-carried"));
+        assert_eq!(ended(&k.hear(&cell("v", "to no one")), "v").as_deref(), Some("error nothing-carried"));
     }
 
     #[test]
-    fn a_cancel_closes_a_waiting_bloom_and_a_carried_one() {
+    fn a_cancel_closes_a_waiting_bloom_and_one_a_cell_is_growing() {
         let mut k = keeper();
         k.hear(&bloom("a", "waiting"));
         assert_eq!(ended(&k.hear(&json!({"chi": "cancel", "sid": "a"})), "a").as_deref(), Some("wilt cancel"));
-        assert!(k.hear(&visit("v", "")).is_empty(), "nothing is left to carry");
+        assert!(k.hear(&cell("v", "")).is_empty(), "nothing is left to grow");
 
         k.hear(&bloom("b", "carried"));
         assert_eq!(ended(&k.hear(&json!({"chi": "cancel", "sid": "b"})), "b").as_deref(), Some("wilt cancel"));
-        assert_eq!(ended(&k.hear(&visit("v", "too late")), "v").as_deref(), Some("error nothing-carried"));
+        assert_eq!(ended(&k.hear(&cell("v", "too late")), "v").as_deref(), Some("error nothing-carried"));
     }
 
     #[test]
-    fn a_cancelled_visit_carries_nothing() {
+    fn a_cancelled_cell_grows_nothing() {
         let mut k = keeper();
-        k.hear(&visit("v", ""));
+        k.hear(&cell("v", ""));
         assert_eq!(ended(&k.hear(&json!({"chi": "cancel", "sid": "v"})), "v").as_deref(), Some("wilt cancel"));
         assert!(k.hear(&bloom("a", "still waiting")).is_empty());
         assert!(k.hear(&json!({"chi": "cancel", "sid": "unknown"})).is_empty());
     }
 
     #[test]
-    fn a_flower_has_room_while_a_visit_waits_on_it() {
+    fn a_flower_has_room_while_a_cell_waits_on_it() {
         let mut k = keeper();
         assert_eq!(k.headroom(), json!({"freeSlots": 0, "totalSlots": 1}));
-        k.hear(&visit("v", ""));
+        k.hear(&cell("v", ""));
         assert_eq!(k.headroom(), json!({"freeSlots": 1, "totalSlots": 1}));
         k.hear(&bloom("a", "carried at once"));
         assert_eq!(k.headroom(), json!({"freeSlots": 0, "totalSlots": 1}));
@@ -413,9 +416,9 @@ mod tests {
     fn humd_going_away_takes_every_open_bloom() {
         let mut k = keeper();
         k.hear(&bloom("a", "lost"));
-        k.hear(&visit("v", ""));
+        k.hear(&cell("v", ""));
         k.astray();
         assert_eq!(k.headroom(), json!({"freeSlots": 0, "totalSlots": 1}));
-        assert_eq!(ended(&k.hear(&visit("v", "an answer")), "v").as_deref(), Some("error nothing-carried"));
+        assert_eq!(ended(&k.hear(&cell("v", "an answer")), "v").as_deref(), Some("error nothing-carried"));
     }
 }

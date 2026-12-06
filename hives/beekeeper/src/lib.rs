@@ -1,17 +1,17 @@
-//! `beekeeper`: a nurse that grows nothing itself. It keeps flowers, and
-//! each is grown by whoever visits it.
+//! `beekeeper`: a nurse with no cells of its own. It keeps flowers, and
+//! its cells come to it as blooms from its own hive.
 //!
 //! A flower is a model, by a name the keeper is given. A bloom opened on
-//! it stays open and waits. A visit is a bloom opened on the same flower
-//! by a bee of this hive: it leaves carrying the oldest waiting bloom,
-//! and the next bloom on its sid brings what that one grows. humd says
-//! which bee sounded each tone, its `bid`, and the hive that bee was
-//! entered under is the only thing that tells a visit from a bloom that
-//! waits.
+//! it stays open and waits. A bloom opened on the same flower by a bee
+//! of this hive is a cell: it crosses with the oldest waiting bloom,
+//! growing the words that one opened with, and the next bloom on its sid
+//! brings the words that one grows. humd says which bee sounded each
+//! tone, its `bid`, and the hive that bee was entered under is the only
+//! thing that tells a cell from a bloom that waits.
 
 pub mod keeper;
 pub mod nurse;
-pub mod visit;
+pub mod cell;
 
 use serde_json::Value;
 

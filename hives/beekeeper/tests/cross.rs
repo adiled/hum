@@ -1,6 +1,6 @@
 //! The hive whole: a humd, the keeper as its own process, a bee of
 //! another hive opening blooms on the flower, and a bee of this hive
-//! visiting it.
+//! growing them as a cell.
 
 mod common;
 
@@ -8,18 +8,18 @@ use common::*;
 use serde_json::json;
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_bloom_opened_by_one_bee_is_grown_by_another_s_visit() {
+async fn a_bloom_opened_by_one_bee_is_grown_by_another_s_cell() {
     let k = Keeper::keeping("clover").await;
     let mut asks = Forager::link(OTHER, "asks-clover").await;
     asks.breathed(&k.flower).await;
-    let mut visits = Forager::link(beekeeper::HIVE, "visits-clover").await;
+    let mut cell = Forager::link(beekeeper::HIVE, "cells-clover").await;
 
     asks.send(json!({"chi": "prompt", "sid": "ask-clover", "modelId": k.flower, "systemPrompt": "be brief",
                      "content": [{"kind": "text", "text": "what is in flower?"}]}));
-    assert!(asks.still_open("ask-clover").await, "a bloom with no visit stays open and waits");
+    assert!(asks.still_open("ask-clover").await, "a bloom with no cell stays open and waits");
 
-    visits.open("visit-clover", &k.flower, "");
-    let carried = visits.bloom("visit-clover").await;
+    cell.open("cell-clover", &k.flower, "");
+    let carried = cell.bloom("cell-clover").await;
     assert_eq!(carried.ended(), "wilt stop", "{carried:?}");
     assert_eq!(carried.said, "what is in flower?", "the keeper adds no words");
     let beside = &carried.ext[beekeeper::HIVE];
@@ -28,60 +28,60 @@ async fn a_bloom_opened_by_one_bee_is_grown_by_another_s_visit() {
     assert_eq!(beside["bid"], asks.id(), "humd says who opened it: {carried:?}");
     assert_eq!(beside["hive"], OTHER, "{carried:?}");
 
-    visits.open("visit-clover", &k.flower, "the clover is");
+    cell.open("cell-clover", &k.flower, "the clover is");
     let grown = asks.bloom("ask-clover").await;
     assert_eq!(grown.ended(), "wilt stop", "{grown:?}");
     assert_eq!(grown.said, "the clover is");
 
     asks.open("ask-clover", &k.flower, "and after it?");
-    let next = visits.bloom("visit-clover").await;
-    assert_eq!(next.said, "and after it?", "the visit that brought an answer was waiting for the next bloom");
+    let next = cell.bloom("cell-clover").await;
+    assert_eq!(next.said, "and after it?", "the cell that brought an answer was waiting for the next bloom");
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_cancel_closes_the_bloom_a_visit_carried() {
+async fn a_cancel_closes_the_bloom_a_cell_was_growing() {
     let k = Keeper::keeping("thyme").await;
     let mut asks = Forager::link(OTHER, "asks-thyme").await;
     asks.breathed(&k.flower).await;
-    let mut visits = Forager::link(beekeeper::HIVE, "visits-thyme").await;
+    let mut cell = Forager::link(beekeeper::HIVE, "cell-thyme").await;
 
-    visits.open("visit-thyme", &k.flower, "");
+    cell.open("cell-thyme", &k.flower, "");
     asks.open("ask-thyme", &k.flower, "never mind");
-    assert_eq!(visits.bloom("visit-thyme").await.said, "never mind");
+    assert_eq!(cell.bloom("cell-thyme").await.said, "never mind");
 
     asks.send(json!({"chi": "cancel", "sid": "ask-thyme"}));
     assert_eq!(asks.bloom("ask-thyme").await.ended(), "wilt cancel");
 
-    visits.open("visit-thyme", &k.flower, "too late");
-    assert_eq!(visits.bloom("visit-thyme").await.ended(), "error nothing-carried");
+    cell.open("cell-thyme", &k.flower, "too late");
+    assert_eq!(cell.bloom("cell-thyme").await.ended(), "error nothing-carried");
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_bee_of_another_hive_cannot_visit() {
+async fn a_bee_of_another_hive_is_no_cell() {
     let k = Keeper::keeping("heather").await;
     let mut first = Forager::link(OTHER, "first-heather").await;
     first.breathed(&k.flower).await;
     let mut second = Forager::link(OTHER, "second-heather").await;
-    let visits_as = Forager::link(beekeeper::HIVE, "visits-heather").await.id();
+    let cell_as = Forager::link(beekeeper::HIVE, "cell-heather").await.id();
 
     first.open("first-heather", &k.flower, "waiting");
-    let mut forged = json!({"chi": "prompt", "sid": "second-heather", "modelId": k.flower, "bid": visits_as});
+    let mut forged = json!({"chi": "prompt", "sid": "second-heather", "modelId": k.flower, "bid": cell_as});
     forged["content"] = json!([]);
     second.send(forged);
     let refused = second.bloom("second-heather").await;
-    assert_eq!(refused.ended(), "error empty-prompt", "it was heard as a bloom with no words, not as a visit: {refused:?}");
+    assert_eq!(refused.ended(), "error empty-prompt", "it was heard as a bloom with no words, not as a cell: {refused:?}");
     assert!(first.still_open("first-heather").await, "nothing carried the waiting bloom away");
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_terminal_visits_a_flower() {
+async fn a_terminal_is_a_cell_for_a_flower() {
     use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 
     let k = Keeper::keeping("thistle").await;
     let mut asks = Forager::link(OTHER, "asks-thistle").await;
     asks.breathed(&k.flower).await;
     let mut terminal = tokio::process::Command::new(env!("CARGO_BIN_EXE_beekeeper"))
-        .args(["visit", &k.flower, "--as", "desk-thistle"])
+        .args(["cell", &k.flower, "--as", "desk-thistle"])
         .stdin(std::process::Stdio::piped())
         .stdout(std::process::Stdio::piped())
         .kill_on_drop(true)

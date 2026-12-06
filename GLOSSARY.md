@@ -117,9 +117,9 @@ Where a nurse's cells live. humd hosts none.
 
 | term | meaning |
 |---|---|
-| **beekeeper** | a nurse that grows nothing itself. It keeps flowers, and each is grown by whoever visits it. |
-| **flower** | a model a beekeeper keeps. A bloom opened on it stays open and waits for a visit. |
-| **visit** | a bloom opened on a flower by a bee of the beekeeper's own hive. It leaves carrying the oldest bloom waiting there, and the next bloom on its sid brings what that one grows. |
+| **beekeeper** | a nurse with no cells of its own. It keeps flowers, and its cells come to it as blooms from its own hive. |
+| **flower** | a model a beekeeper keeps. A bloom opened on it stays open and waits for a cell. |
+| **cross** | a beekeeper's cell meeting the oldest bloom waiting on its flower: the cell's bloom grows the words the waiting one opened with, and the cell's next bloom brings the words the waiting one grows. |
 
 ## How a bloom grows
 

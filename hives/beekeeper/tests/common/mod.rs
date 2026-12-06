@@ -1,6 +1,6 @@
 //! The world a beekeeper keeps its flowers in: a humd in a root of its
 //! own, the keeper as the process orchd would run, a bee of another hive
-//! that opens blooms, and a bee of this hive that visits.
+//! that opens blooms, and a bee of this hive that is its cell.
 
 #![allow(dead_code)]
 
@@ -100,7 +100,7 @@ pub struct Forager {
 
 impl Forager {
     /// A forager of `hive`: [`OTHER`] opens blooms that wait, the
-    /// keeper's own hive visits.
+    /// keeper's own hive is a cell.
     pub async fn link(hive: &str, label: &str) -> Forager {
         world();
         let bee = Bee::link(Options::new(hive, label, Role::Forager).hello(json!({"version": "1.0.0"}))).await.unwrap();
