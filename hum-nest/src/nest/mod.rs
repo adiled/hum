@@ -540,7 +540,12 @@ impl Nest {
                     self.pulse(&held, "cell-idle");
                     Some(feed)
                 }
-                Some((_, false, feed)) => Some(feed),
+                Some((id, false, feed)) => {
+                    if let Some(cell) = held.cells.get_mut(&id) {
+                        cell.reaching.clear();
+                    }
+                    Some(feed)
+                }
                 None => None,
             };
             if closed {

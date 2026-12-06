@@ -263,6 +263,19 @@ async fn a_cell_reaching_a_tendril_is_not_idle() {
 }
 
 #[tokio::test]
+async fn a_cancel_forgets_the_tendrils_its_bloom_reached() {
+    let nest = Hosted::new(Fake::default());
+    nest.opens("a", "build it").await;
+    let id = nest.cell_of("a").unwrap();
+    let cell = nest.raised()[0].clone();
+    let idle = |nest: &Hosted| nest.nest.0.held.lock().cells.get(&id).unwrap().idle(u64::MAX, 1);
+    cell.says(json!({ "chi": "tendril-reach", "callId": "c1", "name": "bash", "args": {} })).await;
+    until("the reach is heard", || !idle(&nest)).await;
+    nest.cancels("a").await;
+    assert!(idle(&nest), "a cancelled bloom waits on nothing it reached for");
+}
+
+#[tokio::test]
 async fn an_open_cell_that_empties_waits_on_no_tendril() {
     let nest = Hosted::raising_none();
     let cell = nest.open_cell("m");
