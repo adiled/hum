@@ -53,7 +53,7 @@ Refer to hum.schema.json
 | **OpenAI-compatible API** | ✅ (`openai-server` hive) | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ | ✅ | ✅ |
 | **Ollama-compatible API** | ⚠️ (`ollama-server` hive: chat, generate and tags; the rest in [issue #44](https://github.com/adiled/hum/issues/44)) | ❌ | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ |
 | **Multimodal: vision, TTS, STT, image gen** | ❌ (an external hive; a prompt carries images, audio and files to a nurse as pollen) | ❌ | ❌ | ✅ LLM, vision, voice, image, video | ❌ | ❌ | ❌ | ❌ | ✅ |
-| **Built-in TUI** | ✅ (decoupled, wryme in progress) | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ |
+| **Built-in TUI** | ✅ (wryme, decoupled) | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ |
 | **Self-hosted, local-first** | ✅ (kernel runs anywhere) | ✅ | ✅ | ✅ | ❌ (cloud) | ✅ | ✅ | ✅ | ✅ |
 | **Multi-agent orchestration** | ✅ (hives, bees and their four roles) | ❌ | ❌ | ❌ | ✅ agents + roles | ✅ workflows + agents | ❌ | ❌ | ❌ |
 | **Agent memory / long-term context** | ✅ (a sigil's blooms, carried to any nurse as `graft`; `thehum` sustains every tone) | ❌ | ❌ | ❌ | ✅ (societal memory) | ✅ (cognitive memory) | ❌ | ❌ | ❌ |
