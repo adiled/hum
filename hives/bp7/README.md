@@ -74,7 +74,7 @@ live, turns status reports off, and carries a hop limit of 32.
 - **What is an ask.** Only a bundle that passes its CRC and RFC 9171's
   checks, is for this endpoint, and names a source. An administrative
   record, hum's own answer and a bundle from `dtn:none` are dropped,
-  which ends any loop of blooms between two hums or with a status
+  which ends any loop of blooms between two bp7 foragers or with a status
   report.
 - **Waiting for a nurse.** An ask for a model that lacks a nurse waits, retried
   with backoff at most 30 s apart, until one comes or the ask expires.

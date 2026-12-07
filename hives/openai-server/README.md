@@ -78,8 +78,8 @@ bloom that grows on: the prompt is wordless, and the whole conversation
 is its graft.
 
 A conversation stays on one sigil while it grows, so a nurse that keeps
-sessions picks up where it was. The server finds the sigil by the first
-of:
+a cell for the sigil picks up where it was. The server finds the sigil
+by the first of:
 
 1. the `X-Hum-Sid` header, when the client names its line, kept apart
    from every other caller's;
@@ -102,8 +102,8 @@ A sigil goes on only from where it last left off:
 
 A conversation that ends in tool answers is also found by the turns
 before them. So an answer that came after its call was let go, or a call
-and answer a caller made up to hand the model news, grows on in the
-session that came before.
+and answer a caller made up to hand the model news, grows on under the
+sigil that came before.
 
 ### Settings
 

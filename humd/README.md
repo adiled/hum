@@ -12,9 +12,8 @@ say hello over the thrum socket, and peer humds dial in over the
 ensemble's transports.
 
 It is a coordination node. Admission, routing and gossip happen here;
-inference happens in a hive. Cells live in the nests of the hives that
-host them, and a nurse's claimed headroom tells humd where a prompt can
-go.
+inference happens in a hive. Cells live in the nests of nurses, and a
+nurse's claimed headroom tells humd where a prompt can go.
 
 The crate has two entry points over one `run` function:
 

@@ -531,8 +531,9 @@ tick(sigil): wane[sigil] += 1; return wane[sigil]
 behind(sigil, remote): remote > wane[sigil]
 ```
 
-One Lamport clock per sigil. Local mutations call `tick`; the new
-value rides on the next outgoing tone in `wane`. On receive:
+One Lamport clock per sigil. humd calls `tick` each time it hands a
+prompt to a nurse; the new value rides on the next outgoing tone in
+`wane`. On receive:
 
 ```
 if remote_wane > local_wane[sigil]:
@@ -555,11 +556,12 @@ hello and on each `chi:"pulse"` about its cells. The cells themselves
 live in the nurse's nest, behind the wire: the wire sees the tones a
 nest sounds and the room it claims.
 
-Between humds, each advertises the kinds of hive it hosts in its
-`PeerCapabilities.nests`, gossiped through the ensemble, and a humd
-routes a prompt to a peer whose hives serve it. A new kind of compute
-joins the same way: its nurse nestles on a humd, the humd gossips it,
-and peers route prompts to it.
+Between humds, each gossips the manifest of every bee that nestles on
+it, on `hum/hives/announce`. A humd routes a prompt to a peer whose
+nurse grows its model, when it trusts remote nurses and has that nurse's
+hive installed. A new kind of compute joins the same way: its nurse
+nestles on a humd, the humd gossips its manifest, and peers route
+prompts to it.
 
 ### Send deadline
 

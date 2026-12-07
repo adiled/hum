@@ -223,7 +223,7 @@ The crate is bigger than the daemon. Today, `humd`:
   redial, and keeps one link per peer;
 - **admits signed hellos alone**: `Ensemble::new` is strict by default,
   and `with_strict_auth(me, false)` is the opt-out;
-- publishes its **own** hive manifests on the `hum/hives/announce`
+- publishes the manifests of its **own** bees on the `hum/hives/announce`
   topic, and re-advertises them when a peer joins, so a peer that
   arrives late still learns what the mesh offers;
 - routes unicast tones and relays gossip between the peers it holds.
@@ -308,15 +308,14 @@ node already knows, and the fourth is still to be built:
    > [adiled.github.io/hum](https://adiled.github.io/hum/). Binary
    > releases and package manager entries are still to come.
 
-2. **Get advertised**: when a bee completes its handshake with a humd
-   that has its hive installed, the daemon builds a `BeeManifest` and
-   gossips it on the `hum/hives/announce` topic. Every humd subscribed
-   to that topic learns "a bee of market-maker landed on humd X
-   (version, propensity, chi)". A humd routes to it only if it has the
-   market-maker hive installed too. The mere act of completing a
-   handshake adds you to the on-mesh registry. A manifest is permanent
-   today: retraction, and a heartbeat that evicts a manifest whose bee
-   has gone away, are still to be built.
+2. **Get advertised**: when a bee nestles on a humd, the daemon builds a
+   `BeeManifest` and gossips it on the `hum/hives/announce` topic. Every
+   humd subscribed to that topic learns "a bee of market-maker landed on
+   humd X (version, propensity, chi)". A humd routes to it only if it
+   has the market-maker hive installed too. A bee is announced to the
+   mesh the moment it nestles. A manifest is permanent today:
+   retraction, and a heartbeat that evicts a manifest whose bee has gone
+   away, are still to be built.
 
 3. **Get discovered**: a peer that wants a service subscribes to the
    announce topic, and for each manifest new to it asks
@@ -342,7 +341,7 @@ node already knows, and the fourth is still to be built:
    `ensemble.hive_announcements()`.
 
 4. **Trade**: this is the part still to be built. Only the daemon
-   publishes to the mesh, and hive manifests are all it publishes; the
+   publishes to the mesh, and bee manifests are all it publishes; the
    sink's `gossip-publish` arm is still to be written. Unicast works: a
    tone with `to:` set is routed to the peer that owns that humd, so
    request/response between two known peers is fine today. What is
@@ -362,20 +361,19 @@ These belong to other layers, and that is what keeps the mesh layer
 thin and reusable.
 
 - **Money / payment.** USDC, x402 and Arc are the settlement
-  bee's. ensemble just carries the messages.
+  bee's. ensemble just carries the tones.
 - **Smart contracts.** A bee can post a transaction. ensemble's own part
   is one reader, `ensemble::onchain`, for a humd registry
   ([contracts](../contracts)).
 - **AML / KYC / reputation.** A bee layered on top can rate-limit,
   scorecard, or refuse to fill. Policy is the bee's.
-- **Model inference.** The hives spawn the nurse that answers a
-  `chi:"prompt"`. ensemble carries the prompt as opaque bytes.
+- **Model inference.** A hive's nurse grows the bloom a `chi:"prompt"`
+  opens. ensemble carries the prompt as opaque bytes.
 - **Persistence.** ensemble is in-RAM. The daemon keeps its own
   state under `$XDG_STATE_HOME/hum`; peer addresses live in
   `peers.json`.
-- **Routing semantics.** A bee that wants to gossip "this hum moved"
-  is responsible for emitting the right topic. ensemble fans the
-  message as it is.
+- **Routing semantics.** A bee that wants to gossip news of its own
+  picks the topic. ensemble fans the tone as it is.
 
 ## The protocol surface
 
@@ -385,12 +383,12 @@ speaks. The surface today, THRUM_VERSION 0.9.0:
 | chi | direction | use |
 |---|---|---|
 | `hello` | both | Ed25519-signed handshake. Identity proof. |
-| `prompt` / `unfurl` / `wilt` | both | Inference round-trip routed across humds. |
+| `prompt` / `unfurl` / `wilt` | both | A bloom routed across humds. |
 | `gossip-publish` | both | Mesh-wide pub-sub. Topic + payload + dedup msg_id. |
 | `kad-find-node` / `kad-find-node-resp` | both | DHT lookups for `Hid`s. |
 | `peer-add` / `peer-remove` | both | A peer joined or left. The receiver re-advertises its manifests to a newcomer. |
 | `wane-sync` | both | Lamport-clock reconciliation after partition. |
-| `attach` / `detach` | both | Observer joins an existing hum. Handled by the daemon, above the mesh. |
+| `attach` / `detach` | both | A forager observes a sid on another humd. Handled by humd, above the mesh. |
 
 A bee speaks the ones it needs and lets the rest pass.
 

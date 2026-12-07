@@ -118,7 +118,7 @@ The chi log is the authoritative record of what crossed the daemon.
 Verify it after a crash or a migration, before trusting derived state.
 
 ### `comb`
-The kernel's ledger of what crossed it, from `comb.json`: how many
+humd's ledger of what crossed it, from `comb.json`: how many
 tones of each chi, and nectar — tokens in, tokens out, cache reads —
 per hive. `hum comb` shows the whole comb; `hum comb claude-cli` shows
 one hive. The measure is written by the daemon, so it is the daemon's
