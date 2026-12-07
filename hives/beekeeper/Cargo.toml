@@ -1,6 +1,6 @@
 [package]
 name = "beekeeper"
-version = "0.35.2"
+version = "0.36.0"
 edition = "2024"
 license = "MIT"
 description = "A nurse that grows nothing itself: it keeps flowers, and each is grown by whoever visits it."
