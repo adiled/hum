@@ -21,16 +21,6 @@ side is free of Apple symbols and builds anywhere, and the hive's `build`
 runs on an Apple silicon Mac alone. The hive is its own cargo
 workspace, outside the repo root's.
 
-## Propensity
-
-| bee | statefulness | richness | wire |
-|---|---|---|---|
-| `apple-fm-nurse` | `stateful_session` | — | `apple-fm` |
-
-It speaks what every hum-nest nurse does: `hello`, `prompt`, `cancel`,
-`cleanup`, `curate`, `tendril-result`, `unfurl`, `wilt`, `error`,
-`tendril-reach`, `tendril-info` and `pulse`.
-
 ## The nurse
 
 | env | default | what |
@@ -201,6 +191,16 @@ curl http://localhost:14624/api/chat \
   -H "Content-Type: application/json" \
   -d '{"model": "apple-3b-on-device", "messages": [{"role": "user", "content": "ping"}]}'
 ```
+
+## Propensity
+
+| bee | statefulness | richness | wire |
+|---|---|---|---|
+| `apple-fm-nurse` | `stateful_session` | — | `apple-fm` |
+
+It speaks what every hum-nest nurse does: `hello`, `prompt`, `cancel`,
+`cleanup`, `curate`, `tendril-result`, `unfurl`, `wilt`, `error`,
+`tendril-reach`, `tendril-info` and `pulse`.
 
 ## Still to come
 

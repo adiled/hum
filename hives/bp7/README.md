@@ -22,18 +22,6 @@ it to whichever nurse grows the model, on this humd or on a trusted peer
 across the ensemble, so a node in space reaches every nurse the
 ensemble has.
 
-## Propensity
-
-| statefulness | richness | wire shape | hides |
-|---|---|---|---|
-| `stateless` | `lean` | `bp7/dtn-udpcl` | tendrils, every petal but text, the unfurls as they grow |
-
-Each ask, and each try at it, is a bloom on a sid of its own, and the
-ask is held on disk until it is answered or expires. The forager sounds
-`prompt`, `cancel` when an ask expires mid-bloom, and `cleanup` for a
-sid once its bloom is over, and hears `unfurl`, `wilt` and `error`; its
-hello's `chis` names these, so humd sends it only those of a bloom's tones.
-
 ## Wire
 
 ```
@@ -146,6 +134,18 @@ covers humd going away; `tests/ensemble.rs` has an ask from space grown by
 a nurse on another humd, over TCP; `tests/grower_gone.rs` is ignored
 (below). `tests/common` holds a minimal DTN node, which is also the
 shortest example of speaking to the forager.
+
+## Propensity
+
+| statefulness | richness | wire shape | hides |
+|---|---|---|---|
+| `stateless` | `lean` | `bp7/dtn-udpcl` | tendrils, every petal but text, the unfurls as they grow |
+
+Each ask, and each try at it, is a bloom on a sid of its own, and the
+ask is held on disk until it is answered or expires. The forager sounds
+`prompt`, `cancel` when an ask expires mid-bloom, and `cleanup` for a
+sid once its bloom is over, and hears `unfurl`, `wilt` and `error`; its
+hello's `chis` names these, so humd sends it only those of a bloom's tones.
 
 ## Still to come
 

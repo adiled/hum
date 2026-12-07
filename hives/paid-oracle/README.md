@@ -14,16 +14,6 @@ is `"402"`. The forager pays on chain and reaches again with the
 transaction's hash; the oracle reads the transaction and its receipt from
 its RPC, and when they pay the terms, answers with the price.
 
-## Propensity
-
-| statefulness | richness | wire shape | hides |
-|---|---|---|---|
-| stateless | lean | `x402/tendril` | everything but `hello`, `tendril-reach` and `tendril-result` |
-
-Its hello lists those three chis, and carries its terms in
-`ext["paid-oracle"].x402`: `chain`, `pay_to`, `usdc_contract`,
-`decimals`, `pay_kind`, `price_atomic_usdc` and `confirmations`.
-
 ## What it sells
 
 One number: the price at `PAID_ORACLE_PRICE_URL`, by default CoinGecko's
@@ -227,6 +217,16 @@ with the proof, and prints the price, or the refusal and its code. It
 reads `PAID_ORACLE_RPC` too (by default `https://sepolia.base.org`), and
 takes the `tendril-result` under each reach's `callId` as its answer,
 waiting 60 seconds for it.
+
+## Propensity
+
+| statefulness | richness | wire shape | hides |
+|---|---|---|---|
+| stateless | lean | `x402/tendril` | everything but `hello`, `tendril-reach` and `tendril-result` |
+
+Its hello lists those three chis, and carries its terms in
+`ext["paid-oracle"].x402`: `chain`, `pay_to`, `usdc_contract`,
+`decimals`, `pay_kind`, `price_atomic_usdc` and `confirmations`.
 
 ## Where it stops
 

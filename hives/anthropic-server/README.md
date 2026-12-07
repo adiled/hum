@@ -17,18 +17,6 @@ The hive is one bee, a forager entered as `main`, and every caller
 prompts through it. It is narrower than [`openai-server`](../openai-server):
 one bee for every caller, and the Messages API alone.
 
-## Propensity
-
-| statefulness | richness | wire shape | hides |
-|---|---|---|---|
-| convention-stateful | medium | `anthropic/messages` | every petal but text and sepal; the tools humd serves inside it |
-
-Its hello lists the chis `hello`, `prompt`, `cancel`, `cleanup`,
-`unfurl`, `wilt`, `error`, `tendril-reach` and `tendril-result`, and
-names where it listens (`bind`), for the ensemble's manifest of it. Its
-hello leaves `builds` out and its requests leave `cwd` out, so building
-is off for its blooms: a `bash` reach is answered as unserved.
-
 ## Wire
 
 ```
@@ -262,6 +250,18 @@ The end-to-end tests run the official Anthropic SDK against this server
 under Node, a humd of their own built from this checkout, and a scripted
 nurse that grows `claude-lab`. The unit tests read conversations and tools
 as the server does.
+
+## Propensity
+
+| statefulness | richness | wire shape | hides |
+|---|---|---|---|
+| convention-stateful | medium | `anthropic/messages` | every petal but text and sepal; the tools humd serves inside it |
+
+Its hello lists the chis `hello`, `prompt`, `cancel`, `cleanup`,
+`unfurl`, `wilt`, `error`, `tendril-reach` and `tendril-result`, and
+names where it listens (`bind`), for the ensemble's manifest of it. Its
+hello leaves `builds` out and its requests leave `cwd` out, so building
+is off for its blooms: a `bash` reach is answered as unserved.
 
 ## Still to come
 

@@ -27,14 +27,6 @@ it closes, to humd going away or to the peer growing it leaving the
 ensemble (`nurse-gone`), is grown again, up to three tries in all; past
 that, the text gets what the last try grew.
 
-## Propensity
-
-| statefulness | richness | wire shape | hides |
-|---|---|---|---|
-| stateful (a sid per phone number) | lean | `gsm/at-cmd-sms`, AT commands over serial | tools, system prompts, perf, drone, breath |
-
-It speaks `hello`, `prompt`, `unfurl`, `wilt` and `error`.
-
 ## Wire
 
 ```
@@ -166,6 +158,14 @@ port or a pty pair, and a humd of their own.
 | the body after it, up to its CR LF | the prompt's `text`, decoded from the GSM charset |
 | the bloom's `chi:"unfurl"` text petals | gathered, trimmed, into one SMS body in the GSM charset |
 | the bloom's `chi:"wilt"` or `chi:"error"` | `AT+CMGS="<number>"`, the body, Ctrl-Z; `(no reply)` when the bloom's text is empty |
+
+## Propensity
+
+| statefulness | richness | wire shape | hides |
+|---|---|---|---|
+| stateful (a sid per phone number) | lean | `gsm/at-cmd-sms`, AT commands over serial | tools, system prompts, perf, drone, breath |
+
+It speaks `hello`, `prompt`, `unfurl`, `wilt` and `error`.
 
 ## Where it stops
 

@@ -25,14 +25,6 @@ keyed by its sid, so the texts of one number bloom one at a time: a text
 that arrives while the last is still growing waits its turn, and each
 gets its own reply. Texts from different numbers bloom at once.
 
-## Propensity
-
-| statefulness | richness | wire shape | hides |
-|---|---|---|---|
-| stateful (a sid per phone number) | lean | `twilio/sms-webhook` | tools, system prompts, perf, drone, breath |
-
-It speaks `hello`, `prompt`, `cancel`, `unfurl`, `wilt` and `error`.
-
 ## Wire
 
 ```
@@ -161,6 +153,14 @@ seconds, whatever happened:
 A cancelled bloom holds its number's line until it closes, or for 5
 seconds at most. A bloom that breaks off with `nurse-gone`, because the
 peer growing it left the ensemble, is prompted again while there is time.
+
+## Propensity
+
+| statefulness | richness | wire shape | hides |
+|---|---|---|---|
+| stateful (a sid per phone number) | lean | `twilio/sms-webhook` | tools, system prompts, perf, drone, breath |
+
+It speaks `hello`, `prompt`, `cancel`, `unfurl`, `wilt` and `error`.
 
 ## Where it stops
 

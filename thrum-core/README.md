@@ -1,91 +1,81 @@
 ---
 title: "thrum-core"
-description: "wire-protocol primitives for thrum, the NDJSON socket between humd and bees"
+description: "the thrum in Rust: the range, the envelope, the views, and the helpers every node computes alike"
 ---
 
 # thrum-core
 
-> _wire-protocol primitives for thrum, the NDJSON socket between humd and bees_
+> _the thrum in Rust: the range, the envelope, the views, and the helpers every node computes alike_
 
-`thrum-core` is the Rust contract for **thrum**, the bidirectional
-NDJSON socket protocol that bees (clients) and humds (daemons)
-speak to each other. Importing this crate is how you build a Rust
-bee that conforms to the protocol, with its constants imported from one place.
+[`hum.thrum`](../hum.thrum) defines the thrum, and this crate is its
+Rust reading. [`codegen`](../codegen) holds the two together: a build
+warns, and CI fails, when the Rust and the file differ. humd, hum-thrum
+and hum-nest all build on this crate, so each constant is written once.
 
 ## What's in it
 
-- `Chi`: every wire-known message kind, kebab-case on serde. Bump
-  `THRUM_VERSION` whenever you add a variant.
-- `THRUM_VERSION`: the version string handed back in every `hello`.
-- `WaneTracker`: Lamport-clock per sigil for drift detection +
-  partition reconciliation.
-- `Tone`: the loose JSON envelope every chi rides inside.
-- `sigil(sid)`: content-addressable handle for a session, the same
-  on every humd.
+| item | what it is |
+|---|---|
+| `Chi` | every chi in the range, kebab-case on serde |
+| `Role`, `PetalKind`, `PulseKind`, `AdvisoryCode` | the kinds a field is drawn from |
+| `Envelope`, `Tone` | what every tone carries, and a tone as loose JSON |
+| the views (`PromptBody`, `UnfurlBody`, …) | one struct per chi's body, and one per shape |
+| `THRUM_VERSION` | the `THRUM` line of `hum.thrum` |
+| `sigil(sid)`, `rid()` | the handle of a line of blooms, the same on every humd, and a fresh echo key |
+| `dusk_in`, `is_dusk`, `echo_for`, `now_ms` | small helpers over a tone |
+| `WaneTracker` | the Lamport clock per sigil |
+| `body_keys`, `envelope_keys`, `undeclared` | the declared keys of a chi, and the keys of a tone outside them |
+| `bash_tool`, `BASH`, `SCENT` and their args | the thrum's own two tendrils |
+
+A new chi, field or kind value starts in `hum.thrum`, and the Rust here
+follows it ([codegen, Changing the
+thrum](../codegen/README.md#changing-the-thrum)).
 
 ## Build a bee
 
+A Rust bee speaks the thrum through [`hum-thrum`](../hum-thrum), hum's
+client, with this crate for the names. The client enters the bee, signs
+its hello, and reconnects when humd restarts.
+
 ```rust
-use thrum_core::{Chi, THRUM_VERSION};
+use hum_thrum::{Bee, Event, Options};
 use serde_json::json;
-use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
-use tokio::net::UnixStream;
+use thrum_core::{Chi, Role};
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
-    // Connect to the local humd socket — humd binds it at
-    // $XDG_STATE_HOME/hum/thrum.sock by default.
-    let sock = UnixStream::connect(humd_socket_path()).await?;
-    let (rd, mut wr) = sock.into_split();
-    let mut lines = BufReader::new(rd).lines();
-
-    // Handshake. Optional fields (chi, propensity, source) feed the
-    // on-mesh bee registry — see ensemble/README.md.
-    let hello = json!({
-        "chi": Chi::Hello,
-        "rid": "hello-1",
-        "from": "my-bee",
-        "hive": "my-hive",
-        "role": "nurse",
-        "version": env!("CARGO_PKG_VERSION"),
-        "protoVersion": THRUM_VERSION,
-        "chis": ["hello", "prompt", "unfurl", "wilt"],
-    });
-    wr.write_all(format!("{hello}\n").as_bytes()).await?;
-
-    // Read tones forever.
-    while let Some(line) = lines.next_line().await? {
-        let tone: serde_json::Value = serde_json::from_str(&line)?;
-        match tone.get("chi").and_then(|v| v.as_str()) {
-            Some("breath") => { /* daemon's handshake reply */ }
-            Some("prompt") => { /* a bloom is asked for */ }
-            _ => continue,
+    let opts = Options::new("my-hive", "main", Role::Nurse).hello(json!({ "models": ["my-model"] }));
+    let mut bee = Bee::link(opts).await?;
+    while let Some(event) = bee.next().await {
+        let Event::Tone(tone) = event else { continue };
+        if tone["chi"] == "prompt" {
+            bee.send(json!({ "chi": Chi::Unfurl, "sid": tone["sid"], "petal": 0, "kind": "text", "text": "hello" }));
+            bee.send(json!({ "chi": Chi::Wilt, "sid": tone["sid"], "reason": "stop" }));
         }
     }
     Ok(())
 }
-
-fn humd_socket_path() -> std::path::PathBuf {
-    let state = std::env::var("XDG_STATE_HOME")
-        .unwrap_or_else(|_| format!("{}/.local/state", std::env::var("HOME").unwrap_or_default()));
-    std::path::PathBuf::from(state).join("hum/thrum.sock")
-}
 ```
+
+The hive `my-hive` must be installed on the humd the bee lands on
+([hives, Build a hive](../hives/README.md#build-a-hive)). A nurse that
+hosts cells builds on [`hum-nest`](../hum-nest) in place of this loop.
 
 ## Using it from outside the repo
 
-Until the crate reaches crates.io, git deps work:
+Until the crates reach crates.io, git deps work:
 
 ```toml
 [dependencies]
 thrum-core = { git = "https://github.com/adiled/hum.git" }
+hum-thrum = { git = "https://github.com/adiled/hum.git" }
 ```
 
 ## Version policy
 
-`THRUM_VERSION` is versioned separately from the crate. Bumping the crate
-package version is a Rust release event; bumping `THRUM_VERSION` is
-a wire-protocol event. Bees warn on `THRUM_VERSION` mismatch.
+`THRUM_VERSION` is versioned separately from the crate. A crate release
+is a Rust event; a `THRUM_VERSION` bump is a wire event, and humd holds
+a bee's hello to it ([THRUM.md, Versions](../THRUM.md#versions)).
 
 | change | THRUM_VERSION bump |
 |---|---|
@@ -95,9 +85,8 @@ a wire-protocol event. Bees warn on `THRUM_VERSION` mismatch.
 
 ## See also
 
-- `ensemble/` — the mesh of humds. Bees discover each other
-  through `bee_advertise` / `bee_discover` on the
-  `hum/hives/announce` gossip topic.
-- [`hives/`](../hives) — reference implementations. One
-  canonical catalogue, kept there.
-- [adiled.github.io/hum/](https://adiled.github.io/hum/) — docs site.
+- [`hum.thrum`](../hum.thrum): the thrum itself.
+- [THRUM.md](../THRUM.md): what a party does with a tone.
+- [`hum-thrum`](../hum-thrum): the client a bee speaks through.
+- [`codegen`](../codegen): what holds this crate to the file.
+- [`hives/`](../hives): the reference hives.

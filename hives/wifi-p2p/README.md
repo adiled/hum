@@ -92,15 +92,6 @@ forwarder, every app on the phone can do that. For the port to be as
 closed as the socket, humd would hear only a hello from a connection
 until a breath admits it.
 
-## Propensity
-
-| statefulness | richness | wire shape | hides |
-|---|---|---|---|
-| convention-stateful (a line of blooms per peer and sid) | lean | `wifi-p2p/tcp`, the stream over WiFi Direct TCP | tendrils, every petal but text, the unfurls as they grow, the graft |
-
-Its hello declares `hello`, `prompt`, `cancel`, `cleanup`, `unfurl`,
-`wilt` and `error`.
-
 ## The group
 
 The bee advertises itself as a WiFi Direct DNS-SD service, `_hum._tcp`,
@@ -252,6 +243,15 @@ adb logcat -s HumP2P
 The service shows an ongoing notification that says whether it is
 nestled. It is exported, so any app on the phone can start it, and it
 reads where humd is and which bee it is only from its own files.
+
+## Propensity
+
+| statefulness | richness | wire shape | hides |
+|---|---|---|---|
+| convention-stateful (a line of blooms per peer and sid) | lean | `wifi-p2p/tcp`, the stream over WiFi Direct TCP | tendrils, every petal but text, the unfurls as they grow, the graft |
+
+Its hello declares `hello`, `prompt`, `cancel`, `cleanup`, `unfurl`,
+`wilt` and `error`.
 
 ## Still to come
 

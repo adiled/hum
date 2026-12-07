@@ -16,14 +16,6 @@ medium, and the client speaks the forager's side of the thrum itself
 or Anthropic-shaped requests uses [`openai-server`](../openai-server) or
 [`anthropic-server`](../anthropic-server) instead.
 
-## Propensity
-
-| statefulness | richness | wire shape | hides |
-|---|---|---|---|
-| `transport-only` | `opaque` | `grpc/bidi` | the hello, which it signs; humd's advisories |
-
-Its hello leaves `chis` out, so humd sends it every chi.
-
 ## Wire
 
 ```proto
@@ -155,6 +147,14 @@ that closes its side while blooms grow, a client gone mid-bloom, streams
 sharing the bee, a refusal, and the loopback default; `tests/outlive.rs`
 covers humd going away. `tests/common` holds a minimal client, which is
 also the shortest example of streaming to the forager.
+
+## Propensity
+
+| statefulness | richness | wire shape | hides |
+|---|---|---|---|
+| `transport-only` | `opaque` | `grpc/bidi` | the hello, which it signs; humd's advisories |
+
+Its hello leaves `chis` out, so humd sends it every chi.
 
 ## Where it stops
 

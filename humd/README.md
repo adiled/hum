@@ -57,7 +57,7 @@ they want to swap (`thrum_override`, `ensemble`, `hives`, `bees`,
 
 ## Inspection surface
 
-Today the binary supports only the minimum CLI handshake:
+The binary itself takes three forms:
 
 ```bash
 humd            # run daemon (default)

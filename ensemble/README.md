@@ -7,54 +7,40 @@ description: "what humds make together when they cooperate"
 
 > *what humds make together when they cooperate*
 
-`ensemble` is the **optional mesh layer** of hum. One humd hosts many
-hums; the ensemble is the network of humds that have chosen to
-cooperate. This crate owns the daemon-native shape that survives
-across every trust tier, from your two laptops on the same LAN to
-autonomous agents finding each other on the open internet.
-
-A single humd runs solo bees, single-machine agents, and local
-development by itself. ensemble is loaded when two or more humds need to
-talk.
-
-It sits in a tight three-layer stack:
+`ensemble` is hum's mesh layer: how humds find each other, prove who
+they are, and exchange tones. A single humd runs solo bees,
+single-machine agents and local development by itself; ensemble is
+loaded when two or more humds need to talk.
 
 ```text
-nestlers                 ← humans, agents, plugins, HTTP frontends
-  │   thrum tones (JSON over NDJSON)
+bees                     ← foragers, nurses, builders, attendants
+  │   the thrum, on a socket
   ▼
-humd                     ← per-machine daemon: admission, routing, drone
-  │   ensemble routing (this crate)
+humd                     ← one per machine: admission, routing, drone
+  │   the thrum, routed by this crate
   ▼
-peer transport           ← InMemory · TCP · TLS · Iroh (QUIC + Noise)
+peer transport           ← InMemory · TCP · TLS · iroh (QUIC + Noise)
 ```
 
-The protocol stays the same at every layer. The wire underneath swaps,
-and everything above carries on the same.
+A tone is the same at every layer. The transport underneath swaps, and
+everything above carries on the same, from two laptops on one LAN to
+strangers on the open internet.
 
-The crate can carry more than the daemon currently drives. Two
-sections keep that difference visible: [what the daemon wires
+The crate carries more than the daemon drives today. Two sections keep
+that difference visible: [what the daemon wires
 up](#what-the-daemon-wires-up) and [still to come](#still-to-come).
 
-## Where ensemble fits
+## What it answers
 
-A **hum** is a conversation: state with an identity. A **humd** is a
-daemon that hosts hums. A **nestler** is a process that uses a humd
-(an OC plugin, a CLI client, an autonomous agent). When nestlers on
-the *same* humd talk, they're already on `thrum`. When nestlers on
-*different* humds need to talk, that's `ensemble`.
-
-| problem | what ensemble gives you |
+| question | answer |
 |---|---|
-| where does the conversation live? | content-addressable `Hid` (sha256 of Ed25519 pubkey). Hums roam between humds and keep their identity. |
-| how does humd A reach humd B? | `Transport` trait + a `peers.json` of known addresses, or `kad_find(target)` for discovery among peers already known. |
-| how do messages flow? | `chi:"prompt"` / `chi:"unfurl"` / `chi:"wilt"` between humds via `route(tone)` (unicast) or `publish(topic, …)` (gossip). |
-| how do you trust a stranger? | Ed25519-signed `hello` handshake. `Hid` = hash(pubkey), so the signature proves identity. |
-| who handles NAT, firewalls, dynamic IPs? | `IrohTransport`, which is QUIC + Noise + hole-punching via the public n0 relay mesh. The daemon binds with `bind_with_key_on()`: each humd keeps a home relay and publishes it under its node id through n0's DNS, so a humd behind NAT is dialled by its `iroh:` hint alone. An `iroh-relay:` hint skips the lookup. |
+| who is a humd? | its `Hid`, the sha256 of its Ed25519 public key. |
+| how does humd A reach humd B? | a `Transport`, and a `peers.json` of known addresses, or `kad_find(target)` among peers already known. |
+| how do tones flow? | `route(tone)` to one peer, `publish(topic, …)` to all of them by gossip. |
+| how is a stranger trusted? | by its signed `hello`: the `Hid` is the hash of the key that signed. |
+| who handles NAT, firewalls, dynamic IPs? | `IrohTransport`: QUIC with Noise, hole-punching through the public n0 relay mesh. Each humd keeps a home relay and publishes it under its node id through n0's DNS, so a humd behind NAT is dialled by its `iroh:` hint alone. An `iroh-relay:` hint skips the lookup. |
 
-Models, MCP, JSONL, plugins, and billing live in `humd` and `hives`.
-This crate is purely
-"how do humds find each other and exchange tones."
+Models, tools, payments and policy live in humd and the hives.
 
 ## The four tiers
 
@@ -286,7 +272,7 @@ laptop humd          phone humd
 ```
 
 Identity is a key in `$XDG_STATE_HOME/hum/humd.key` on each device.
-Peers list each other in `$XDG_CONFIG_HOME/hum/peers.json`. Done.
+Peers list each other in `$XDG_CONFIG_HOME/hum/peers.json`.
 
 ## Scenario: federation (T2/T3)
 
@@ -300,10 +286,11 @@ is rejected, because the ensemble is strict by default.
 
 ## Scenario: agents on the open internet (T4)
 
-This is the case worth building toward, and it is the one that is least
-built. An autonomous agent wants to find other agents offering a
-service, knowing only the service's name: addresses and keys are
-discovered. Three pieces have to exist for that, and one of them does:
+This is the case hum is built toward, and the least built today. An
+autonomous agent wants to find other agents offering a service, knowing
+only the service's name: addresses and keys are discovered. Four steps
+make that up. The first two work today, the third finds only the peers a
+node already knows, and the fourth is still to be built:
 
 1. **Onboard**: install hum, and the daemon mints an Ed25519
    identity at `$XDG_STATE_HOME/hum/humd.key`, writes a
@@ -315,10 +302,10 @@ discovered. Three pieces have to exist for that, and one of them does:
    systemctl --user start humd
    ```
 
-   > hum is built from source today. Its real surfaces are two: this
+   > hum is built from source: the installer clones and builds it. Its real surfaces are two: this
    > repo (`github.com/adiled/hum`) and the docs site at
-   > [adiled.github.io/hum](https://adiled.github.io/hum/). A `hum.sh`,
-   > a curl-pipe-sh URL or a package manager entry is still to come.
+   > [adiled.github.io/hum](https://adiled.github.io/hum/). Binary
+   > releases and package manager entries are still to come.
 
 2. **Get advertised**: when a bee completes its handshake with a humd
    that has its hive installed, the daemon builds a `BeeManifest` and
@@ -375,8 +362,9 @@ thin and reusable.
 
 - **Money / payment.** USDC, x402 and Arc are the settlement
   bee's. ensemble just carries the messages.
-- **Smart contracts.** A bee can post a transaction; reading and writing
-  chain state is the bee's work.
+- **Smart contracts.** A bee can post a transaction. ensemble's own part
+  is one reader, `ensemble::onchain`, for a humd registry
+  ([contracts](../contracts)).
 - **AML / KYC / reputation.** A bee layered on top can rate-limit,
   scorecard, or refuse to fill. Policy is the bee's.
 - **Model inference.** The hives spawn the nurse that answers a

@@ -18,16 +18,6 @@ the [C client](../../thrum-clients/c), which runs `hum bee link` for it.
 The bee calls the engine in-process: the engine's session, KV cache
 and token stream are the bee's own.
 
-## Propensity
-
-| statefulness | richness | wire | hides |
-|---|---|---|---|
-| stateless | medium | `dwarfstar/core` | sepals, pollen, and how a prompt asks its bloom to grow |
-
-Each bee is a nurse and speaks `hello`, `prompt`, `cancel`, `unfurl`,
-`wilt`, `error`, `pulse`, `tendril-reach`, `tendril-result` and
-`tendril-info`.
-
 ## Install
 
 ```sh
@@ -239,6 +229,16 @@ ARGs `DWARFSTAR_DIR`, `DWARFSTAR_CTX`, `DWARFSTAR_MAX_TOKENS`,
 and the four model files can be set in the environment of
 `hum hive ./hives/dwarfstar install`. The rest keep the bee's defaults
 under the hive's units.
+
+## Propensity
+
+| statefulness | richness | wire | hides |
+|---|---|---|---|
+| stateless | medium | `dwarfstar/core` | sepals, pollen, and how a prompt asks its bloom to grow |
+
+Each bee is a nurse and speaks `hello`, `prompt`, `cancel`, `unfurl`,
+`wilt`, `error`, `pulse`, `tendril-reach`, `tendril-result` and
+`tendril-info`.
 
 ## Out of scope
 

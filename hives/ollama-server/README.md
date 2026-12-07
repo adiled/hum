@@ -21,19 +21,6 @@ The forager is built with [axum](https://github.com/tokio-rs/axum) on
 `hum-thrum`, and the nurse on [`hum-nest`](../../hum-nest). The hive is
 its own cargo workspace, outside the repo root's.
 
-## Propensity
-
-| bee | statefulness | richness | wire |
-|---|---|---|---|
-| `ollama-server` | convention-stateful | medium | `ollama/api` |
-| `ollama-nurse` | `stateless_per_call` | — | `ollama-server` |
-
-The forager speaks `hello`, `prompt`, `cancel`, `cleanup`, `unfurl`,
-`wilt`, `error`, `tendril-reach` and `tendril-result`. The nurse speaks
-what every hum-nest nurse does: `hello`, `prompt`, `cancel`, `cleanup`,
-`curate`, `tendril-result`, `unfurl`, `wilt`, `error`, `tendril-reach`,
-`tendril-info` and `pulse`.
-
 ## The forager
 
 ```
@@ -334,6 +321,19 @@ from langchain_ollama import ChatOllama
 llm = ChatOllama(model="claude-sonnet-4-6", base_url="http://localhost:14624")
 print(llm.invoke("ping"))
 ```
+
+## Propensity
+
+| bee | statefulness | richness | wire |
+|---|---|---|---|
+| `ollama-server` | convention-stateful | medium | `ollama/api` |
+| `ollama-nurse` | `stateless_per_call` | — | `ollama-server` |
+
+The forager speaks `hello`, `prompt`, `cancel`, `cleanup`, `unfurl`,
+`wilt`, `error`, `tendril-reach` and `tendril-result`. The nurse speaks
+what every hum-nest nurse does: `hello`, `prompt`, `cancel`, `cleanup`,
+`curate`, `tendril-result`, `unfurl`, `wilt`, `error`, `tendril-reach`,
+`tendril-info` and `pulse`.
 
 ## Still to come
 

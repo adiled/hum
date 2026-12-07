@@ -9,9 +9,20 @@ description: "how to build a hive, install it on a humd, and the bees that humd 
 
 ## The vocabulary, once
 
-A humd is a coordination node: it admits bees, routes between them and gossips with its peers; cells live in nests. A **nest** is the cells a hive hosts, which it turns on by using [`hum-nest`](../hum-nest). A **hive** is the kind, such as `claude-cli`, `openai-server`, or `paid-oracle`: a directory with an `Orchfile`. Its bees do the running. A **bee** is a participant: a key its hive entered, and whatever signs a hello with that key: a process on this machine, a runtime hosting many bees, a service on a phone. A bee does one job, its **role**, set when its hive enters it. A **forager** prompts: it brings work in from an outside wire, whether that wire is HTTP, gRPC, SMS or a DTN bundle, and carries the bloom back. A **nurse** grows blooms: it accepts `chi:"prompt"` and unfurls the bloom in its cells until it wilts. A **builder** lends its host: it runs the thrum's `bash` for the blooms that build there. An **attendant** serves the fixed, named tools it lists, and the scents of the models it names. A hive that wants two jobs enters two bees. While a bee is mid-handshake it is a **nestler**, and once admitted it is **nestled**.
+- A **humd** is a coordination node: it admits bees, routes between them and gossips with its peers.
+- A **hive** is the kind, such as `claude-cli`, `openai-server` or `paid-oracle`: a directory with an `Orchfile`. Its bees do the running.
+- A **bee** is a participant: a key its hive entered, and whatever signs a hello with that key, be it a process on this machine, a runtime hosting many bees, or a service on a phone.
+- A bee does one job, its **role**, set when its hive enters it. A hive that wants two jobs enters two bees.
+  - A **forager** prompts: it brings work in from an outside wire, whether HTTP, gRPC, SMS or a DTN bundle, and carries the bloom back.
+  - A **nurse** grows blooms: it accepts `chi:"prompt"` and unfurls the bloom in its cells until it wilts.
+  - A **builder** lends its host: it runs the thrum's `bash` for the blooms that build there.
+  - An **attendant** serves the fixed, named tools it lists, and the scents of the models it names.
+- A **nest** is the cells a hive hosts, which it turns on by using [`hum-nest`](../hum-nest).
+- A bee mid-handshake is a **nestler**, and once admitted it is **nestled**.
 
-A honeybee on the plant pot by your bed is still a bee; you just need to know what kind it is to understand it. So it goes here. A humd understands a bee only through its hive, and **installing** a hive on a humd is what teaches the humd that kind. The hive then **enters** bees, signing them in one key each, and a bee nestles by signing its hello with its key, wherever it lands from. humd admits a hello that is signed, by an entered key, naming a hive it was taught, and refuses every other. Bees attach at runtime, in any language, started and run however their hive likes; humd is built apart from every hive.
+A honeybee on the plant pot by your bed is still a bee; you just need to know what kind it is to understand it. So it goes here. A humd understands a bee only through its hive, and **installing** a hive on a humd is what teaches the humd that kind. The hive then **enters** bees, signing them in one key each, and a bee nestles by signing its hello with its key, wherever it lands from.
+
+humd admits a hello that is signed, by an entered key, naming a hive it was taught, and refuses every other. Bees attach at runtime, in any language, started and run however their hive likes; humd is built apart from every hive.
 
 ## Catalogue
 
@@ -35,7 +46,7 @@ A honeybee on the plant pot by your bed is still a bee; you just need to know wh
 | [`paid-oracle`](paid-oracle) | attendant | `paid-oracle` | x402 over a tendril, USDC per call |
 | [`web2`](web2) | attendant | `web2 serve` | OpenAPI and MCP, as one command-line tendril, `wrepl` |
 
-Listing here is editorial, reserved for exemplars the maintainers keep. Your hive works once a humd has it installed and its bee nestles there, wherever it lives. [`hum-nest`](../hum-nest) is a library: the one a Rust nurse hosts its cells with (`serve_nurse`), and the MCP its cells reach tools through.
+Listing here is editorial, reserved for exemplars the maintainers keep. Your hive works once a humd has it installed and its bee nestles there, wherever it lives. [`hum-nest`](../hum-nest) is a library: the one a Rust nurse hosts its cells with (`serve_nurse`).
 
 ## Propensity, the three axes of a bee
 
@@ -55,9 +66,21 @@ A forager picks a contract that already exists in the wild and hides the rest of
 
 ### 0. Be a hive
 
-Put an `Orchfile` at the root of your hive's directory. That is what makes it a hive, and the directory's name is the hive's name, a plain name that starts with a letter, a digit, `-` or `_` and goes on in those and `.`. hum recognises one unit in it, `hive-install`. `hum hive <ref> install` records the hive on the humd and then runs that unit's `RUN` with `sh -c` in the foreground, in the unit's `WORKDIR` or else your directory, with the unit's `ENV`, `HUM_SRC` set to your directory, `HUM_HIVE` to your hive's name, `HUM_HIVE_STATE` to your hive's state directory, and `hum` on its `PATH`; the hive is installed once the unit succeeds. An `ARG` your Orchfile declares takes its value from the environment of `hum hive <ref> install`, which the unit inherits. The copy hum records carries `HUM_SRC`, `HUM_HIVE` and `HUM_HIVE_STATE` as `ARG`s. A supervisor that reads your own Orchfile sees an `ARG` only as you pass it: the bundled `install` passes orchd every `ARG` the Orchfile declares that is set in its environment, which is how a unit there can say `${HUM_HIVE_STATE}`.
+Put an `Orchfile` at the root of your hive's directory. That is what makes it a hive, and the directory's name is the hive's name: a plain name that starts with a letter, a digit, `-` or `_` and goes on in those and `.`.
 
-What the unit does is yours: build, fetch a model, start processes and keep them alive with whatever supervisor you like. The bundled hives that run a process use one small `install` script each, which runs the hive's `build` and then grows the hive's units under [orchd](https://github.com/adiled/orchd), in the grove `hum-<hive>` with its state in `${HUM_HIVE_STATE}/orch`: the unit named after the hive, or every unit for a hive with several (dwarfstar, one per model; ollama-server, its forager and its nurse). The process enters its own bee when it starts. A unit's settings are empty `ARG`s passed on as its `ENV`, as in `bp7/Orchfile`, so `BP7_ROUTE=router.local:4556 hum hive bp7 install` sets one, and an empty one keeps the process's own default. vercel-ai, whose bee lives in the app that imports it, only builds. Every other unit in the Orchfile is only what your own tooling makes of it.
+hum recognises one unit in the Orchfile, `hive-install`. `hum hive <ref> install` records the hive on the humd, then runs that unit's `RUN` with `sh -c` in the foreground, and the hive is installed once the unit succeeds. The unit runs:
+
+- in its `WORKDIR`, or else your directory;
+- with its `ENV`, and with `hum` on its `PATH`;
+- with `HUM_SRC` set to your directory, `HUM_HIVE` to your hive's name, and `HUM_HIVE_STATE` to your hive's state directory.
+
+An `ARG` your Orchfile declares takes its value from the environment of `hum hive <ref> install`, which the unit inherits. The copy hum records carries `HUM_SRC`, `HUM_HIVE` and `HUM_HIVE_STATE` as `ARG`s. A supervisor that reads your own Orchfile sees an `ARG` only as you pass it: the bundled `install` passes orchd every `ARG` the Orchfile declares that is set in its environment, which is how a unit there can say `${HUM_HIVE_STATE}`.
+
+What the unit does is yours: build, fetch a model, start processes and keep them alive with whatever supervisor you like. Every other unit in the Orchfile is only what your own tooling makes of it.
+
+The bundled hives that run a process use one small `install` script each. It runs the hive's `build`, then grows the hive's units under [orchd](https://github.com/adiled/orchd), in the grove `hum-<hive>` with its state in `${HUM_HIVE_STATE}/orch`: the unit named after the hive, or every unit for a hive with several (dwarfstar, one per model; ollama-server, its forager and its nurse). The process enters its own bee when it starts. vercel-ai, whose bee lives in the app that imports it, only builds.
+
+A unit's settings are empty `ARG`s passed on as its `ENV`, as in `bp7/Orchfile`, so `BP7_ROUTE=router.local:4556 hum hive bp7 install` sets one, and an empty one keeps the process's own default.
 
 ```
 ARG HUM_SRC=
@@ -98,13 +121,24 @@ Give the client your role and your hello's own fields. It adds `chi`, `rid`, `hi
 | `source` | URL to your hive's repo; informational, for humans only |
 | `bind` | an address the bee may be reached at, `{host, port, scheme}`, carried in its manifest |
 
-> ### A bee signs its hello with the key its hive entered
->
-> A bee is entered with `hum bee enter --hive <hive> --role <role> --as <label>` on a humd where its hive is installed. The first time, it mints an ed25519 key, files it at `$XDG_STATE_HOME/hum/bees/<id>.key` (a raw 32-byte seed, mode 0600), records it in `bees.d/<id>.json` beside it as entered under the hive for that role with that label, and prints its id: `bee_<hex>`, the sha256 of its public key. The same hive, label and role are always the same bee, so a process enters itself each time it starts (`--as main`), and a runtime that holds many bees enters each by a label of its own. Entering a label again for another role files it under a new key and exits the old one, so the old bee's trust ends with it. openai-server enters one forager for each of its keys, `key-<name>`. A call that leaves `--as` out mints a new bee each time.
->
-> On every hello, load the key filed under your id and send `hid` (your id), `pubkey` (hex), `signedAt` (unix ms) and `signature` (hex ed25519 over `hum-bee-socket-v1:<hid>:<signedAt>`). humd admits the hello only if its `protoVersion` shares humd's major, its hive is installed, the signature verifies, `signedAt` is within a minute of humd's clock, the id is entered and still signed in, it entered under the `hive` and for the `role` you name, and its key is still valid (`humctl revoke` ends that, read when humd starts). `hum bee <id> exit` signs you out, so humd refuses your next hello, and `reenter` signs you back in. A bee nestled when it exits stays until it reconnects. Entering by label signs an exited bee back in too, so a bee whose process enters itself returns the next time that process starts.
->
-> Whoever can read the key file is the bee, so the key is the trust boundary. Two processes signing with one key are one bee: the newer connection replaces the older. hum's client does all of this: it enters the bee under its hive and label for its role and signs every hello, in every language.
+#### A bee signs its hello with the key its hive entered
+
+Whoever can read the key file is the bee, so the key is the trust boundary. hum's client does everything below: it enters the bee under its hive and label for its role and signs every hello, in every language.
+
+**Entering.** A bee is entered with `hum bee enter --hive <hive> --role <role> --as <label>` on a humd where its hive is installed. The first time, it mints an ed25519 key, files it at `$XDG_STATE_HOME/hum/bees/<id>.key` (a raw 32-byte seed, mode 0600), records it in `bees.d/<id>.json` beside it as entered under the hive for that role with that label, and prints its id: `bee_<hex>`, the sha256 of its public key.
+
+The same hive, label and role are always the same bee, so a process enters itself each time it starts (`--as main`), and a runtime that holds many bees enters each by a label of its own: openai-server enters one forager for each of its keys, `key-<name>`. Entering a label again for another role files it under a new key and exits the old one, so the old bee's trust ends with it. A call that leaves `--as` out mints a new bee each time.
+
+**Signing.** On every hello, load the key filed under your id and send `hid` (your id), `pubkey` (hex), `signedAt` (unix ms) and `signature` (hex ed25519 over `hum-bee-socket-v1:<hid>:<signedAt>`). humd admits the hello only if:
+
+- its `protoVersion` shares humd's major, and its hive is installed;
+- the signature verifies, and `signedAt` is within a minute of humd's clock;
+- the id is entered and still signed in, under the `hive` and for the `role` you name;
+- its key is still valid (`humctl revoke` ends that, read when humd starts).
+
+Two processes signing with one key are one bee: the newer connection replaces the older.
+
+**Exiting.** `hum bee <id> exit` signs you out, so humd refuses your next hello, and `reenter` signs you back in. A bee nestled when it exits stays until it reconnects. Entering by label signs an exited bee back in too, so a bee whose process enters itself returns the next time that process starts.
 
 Once the hello is accepted you are nestled. A change to your hello, new models or new tools, goes out through the client (`Bee::hello`, or `{"hello":{..}}` to the link) as a fresh signed hello on the same connection.
 
@@ -120,13 +154,27 @@ The section says two kinds of thing, and hum-nest keeps them apart.
 
 **Room.** `maxCells` is how many cells kept for a sid the nest has room for, and its headroom comes from it. In a full nest a new bloom takes the place of the cell longest wilted; when a bloom is growing in every cell it waits, first opened first grown, and a cancel closes it where it waits.
 
-**Bounds.** What a cell is held to when it runs on a machine: `idleMs`, which sits beside `bounds` in the section, and `bounds` itself (`wallClockMs`, `rssBytes`, `fdCount`, `cpuSecs`, `nice`). These are the machine's terms, and they live in `hum_nest::process` and in the nest's `bounded` part alone. An open cell is outside them. The nest enforces two itself, on every platform: a cell idle for `idleMs`, with every tendril back, is evicted, and so is one still alive `wallClockMs` after it was raised. An evicted cell is stilled and still speaks for the bloom in it until it leaves; a bloom still open in it wilts when it does. The rest ride on each `Egg` and a nurse applies them to its cell's process, with `Bounds::apply_pre_exec` before it execs or `Bounds::apply_to(pid)` just after, and raising a cell fails where they fail to apply. On Linux, per process and inherited by its children: `rssBytes` is RLIMIT_AS, the address space, so every mapping counts, resident or merely reserved, and an allocation past it fails (set it well above what a runtime reserves); `fdCount` is RLIMIT_NOFILE; `cpuSecs` is RLIMIT_CPU, CPU seconds over the process's whole life, past which it is killed; and `nice` is the absolute priority, which a cell can lower only with CAP_SYS_NICE. Elsewhere they are inert. Of the bundled nurses, claude-cli and claude-repl apply them.
+**Bounds.** What a cell is held to when it runs on a machine: `idleMs`, which sits beside `bounds` in the section, and `bounds` itself. These are the machine's terms, and they live in `hum_nest::process` and in the nest's `bounded` part alone. An open cell is outside them.
+
+The nest enforces two itself, on every platform. A cell idle for `idleMs`, with every tendril back, is evicted, and so is one still alive `wallClockMs` after it was raised. An evicted cell is stilled and still speaks for the bloom in it until it leaves; a bloom still open in it wilts when it does.
+
+The rest ride on each `Egg`, and a nurse applies them to its cell's process, with `Bounds::apply_pre_exec` before it execs or `Bounds::apply_to(pid)` just after; raising a cell fails where they fail to apply. They take effect on Linux, per process and inherited by its children, and are inert elsewhere. Of the bundled nurses, claude-cli and claude-repl apply them.
+
+| bound | on Linux | |
+|---|---|---|
+| `rssBytes` | RLIMIT_AS | the address space, so every mapping counts, resident or merely reserved, and an allocation past it fails; set it well above what a runtime reserves |
+| `fdCount` | RLIMIT_NOFILE | |
+| `cpuSecs` | RLIMIT_CPU | CPU seconds over the process's whole life, past which it is killed |
+| `nice` | the absolute priority | a cell can lower it only with CAP_SYS_NICE |
 
 Leave the section out for the defaults: 8 cells, five idle minutes, free of bounds; a section that fails to parse gets the defaults too, with a warning.
 
 The nurse claims its `headroom` (`freeSlots`, `totalSlots`) on its hello and on a `chi:"pulse"` each time a cell is spawned, evicted or dies, or an open cell comes, takes a bloom or is empty again. humd hands a prompt to a nurse here that grows its model and has room, then to one with room on a peer it trusts with nurses, then to a full one here, and refuses it with `no-nurse` when that list is empty. A nurse that hosts cells some other way, as dwarfstar does, claims its headroom the same way. A cell runs in its nest's directory, `${HUM_HIVE_STATE}/nest`, and reaches `bash` like any other tool.
 
-A cell says two things of itself besides how to reach it: its `model`, and whether it is `open`. Any other cell is kept for one sid: that sid's blooms alone grow in it, a cancel is fed to it to stop the bloom growing there, and the room and bounds above are its. A cancel closes a bloom, and the cell stays; a cell stops its bloom its own way. Any bloom of its model grows in an open cell, one at a time; it is empty again when the bloom closes, a cancel closes the bloom and leaves the cell, and it stands outside the room and the bounds above. When an open cell emerges holding a bloom whose first unfurl is still to come, that bloom goes back to the front of the line.
+A cell says two things of itself besides how to reach it: its `model`, and whether it is `open`.
+
+- A cell **kept for one sid** grows that sid's blooms alone. A cancel is fed to it to stop the bloom growing there, and the room and bounds above are its. A cancel closes a bloom, and the cell stays; a cell stops its bloom its own way.
+- An **open** cell grows any bloom of its model, one at a time, and is empty again when the bloom closes. A cancel closes the bloom and leaves the cell, and it stands outside the room and the bounds above. When an open cell emerges holding a bloom whose first unfurl is still to come, that bloom goes back to the front of the line.
 
 A nest asks its nurse to `raise` a cell for a bloom still waiting for one, and a cell may also come to it of its own accord, with `Nest::be`. `Nurse::hears` is offered every tone before the nest hears it, with the `Nest` in hand: a nurse that finds a cell in one answers `true`, lets the cell be in the nest, and sounds what it must on its own with `Nest::sound`. A nurse whose `raises` is `false` raises zero cells: every bloom it is sent waits for a cell that arrived by itself, and its room is the count of those cells. [`beekeeper`](beekeeper) is one.
 
