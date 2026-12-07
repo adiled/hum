@@ -103,15 +103,15 @@ export HUMD_REGISTRY_ADDR=0xthe-address-forge-just-printed
 export HUMD_REGISTRY_RPC=https://rpc.testnet.arc.network
 ```
 
-That's the whole onboarding. Your subnet's humds use that address;
-other subnets use theirs. Isolation by address is the whole of
-the coordination.
+That's the whole onboarding. Your subnet's humds use that address; other
+subnets use theirs. Subnets are isolated by address, and that is all the
+coordination they need.
 
 ## How humd uses it
 
 `ensemble::onchain::HumdRegistryClient` (Rust) reads any
-`IHumdRegistry`-shaped contract via plain JSON-RPC `eth_call`, lighter
-than an alloy / ethers-rs dependency. See
+`IHumdRegistry`-shaped contract via plain JSON-RPC `eth_call`, written
+by hand in place of an alloy / ethers-rs dependency. See
 [`ensemble/src/onchain.rs`](../ensemble/src/onchain.rs).
 
 Typical flow:
@@ -121,8 +121,8 @@ Typical flow:
 3. It calls `advertise(pubkey, hash, uri)` on its subnet's registry
    — one tx, ~50k gas.
 4. Other humds in the same subnet read the registry, fetch the URI,
-   verify the hash, and now have a manifest they can trust on the
-   chain's word alone.
+   verify the hash, and now have a manifest they can trust because the
+   chain vouches for its hash.
 
 ## Trust model
 

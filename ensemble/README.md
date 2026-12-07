@@ -13,9 +13,9 @@ cooperate. This crate owns the daemon-native shape that survives
 across every trust tier, from your two laptops on the same LAN to
 autonomous agents finding each other on the open internet.
 
-A single humd is whole by itself. Solo bees, single-machine agents,
-and local development run on it alone. ensemble matters when two or
-more humds need to talk.
+A single humd runs solo bees, single-machine agents, and local
+development by itself. ensemble is loaded when two or more humds need to
+talk.
 
 It sits in a tight three-layer stack:
 
@@ -68,7 +68,7 @@ This crate is purely
 Daemon code is identical across all four tiers. The tier is *which*
 `Transport` impl you plug in. The transport column lists what the
 crate implements; the daemon ships T1 and T3 over TCP and over
-iroh through the n0 relay mesh, and leaves TLS to the library. See
+iroh through the n0 relay mesh, and has TLS still to wire. See
 [still to come](#still-to-come).
 
 ## Quick tour
@@ -143,12 +143,13 @@ let conn = transport.connect(&addr).await?;
 # }
 ```
 
-Only the `iroh:` hint is needed. With it alone the dialer looks up
-the peer's current home relay by its node id and meets it there, then
+Only the `iroh:` hint is needed. With it alone the dialer looks up the
+peer's current home relay by its node id and meets it there, then
 hole-punches to a direct path when the NATs allow it. `iroh-ip:` and
 `iroh-relay:` are shortcuts that skip the lookup. `tests/iroh_relay.rs`
-proves both ways across the live n0 mesh, each side behind its relay
-alone; it is `#[ignore]`d, which keeps CI apart from n0.
+proves both ways across the live n0 mesh, with each side reachable
+through its relay only; it is `#[ignore]`d, which keeps CI apart from
+n0.
 
 ### Sending a tone to one peer
 
@@ -243,22 +244,22 @@ The crate is bigger than the daemon. Today, `humd`:
 
 ## Still to come
 
-These read as working. Each is still ahead.
+These are written as if they work. Each one is still to be built.
 
-- **Publishing to the mesh is the daemon's alone.** The daemon's sink handles
+- **Only the daemon publishes to the mesh.** The daemon's sink handles
   `hello`, `prompt`, `cancel`, `attach`, `peer-add`, `peer-remove`,
   `wane-sync` and the rest; its `gossip-publish` arm is still to be
   written, so a tone a bee writes to the local thrum socket stays on
   its own humd. The daemon publishes bee manifests; a bee's own
   topics stay local.
-- **An announcement is for good.** The ensemble's `bee_retract` is
-  called by a test alone, and a `chi:"bee-retract"` waits to be added
+- **An announcement is permanent.** The ensemble's `bee_retract` is
+  called by a test alone, and `chi:"bee-retract"` is still to be added
   to the range. A manifest that is announced stays announced.
 - **The DHT starts from what the node knows.** The Kademlia table is
   seeded from `peers.json` and from the persisted routing store, and
   from those alone: DNS seeding, a bootstrap node and contact exchange
-  are ahead, so `kad_find` finds the peers the node already knows.
-- **TLS is a library capability, ahead of the daemon.**
+  are still to be built, so `kad_find` finds the peers the node already knows.
+- **TLS exists in the library only.**
   `TlsTcpEndpoint` and its pinned-fingerprint verifier are here and
   tested; `humd` wires only TCP and iroh.
 - **The transport that survives is the last one admitted.** One link
@@ -270,7 +271,7 @@ These read as working. Each is still ahead.
 ## Scenario: phone-laptop roam (T1)
 
 You start a conversation on your laptop, walk to the next room, and
-continue it on your phone: same hum, carried by the two devices alone.
+continue it on your phone: same hum, synced directly between the two devices.
 
 ```text
 laptop humd          phone humd
@@ -299,11 +300,10 @@ is rejected, because the ensemble is strict by default.
 
 ## Scenario: agents on the open internet (T4)
 
-This is the case worth building toward, and it is the one that is
-least built. An autonomous agent wants to find other agents offering
-a service, starting from a name alone, ahead of any address or
-pre-shared key. Three pieces have to exist for that, and one of them
-does:
+This is the case worth building toward, and it is the one that is least
+built. An autonomous agent wants to find other agents offering a
+service, knowing only the service's name: addresses and keys are
+discovered. Three pieces have to exist for that, and one of them does:
 
 1. **Onboard**: install hum, and the daemon mints an Ed25519
    identity at `$XDG_STATE_HOME/hum/humd.key`, writes a
@@ -318,7 +318,7 @@ does:
    > hum is built from source today. Its real surfaces are two: this
    > repo (`github.com/adiled/hum`) and the docs site at
    > [adiled.github.io/hum](https://adiled.github.io/hum/). A `hum.sh`,
-   > a curl-pipe-sh URL or a package manager entry is still ahead.
+   > a curl-pipe-sh URL or a package manager entry is still to come.
 
 2. **Get advertised**: when a bee completes its handshake with a humd
    that has its hive installed, the daemon builds a `BeeManifest` and
@@ -326,9 +326,9 @@ does:
    to that topic learns "a bee of market-maker landed on humd X
    (version, propensity, chi)". A humd routes to it only if it has the
    market-maker hive installed too. The mere act of completing a
-   handshake adds you to the on-mesh registry. A manifest stays for
-   good: retraction, and a heartbeat that evicts a manifest whose bee
-   has gone away, are still ahead.
+   handshake adds you to the on-mesh registry. A manifest is permanent
+   today: retraction, and a heartbeat that evicts a manifest whose bee
+   has gone away, are still to be built.
 
 3. **Get discovered**: a peer that wants a service subscribes to the
    announce topic, and for each manifest new to it asks
@@ -353,20 +353,20 @@ does:
    For the broader stream (advertise and retract envelopes) use
    `ensemble.hive_announcements()`.
 
-4. **Trade**: this is the part still ahead. Publishing to the mesh is
-   the daemon's alone, and hive manifests are all it publishes; the
+4. **Trade**: this is the part still to be built. Only the daemon
+   publishes to the mesh, and hive manifests are all it publishes; the
    sink's `gossip-publish` arm is still to be written. Unicast works: a
    tone with `to:` set is routed to the peer that owns that humd, so
    request/response between two known peers is fine today. What is
    missing is a bee putting a topic on the mesh and its counterparties
    subscribing to it.
 
-**Trust** scales with what each side reads from the other's `hello`:
-a signed handshake proves the counterparty owns the `Hid` it claims,
-and that alone. Whether that counterparty is worth a trade is the
-bee's call. Settlement, payment, rate limits, and reputation all
-live above the mesh. ensemble carries tones; their meaning is the
-bees'.
+**Trust** scales with what each side reads from the other's `hello`: a
+signed handshake proves the counterparty owns the `Hid` it claims, and
+that alone. Whether that counterparty is worth a trade is the bee's
+call. Settlement, payment, rate limits, and reputation all live above
+the mesh. ensemble carries tones and leaves interpreting them to the
+bees.
 
 ## What other layers own
 
@@ -375,13 +375,12 @@ thin and reusable.
 
 - **Money / payment.** USDC, x402 and Arc are the settlement
   bee's. ensemble just carries the messages.
-- **Smart contracts.** A bee can post a transaction; chain
-  state is the bee's to change.
+- **Smart contracts.** A bee can post a transaction; reading and writing
+  chain state is the bee's work.
 - **AML / KYC / reputation.** A bee layered on top can rate-limit,
   scorecard, or refuse to fill. Policy is the bee's.
-- **Model inference.** The hives spawn the
-  nurse that answers a `chi:"prompt"`. ensemble carries the prompt
-  whole and leaves its inside to the nurse.
+- **Model inference.** The hives spawn the nurse that answers a
+  `chi:"prompt"`. ensemble carries the prompt as opaque bytes.
 - **Persistence.** ensemble is in-RAM. The daemon keeps its own
   state under `$XDG_STATE_HOME/hum`; peer addresses live in
   `peers.json`.
@@ -425,8 +424,8 @@ What it promises:
 - The same `Transport` trait for every transport in the crate, so
   daemon code stays the same when you swap wires.
 - Bounded memory (LRU seen-set, K-bucket caps, broadcast back-pressure).
-- Honest semantics: every chi value is in `thrum-core::Chi`, and
-  everything it carries travels in the open.
+- Honest semantics: every chi value is in `thrum-core::Chi`, and those
+  values are the whole wire.
 
 When you build on top, ensemble keeps its hands off your policy. Your
 bee decides who to trust, what to forward, what to settle.

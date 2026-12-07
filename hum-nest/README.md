@@ -26,9 +26,9 @@ it is `open`:
   empty again when that bloom closes. A cancel closes the bloom and
   leaves the cell.
 
-A nest asks its nurse to `raise` a cell for a bloom still waiting for one,
-and a cell may also come to it of its own accord, with `Nest::be`. A
-bloom ahead of its cell waits, first opened first grown.
+A nest asks its nurse to `raise` a cell for a bloom still waiting for
+one, and a cell may also come to it of its own accord, with `Nest::be`.
+A bloom whose cell is still to come waits, first opened first grown.
 
 A cell reaches its bloom's tools by saying `tendril-reach`, and the nest
 feeds it the `tendril-result`, as it does every tone of the bloom.

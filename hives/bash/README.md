@@ -36,11 +36,11 @@ profile: on macOS its `PATH` is
 hum hive bash install
 ```
 
-Installing this hive is how a humd lends its host. Every bloom that builds
-here can run anything that user can, including blooms from this humd's
-peers (a peer's reach for `bash` is open, where
-`trustRemoteNurses` gates its nurses), so install it only where that is
-what you want.
+Installing this hive is how a humd lends its host. Every bloom that
+builds here can run anything that user can, including blooms from this
+humd's peers (a peer's reach for `bash` is always allowed; only its
+nurses are gated, by `trustRemoteNurses`), so install it only where that
+is what you want.
 
 ```
 cd hives/bash && cargo test    # the shell, against a real bash

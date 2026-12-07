@@ -36,7 +36,7 @@ hum update [--force]         # check upstream release, self-update
 ## Design: on-disk artifacts first
 
 By design every `hum` subcommand today reads what humd has written to
-disk, and leaves the running daemon alone. That has two consequences
+disk, in place of asking the running daemon. That has two consequences
 worth knowing.
 
 First, every subcommand runs cleanly with humd stopped. `hum status`,
@@ -116,7 +116,7 @@ it heard from a peer, every tone it sounded itself.
 | `status` | what thehum sustains: day files, tones, muffled lines, each chain's seq span |
 | `tail [-n N]` | the newest sustained tones (default 20) |
 | `range --humd <hid> --from <seq> [--to <seq>]` | one humd's chain, by seq, with the bee that sounded each tone |
-| `verify` | recollect: name every gap, repeat and break; fail only on a tone whose signature has broken |
+| `verify` | recollect: name every gap, repeat and break; fail only on a tone whose signature fails verification |
 | `replay` | count the sustained tones, by chi |
 
 The chi log is the only authoritative record of what crossed the

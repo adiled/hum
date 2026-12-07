@@ -5,10 +5,10 @@ description: "an attendant that sells a price for USDC, x402-style: terms on the
 
 # paid-oracle
 
-> _an attendant that sells a price for USDC: a bare reach is answered with terms, a reach with proof of payment with the price_
+> _an attendant that sells a price for USDC: the first reach is answered with terms, a reach with proof of payment with the price_
 
 Its one bee is entered as an attendant, `main`, and serves one tool,
-`quote`. A bare reach of `quote` is answered with the terms:
+`quote`. A first reach of `quote`, before payment, is answered with the terms:
 a `chi:"tendril-result"` whose `isError` is true and whose `result.code`
 is `"402"`. The forager pays on chain and reaches again with the
 transaction's hash; the oracle reads the transaction and its receipt from
@@ -36,7 +36,7 @@ error status, a body other than JSON, a second id or currency, a number
 that is zero or a string.
 
 The price is fetched once a payment verifies and before it is redeemed,
-so a failure refuses the reach with `503` and leaves the payment whole.
+so a failure refuses the reach with `503` and the payment can still be redeemed.
 
 A quote costs 5 cents of USDC (`QUOTE_PRICE_CENTS` in `src/main.rs`), in
 the chain's atomic units: 50000 with 6 decimals, 50000000000000000 with 18.
@@ -64,10 +64,10 @@ Every answer is a `chi:"tendril-result"` under the reach's `callId` and
 `sid`. Its `result` is JSON for a forager, and its `output` says the same
 in words for a cell.
 
-**The challenge** carries a fresh `nonce` for each reach bare of
+**The challenge** carries a fresh `nonce` for each reach that lacks
 `paymentProof`: 64 hex digits, 16 random bytes and the first 16 bytes of
-their HMAC-SHA256 under the oracle's key, so the oracle keeps challenges
-out of its state and knows its own nonces after a restart. `asset` is
+their HMAC-SHA256 under the oracle's key, so the oracle is stateless
+about challenges and knows its own nonces after a restart. `asset` is
 the USDC contract (the zero address when USDC is native), `asset_kind`
 is `native` or `erc20`, `price_atomic` is a string, and `confirmations`
 is how deep the payment must be before it is taken.
@@ -90,7 +90,7 @@ takes the payment when:
 - native: its `to` is `pay_to` and its `value` is at least the price;
 - ERC-20: the receipt's logs from `asset` hold `Transfer`s to `pay_to`,
   from anyone but `pay_to`, that sum to at least the price. The
-  transaction's own `to` and calldata are passed over.
+  transaction's own `to` and calldata are ignored.
 
 **Redeeming.** A transaction redeems one call, however many nonces its
 input carries. The oracle files its hash, in lower case, as
@@ -115,15 +115,15 @@ after it was fetched. `output` is the same JSON as text.
 | `402` | the transaction falls short of the terms: it reverted, its input lacks the nonce, or it pays `pay_to` less than the price |
 | `404` | the reach is for a tool other than `quote` |
 | `409` | the transaction has already redeemed its call |
-| `410` | the nonce is foreign to this oracle |
+| `410` | the nonce was issued by something other than this oracle |
 | `425` | the transaction is still pending, or short of `confirmations` deep; reach again with the same proof |
-| `503` | reading the RPC, fetching the price or filing the redemption failed; the payment is whole, so reach again with the same proof |
+| `503` | reading the RPC, fetching the price or filing the redemption failed; the payment is still redeemable, so reach again with the same proof |
 
 ## Who can buy
 
 Every answer is a `tendril-result`, which a nurse hears as a forager
 does, so a cell that reaches `quote` gets the terms as its tool's output
-and goes on. A wallet is a forager's to hold, so the paid flow is a
+and goes on. Only a forager holds a wallet, so the paid flow is a
 forager's: one that reaches `quote` itself, as [`buyer/`](buyer) does.
 humd hands `quote` to every bloom on its humd, as it does every
 attendant's tools.
@@ -233,7 +233,7 @@ waiting 60 seconds for it.
 - **A proof is a bearer's.** The nonce and
   the hash are public once the transaction is, and whoever presents
   them first gets the quote.
-- **A reorg is past it.** A payment taken at `confirmations` deep stays
+- **Reorgs are ignored.** A payment taken at `confirmations` deep stays
   redeemed if its block is later dropped.
 - **A payment is the transaction's own value.** A native payment is
   the transaction's own value to `pay_to`; value a contract forwards to
@@ -241,7 +241,7 @@ waiting 60 seconds for it.
 - **It only reads.** One transaction, its receipt, the chain's head and
   one URL; writing on chain and calling a facilitator are beyond it. It
   takes x402's semantics, a 402 with terms and a retry with proof, and
-  leaves its wire, the HTTP headers and the signed authorization.
+  drops its wire format, the HTTP headers and the signed authorization.
 - **Payment is all it asks.** The trust boundary is that the RPC
   showed a payment to `pay_to`.
 

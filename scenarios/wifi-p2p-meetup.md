@@ -23,11 +23,11 @@ ensemble:
 
 ## The scene
 
-Sunday afternoon. A park in Bushwick. Three strangers,
-each nursing a phone and a half-empty thermos, sit at the same
-weathered picnic table. The nearest router is blocks away, the
-cellular plans are spent, and cooperation is the last thing on anyone's
-mind — just three people who showed up for the sun.
+Sunday afternoon. A park in Bushwick. Three strangers, each nursing a
+phone and a half-empty thermos, sit at the same weathered picnic table.
+The table is off every router and cellular plan, and cooperation is the
+last thing on anyone's mind — just three people who showed up for the
+sun.
 
 Alice's phone buzzes. She has a humd running in Termux — a side effect
 of being the kind of person who reads install scripts before running
@@ -52,7 +52,7 @@ sourdough context? also the starter is runny, should i add flour"
 ```
 
 The prompt leaves Bob's phone as a thrum tone, hits his local humd,
-which checks the mesh: Bob's phone is short a nurse for
+which checks the mesh: Bob's phone lacks a nurse for
 sourdough expertise. But Alice's phone advertised a `claude-cli`
 nurse in its hello. The ensemble routes the prompt to Alice's
 humd over the P2P TCP link.
@@ -149,7 +149,7 @@ Android foreground service:
                           — translates P2P NDJSON ⇄ thrum NDJSON
 ```
 
-Config, `peers.json` and DNS all stay home. The phones find each other by
+That is the whole setup. The phones find each other by
 WiFi Direct service scan, form a group, and the ensemble layer
 discovers capabilities by gossip. The bee is the radio bridge; the
 rest is stock hum.

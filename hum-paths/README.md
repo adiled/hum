@@ -63,7 +63,7 @@ are usually already set), but tests and embedders that need explicit
 XDG control rely on `init()` having normalized them.
 
 `init()` panics when `HOME` is missing. That is always a configuration
-error, and the panic keeps it in plain sight.
+error, and it should stop the process.
 
 ## `RuntimeInfo`
 

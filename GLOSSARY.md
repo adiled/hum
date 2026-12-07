@@ -81,7 +81,7 @@ alone.
 |---|---|
 | **forager** | the bee that prompts. It brings the outside world into the thrum, an HTTP / gRPC / SMS / stdio surface, and opens blooms. A tendril for a tool it put on its prompt reaches back to it. |
 | **nurse** | grows blooms in its cells. It claims the models it serves and its headroom, takes `chi:"prompt"` and answers with `chi:"unfurl"`s and a `chi:"wilt"`, reaching tendrils for its cells. All inference is nursing, and what it makes is words. |
-| **builder** | changes the world. It works the host it is on, running what a bloom composes there: a shell (`bash`) today, anything executable in time. A bloom says where it builds with its `cwd`, `hum://<humdid>/<path>` (`hum:///<path>` for the bee's own humd), and a bare `hum://<humdid>/` starts the shell in the home directory of that host. A bloom that leaves `cwd` out builds at its forager's humd's home, and only when the forager `builds`. |
+| **builder** | changes the world. It works the host it is on, running what a bloom composes there: a shell (`bash`) today, anything executable in time. A bloom says where it builds with its `cwd`, `hum://<humdid>/<path>` (`hum:///<path>` for the bee's own humd), and `hum://<humdid>` alone starts the shell in the home directory of that host. A bloom that leaves `cwd` out builds at its forager's humd's home, and only when the forager `builds`. |
 | **attendant** | serves the tools it offers, fixed and named, and those alone, whether they read the world or change it. The scents of the models it names are among them. The line with a builder is who writes what runs: on a builder the bloom does, on an attendant the attendant does. |
 
 ## humd
@@ -102,7 +102,7 @@ Where a nurse's cells live.
 | **cell** | the compute itself, in a nurse's nest: where a `chi:"prompt"` grows into `chi:"unfurl"`s and a `chi:"wilt"`. A cell is empty or has a bloom in it. It has a model, and it is kept for one sid, whose blooms alone grow in it, or **open**, and any bloom of its model grows there, one at a time. The cell is where the hive meets the flower: a comb is made of cells, and so is every plant. |
 | **raise** | a nurse making a cell for a bloom still waiting for one, from an egg, when its nest asks. A cell may also come to a nest of its own accord. |
 | **headroom** | how many more blooms a nurse has a cell for, which it claims on its hello and on each cell pulse: its empty cells, and the cells it may still raise. humd sends a prompt to a nurse with room, here or on a peer, and a bloom that reaches a full nest waits there. |
-| **bounds** | what a nest holds a cell to when the cell runs on a machine: how long it may sit idle, every tendril back (`idleMs`), how long it may live (`wallClockMs`), and what its process may take (`rssBytes`, `fdCount`, `cpuSecs`, `nice`). The machine's terms are kept here alone. An open cell is outside them. |
+| **bounds** | what a nest holds a cell to when the cell runs on a machine: how long it may sit idle once its tendrils have all returned (`idleMs`), how long it may live (`wallClockMs`), and what its process may take (`rssBytes`, `fdCount`, `cpuSecs`, `nice`). The machine's terms are kept here alone. An open cell is outside them. |
 | **brood** | the state machine that walks a cell from cold to ready (PTY-only). |
 
 ## The bloom
@@ -162,7 +162,7 @@ Said on its prompt.
 |---|---|
 | **tendril** | a brokered tool call. It reaches across the thrum for execution (`tendril-reach`), may carry what it grasps on its way (`tendril-meta`), and comes back with what it grasped (`tendril-result`). A `cancel` under its `callId` lets it go early. |
 | **bash** | the thrum's own shell tendril, served by a builder where the bloom builds. |
-| **scent** | where a text sits among others: numbers near the scents of texts that mean alike, as a bee knows one flower from another by its smell. A scent is distilled, as words are grown: an attendant's work, through the thrum's `scent` tendril. |
+| **scent** | where a text sits among others: numbers near the scents of texts that mean alike, as a bee knows one flower from another by its smell. Distilling one is a tool call, served by an attendant through the thrum's `scent` tendril. |
 
 ## Ensemble
 

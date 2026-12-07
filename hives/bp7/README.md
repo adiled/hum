@@ -7,11 +7,11 @@ description: "RFC 9171 Bundle Protocol v7: hum as a DTN endpoint, and space's wa
 
 > _the interplanetary bee: take a bundle from any DTN node, hold it until hum can answer, and send the answer home the way bundles go_
 
-Hum, but over **DTN**: the Delay/Disruption-Tolerant Networking of NASA's
-ION and HDTN, ESA's tests on the ISS, and the planned lunar Gateway.
-RFC 9171, CBOR on the wire, built for links where one-way delay is
-minutes (Mars) to hours (Voyager) and the end-to-end path comes only
-in pieces.
+Hum, but over **DTN**: the Delay/Disruption-Tolerant Networking of
+NASA's ION and HDTN, ESA's tests on the ISS, and the planned lunar
+Gateway. RFC 9171, CBOR on the wire, built for links where one-way delay
+is minutes (Mars) to hours (Voyager) and the end-to-end path is rarely
+whole at any given moment.
 
 A bundle addressed to this endpoint (`dtn://hum.local/inference` by
 default, or `BP7_NODE_EID`) arrives over UDP (RFC 7122) from a DTN
@@ -32,7 +32,7 @@ Each ask, and each try at it, is a bloom on a sid of its own, and the
 ask is held on disk until it is answered or expires. The forager sounds
 `prompt`, `cancel` when an ask expires mid-bloom, and `cleanup` for a
 sid once its bloom is over, and hears `unfurl`, `wilt` and `error`; its
-hello's `chis` names these, so humd sends it those alone of a bloom.
+hello's `chis` names these, so humd sends it only those of a bloom's tones.
 
 ## Wire
 
@@ -56,9 +56,9 @@ carries block 193 (RFC 9171 §4.3.2 leaves 192 to 255 for private use),
 whose data is `{"hum": "reply", "to": "<the ask's id>", "ok":
 true|false}`, the id being `<source>-<creation time>-<sequence number>`
 as the ask carried them: a DTN node that knows hum can match an answer
-to its ask, and any other can pass the block over. Every block has
+to its ask, and any other can ignore the block. Every block has
 a CRC-32 (§4.3.1). The answer lives as long as the ask was given to
-live, waives status reports, and carries a hop limit of 32.
+live, turns status reports off, and carries a hop limit of 32.
 
 ## What it holds to
 
@@ -73,7 +73,7 @@ live, waives status reports, and carries a hop limit of 32.
   an ask whose lifetime runs out while it waits. A clockless node
   sends creation time 0 and a bundle age block (§4.4.2), and its asks
   expire by their age. The ask's expiry rides on the prompt as `dusk`.
-- **Cleaned up.** A try's sid is spent with its bloom, so once the try's
+- **Cleaned up.** A try's sid is used for one bloom only, so once the try's
   bloom is over, wilted, broken off, cancelled at the ask's expiry, or
   refused for want of a nurse, the forager sends `cleanup` for its sid.
   A try humd took with it when it went away is already clean, and one a
@@ -81,14 +81,14 @@ live, waives status reports, and carries a hop limit of 32.
 - **Fragments.** An ask that arrives in pieces, in any order, with
   overlaps and repeats, is grown once from the whole (§5.9). An answer
   too long for one datagram is fragmented at the bundle layer, block 193
-  in every fragment (§5.8), so every datagram travels clear of IP fragmentation
+  in every fragment (§5.8), so each datagram fits in one IP packet
   (RFC 7122 §3.2).
 - **What is an ask.** Only a bundle that passes its CRC and RFC 9171's
   checks, is for this endpoint, and names a source. An administrative
   record, hum's own answer and a bundle from `dtn:none` are dropped,
   which ends any loop of blooms between two hums or with a status
   report.
-- **Waiting for a nurse.** An ask ahead of its model's nurse waits, retried
+- **Waiting for a nurse.** An ask for a model that lacks a nurse waits, retried
   with backoff at most 30 s apart, until one comes or the ask expires.
   So does one whose humd is away.
 - **Bounded.** At most `BP7_BLOOMS` blooms at once, and at most
@@ -116,7 +116,7 @@ Set any of them in the environment of `hum hive bp7 install`, which
 hands them to the forager's service. Behind a router, set `BP7_ROUTE`: a
 router sends from a port of its own choosing, apart from the one it listens on,
 so the address a bundle came from is rarely where an answer can go.
-On a bare link, a node that sends from the socket it listens on gets
+On a direct link, a node that sends from the socket it listens on gets
 its answer there.
 
 ## Run

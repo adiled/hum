@@ -34,16 +34,16 @@ humd-A and continues producing petals during the partition.
 1. Hum opens. Both nestlers see `chi:"hello"`, then a clean prefix of
    `chi:"unfurl"` petals. Wanes on both sides advance in lockstep up
    to tick `N`.
-2. Sim partitions the link between humd-A and humd-B. From this
-   moment, every tone between them is dropped. Both daemons trace
-   `ensemble.peer.unreachable` for the other id; **drone stays quiet**
-   — calm, with a single `chi:"breath"` qualified `peer.partition`
-   to the nestlers, and that alone.
+2. Sim partitions the link between humd-A and humd-B. From this moment,
+   every tone between them is dropped. Both daemons trace
+   `ensemble.peer.unreachable` for the other id; **drone stays quiet** :
+   the nestlers get a single `chi:"breath"` qualified `peer.partition`,
+   and that is all.
 3. humd-A's brood continues producing petals. humd-A's local nestler
    sees `N+1, N+2, …, N+k`. humd-A's wane advances to `N+k`.
-4. humd-B, being a tee-only target for this hum, receives silence
-   during partition. Its wane stays pinned at `N`. Its nestler sees
-   a still stream. It simply waits.
+4. humd-B, being a tee-only target for this hum, receives silence during
+   partition. Its wane stays pinned at `N`. Its nestler sees its stream
+   pause. It simply waits.
 5. Sim heals the link. Both daemons trace `ensemble.peer.reachable`.
 6. Each side issues `wane.compare` against the other (the
    reconciliation handshake). humd-A discovers humd-B is behind by

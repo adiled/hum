@@ -36,7 +36,7 @@ they want to swap (`thrum_override`, `ensemble`, `hives`, `bees`,
    [`hum-paths`](../hum-paths)).
 2. **config validate**. `config::validate_or_exit()` rejects an invalid
    `hum.json` against `hum.schema.json` before any state is built. A
-   broken config is a fatal start error, reported as it is.
+   broken config is a fatal start error: humd names the fault and exits.
 3. **identity load**. `identity::load_or_mint_key()` reads
    `$XDG_STATE_HOME/hum/humd.key` (32 raw bytes, mode `0o600`) or mints
    and persists a fresh Ed25519 keypair on first boot.

@@ -59,13 +59,13 @@ The bee opens the serial device once, for exclusive use, and splits it:
 one task reads what the modem pushes, and each reply writes through the
 other half. At start it sends `AT`, `AT+CMGF=1` (text mode),
 `AT+CSCS="GSM"` (the GSM 7-bit charset) and `AT+CNMI=2,2,0,0,0` (push
-each new SMS as a `+CMT` line), 150 ms apart, and skips what the
-modem answers. A text arrives as `+CMT: "<number>",...` and its body,
-which runs to the CR LF the modem ends the line with, so a line break the
+each new SMS as a `+CMT` line), 150 ms apart, and skips what the modem
+answers. A text arrives as `+CMT: "<number>",...` and its body, which
+runs to the CR LF the modem ends the line with, so a line break the
 sender typed (LF) stays in the text. The reply goes out as
 `AT+CMGS="<number>"`, a 200 ms pause, the body, and Ctrl-Z, and the bee
-holds the port from the first byte to the last, so replies go out one
-whole after another.
+holds the port from the first byte to the last, so replies go out one at
+a time, each complete.
 
 ## The GSM charset
 
@@ -104,11 +104,11 @@ A SIM card with an active SMS plan is required, and one free of a PIN
 | `HUM_GSM_REPLY_LIMIT` | `1500` | the most characters a reply keeps, in the GSM charset; a longer one is cut and ends in `...`, and a limit of 3 or less only cuts |
 | `HUM_THRUM_SOCK` | `$XDG_STATE_HOME/hum/thrum.sock` | humd's socket |
 
-A prompt that leaves `modelId` out goes to any nurse with room, which grows it
-with a model of its own. One that names a model goes only to a nurse
-that claims that id exactly: the bundled Claude nurses claim
-`claude-haiku-4-5`, and a model beyond every nurse's claim is refused with
-`no-nurse`, so the text is answered `(no reply)`.
+A prompt that leaves `modelId` out goes to any nurse with room, which
+grows it with a model of its own. One that names a model goes only to a
+nurse that claims that id exactly: the bundled Claude nurses claim
+`claude-haiku-4-5`, and a model missing from every nurse's claims is
+refused with `no-nurse`, so the text is answered `(no reply)`.
 
 Every setting but `HUM_THRUM_SOCK` is an `ARG` of the hive's Orchfile:
 set it in the environment of `hum hive gsm-modem install`, which hands
@@ -177,8 +177,8 @@ port or a pty pair, and a humd of their own.
   whole. One text-mode SMS holds 160 GSM 7-bit characters and the
   default limit is 1500; what the modem does with a longer body is the
   modem's own, and the bee skips its answer, so a reply the modem refuses
-  is lost in silence.
-- **Calls.** A `RING` is passed over.
+  is lost silently.
+- **Calls.** A `RING` is ignored.
 - **SIM PIN unlock.** Send `AT+CPIN=<pin>` yourself before the bee
   starts, or use a PIN-free SIM.
 

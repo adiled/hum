@@ -13,7 +13,7 @@ and passes; thehum sustains it. Every tone the humd hears, from its
 bees or from a peer, and every tone it sounds itself (breaths, echoes,
 errors, advisories, refusals) is sustained as one signed, sequenced,
 hash-chained line. A sustained tone names the bee that sounded it in
-`bee`; a tone humd sounded itself is the humd's alone.
+`bee`; a tone humd sounded itself leaves `bee` out.
 
 ## The architectural law
 
@@ -32,7 +32,7 @@ beside the log.
 
 The humd that opens a log holds it through `humd.lock`. A second humd
 opening the same directory is refused with `SustainedByAnotherHumd`,
-and stops there: one humd runs to a log. Only its owner
+and exits: a log has one humd. Only its owner
 may enter the log's directory (mode 700): it holds every prompt whole.
 
 ## Sustaining
@@ -105,10 +105,10 @@ humd and names, for each chain:
 
 | finding | meaning |
 |---|---|
-| gaps | seqs missing here, such as a lost day file or a humd that died. That is the real world, and it stands. |
+| gaps | seqs missing here, such as a lost day file or a humd that died. That is the real world, and recollection accepts it. |
 | repeats | two different tones with the same `seq` |
 | breaks | a tone whose `prev_hash` differs from the hash of every tone sustained at the `seq` before it. An empty `seq` before it makes that a gap. |
-| altered | a tone whose signature has broken: it was changed after it was signed. This is the only violation. |
+| altered | a tone whose signature fails verification: it was changed after it was signed. This is the only violation. |
 
 A chain whose humd's key is missing is recollected on its hashes alone
 (`signatures_checked: false`). `hum thehum verify` prints every finding

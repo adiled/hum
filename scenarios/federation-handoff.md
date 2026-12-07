@@ -52,8 +52,8 @@ B1 sends and verified on every tone A1 receives.
    and surfaces `chi:"error"` qualified `federation.revoked` to its
    nestler. Subsequent tones from humd-B1 fail handshake at humd-A1.
 7. Token expiry fires on a separate sigil; humd-A1 silently stops
-   admitting tones for that grant once the timestamp passes, on the
-   clock alone.
+   admitting tones for that grant once the timestamp passes; expiry
+   alone is enough.
 
 ## The failure modes
 

@@ -78,16 +78,16 @@ laptop (humd-L)          server (humd-S)          workstation (humd-W)      phon
   the sigil there. Because the bloom builds somewhere, the prompt the
   nurse receives carries the thrum's `bash` in its `tools`.
 - **Step 3**: the nurse's reach for `bash` goes to the builder where the
-  bloom builds: the place picks it, whatever is nearby. humd-S records the
-  callId against the nurse and routes the reach to humd-W, adding the
-  shell's starting directory, `/work`.
+  bloom builds, the humd named in `cwd`, wherever the nurse runs. humd-S
+  records the callId against the nurse and routes the reach to humd-W,
+  adding the shell's starting directory, `/work`.
 - **Step 4**: the builder answers with the command's output and exit
   code. humd-W routes the result back to humd-S, which hands it to the
   nurse by its callId.
 - **Step 5**: the phone emits `chi:"attach" {sid:"hum-eggs", to: humd-S,
   hearOnly: true}`, and humd-S adds humd-P to `observers["hum-eggs"]`.
 - **Step 6–7**: the nurse's unfurls and its wilt fan out to every
-  observer. They pass the workstation by; the phone sees them, and its
+  observer. The workstation is skipped; the phone sees them, and its
   forager sends the SMS when the bloom wilts.
 
 ## The failure modes
@@ -111,10 +111,11 @@ laptop (humd-L)          server (humd-S)          workstation (humd-W)      phon
 
 ## What this scenario validates
 
-- **A bloom builds where its forager says.** The nurse is hostless;
-  the workstation lends its shell, and it alone.
+- **A bloom builds where its forager says.** The nurse works on a
+  borrowed host: the workstation lends its shell, and only the
+  workstation.
 - **The reach's return path closes the loop.** humd-S maps the callId
-  back to the nurse, an exact return.
+  back to the nurse and sends the result to it alone.
 - **Multi-observer fan-out works.** Two humds observe the same sid;
   both see the bloom; the nurse grows it once.
 - **Inference and the disk separate cleanly.** The nurse makes words;
@@ -123,7 +124,7 @@ laptop (humd-L)          server (humd-S)          workstation (humd-W)      phon
 
 ## Why it's "eggs"
 
-Operator can leave. The bloom keeps running on iron that minds
-itself. The phone in their pocket is the thinnest
-wire between the running bloom and the body buying groceries.
-That's the test: a wire honest enough that you can walk away.
+Operator can leave. The bloom keeps running on machines that look after
+themselves. The phone in their pocket is the thinnest wire between the
+running bloom and the body buying groceries. That's the test: a wire
+honest enough that you can walk away.

@@ -10,7 +10,7 @@ A bloom whose `cwd` is `hum:///<path>`, a place on this machine, runs claude the
 
 A Claude subscription keeps its own system prompt, so a session's system prompt is told at the head of a user turn: the first, and again the turn it changes in.
 
-claude grows on from tool results alone: carrying on from given words and meeting a `scion` are beyond it, so a wordless prompt needs results to grow on from.
+claude grows on from tool results only. Carrying on from given words and meeting a `scion` are features it lacks, so a wordless prompt grows on only when its graft ends in results.
 
 A `trellis` is `--json-schema`, `"json"` being any object, and the bloom's words are its answer alone. A `sepal` effort is `--effort`, an effort below low taken as low. A prompt's `allowedTools` are `--allowed-tools`.
 
@@ -27,7 +27,7 @@ A `trellis` is `--json-schema`, `"json"` being any object, and the bloom's words
 
 - `thinking.interleaved`: claude thinks between tool calls. Off sets `DISABLE_INTERLEAVED_THINKING`.
 - `thinking.adaptive`: claude decides how much to think. Off sets `CLAUDE_CODE_DISABLE_ADAPTIVE_THINKING`.
-- `thinking.shown`: a sepal carries thinking's words. Off leaves Claude Code's own display, which keeps them back.
+- `thinking.shown`: a sepal carries thinking's words. Off leaves Claude Code's own display, which hides them.
 - `builtIns`: the Claude Code tools a cell keeps, passed as `--tools`; `[]` drops them all. Claude fetches a page through its `web-fetch` agent, which needs `WebFetch` here.
 
 The values above are the defaults.

@@ -23,11 +23,11 @@ one bee for every caller, and the Messages API alone.
 |---|---|---|---|
 | convention-stateful | medium | `anthropic/messages` | every petal but text and sepal; the tools humd serves inside it |
 
-Its hello lists the chis `hello`, `prompt`, `cancel`, `cleanup`, `unfurl`,
-`wilt`, `error`, `tendril-reach` and `tendril-result`, and names where it
-listens (`bind`), for the ensemble's manifest of it. Its hello leaves
-`builds` out and its requests leave `cwd` out, so its blooms stay off
-every builder: a `bash` reach is answered as unserved.
+Its hello lists the chis `hello`, `prompt`, `cancel`, `cleanup`,
+`unfurl`, `wilt`, `error`, `tendril-reach` and `tendril-result`, and
+names where it listens (`bind`), for the ensemble's manifest of it. Its
+hello leaves `builds` out and its requests leave `cwd` out, so building
+is off for its blooms: a `bash` reach is answered as unserved.
 
 ## Wire
 
@@ -86,7 +86,7 @@ source is a `file` grain the same way, of type `application/pdf`. A
 plain-text document is a `text/plain` file grain, its words the bytes,
 and a document of content blocks is those blocks, as petals.
 
-The rest of a request stays behind: a Files API source, redacted thinking,
+The rest of a request is dropped: a Files API source, redacted thinking,
 the blocks of Anthropic's server tools, search results, a tool result's
 images and documents, tools of any type but custom, a thinking config
 other than a budget, `cache_control`, `citations`, `metadata`,
@@ -98,15 +98,15 @@ other nurse grows from the graft. A client may name its line with an
 `X-Hum-Sid` header, kept apart from every other tenant's. Otherwise the
 sigil is found by the newest tool use or result id the conversation
 holds that its tenant was given, or, in a conversation free of tools, by
-the words of its last two turns. The newest alone is compared, since
-clients compact the history all the time, dropping old tool pairs,
-trimming, or sending a turn back stripped of the words said between its
-tool uses, while a tool use's id comes back as it was given. A client
-that edits an older turn keeps its sigil, but a sigil goes on only from
-where it last left off, so a copy of the conversation taken before then
-gets one of its own; one already growing gets a sigil of its own, and
-each tenant's sigils are its own. The server keeps 4096 ids and 4096
-tails, and sends `cleanup` for a sigil once its last key is gone.
+the words of its last two turns. Matching uses these in place of the
+whole history, since clients compact it all the time, dropping old tool
+pairs, trimming, or sending a turn back stripped of the words said
+between its tool uses, while a tool use's id comes back as it was given.
+A client that edits an older turn keeps its sigil, but a sigil goes on
+only from where it last left off, so a copy of the conversation taken
+before then gets one of its own; one already growing gets a sigil of its
+own, and each tenant's sigils are its own. The server keeps 4096 ids and
+4096 tails, and sends `cleanup` for a sigil once its last key is gone.
 
 **The answer.** A request streams only when its body says
 `"stream": true`. Any other request gets one message: its text,
@@ -123,27 +123,28 @@ bloom reached for the caller's tools, and the wilt's own reason otherwise.
 gave them.
 
 **Tools.** A request's custom tools go on its prompt. When the bloom
-reaches one, humd reaches the server, and the reach is a `tool_use` block,
-its `id` the reach's `callId`. Reaches that come together come back
-together, and once they stop coming the message ends with
-`stop_reason: "tool_use"`. The server holds each reach for thirty minutes.
-When the client's next request ends with `tool_result` blocks for held
-reaches of one bloom, they go to that bloom as `chi:"tendril-result"` in
-place of a prompt, and what it grows on is that request's answer. A result
-beyond the reaches it holds grows on from the graft instead, the tool uses
-and results among its petals. A reach that comes after its turn went back
-to the client is answered at once with an error asking the cell to call
-again. humd also hands the bloom the tools attendants serve; a reach for
-one of those is answered inside humd, and the client sees only the words
-the bloom grows around it.
+reaches one, humd reaches the server, and the reach is a `tool_use`
+block, its `id` the reach's `callId`. Reaches that come together come
+back together, and once they stop coming the message ends with
+`stop_reason: "tool_use"`. The server holds each reach for thirty
+minutes. When the client's next request ends with `tool_result` blocks
+for held reaches of one bloom, they go to that bloom as
+`chi:"tendril-result"` in place of a prompt, and what it grows on is
+that request's answer. A result for a reach the server has already let
+go grows on from the graft instead, the tool uses and results among its
+petals. A reach that comes after its turn went back to the client is
+answered at once with an error asking the cell to call again. humd also
+hands the bloom the tools attendants serve; a reach for one of those is
+answered inside humd, and the client sees only the words the bloom grows
+around it.
 
 **Failures.**
 
 | status | type | when |
 |---|---|---|
-| 400 | `invalid_request_error` | the body falls short of a JSON object naming a `model`, its `messages` a list with something to answer, or the nurse refuses the prompt (`cannot-grow-on`, `empty-prompt`) |
+| 400 | `invalid_request_error` | the body is malformed (it must be a JSON object with a `model` and a `messages` list that holds something to answer), or the nurse refuses the prompt (`cannot-grow-on`, `empty-prompt`) |
 | 401 | `authentication_error` | a key is set and the request is missing it |
-| 404 | `not_found_error` | every nurse here and on trusted peers grows other models, or the route is any other |
+| 404 | `not_found_error` | the model is missing from every nurse here and on trusted peers, or the path is some other route |
 | 413 | `request_too_large` | the body is past 64 MiB |
 | 429 | `rate_limit_error` | the tenant's bucket is empty; `Retry-After: 60` |
 | 502 | `api_error` | the nurse broke off |
@@ -152,7 +153,7 @@ the bloom grows around it.
 
 A stream that fails before the bloom first grows fails with its status,
 as a single-message request does. Once it has begun, it ends with an
-`error` event of the type its status gives, short of `message_stop`. When
+`error` event of the type its status gives, and `message_stop` is omitted. When
 humd goes away mid-bloom, every open request hears that as the bloom
 breaking off. A client that hangs up, streamed or whole, cancels its bloom.
 
@@ -193,9 +194,8 @@ The config file is `$XDG_CONFIG_HOME/hum/hives/anthropic-server.json`
 environment wins over it. The state is in
 `$XDG_STATE_HOME/hum/hives/anthropic-server/`.
 
-Installed, the server runs under orchd, and these variables stay outside
-its Orchfile; the config file is how to set its host, port, key and
-rate.
+Installed, the server runs under orchd, and its Orchfile omits these
+variables; the config file is how to set its host, port, key and rate.
 
 ```json
 { "port": 14622, "apiKey": "sk-mine", "rate": { "capacity": 120, "refillPerSec": 2 } }
@@ -270,8 +270,8 @@ as the server does.
 - **One bee for every caller.** Every caller prompts as the forager
   `main`, so humd hears every caller as one, and a key admits a
   caller to every tenant.
-- **A tool result carries only its words.** Its images and documents stay
-  behind.
+- **A tool result carries only its words.** Its images and documents are
+  dropped.
 - **humd keeps every sigil a connection claims until the connection
   closes**, whatever `cleanup` says. The server holds one connection for
   its life and claims a sigil per conversation, so humd's memory grows a

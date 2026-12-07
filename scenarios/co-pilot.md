@@ -62,8 +62,7 @@ off — it is here to listen.
   surfaced `chi:"error"` if the tee ever breaks mid-bloom.
 - **Late join double-replay.** humd-B attaches after the hum has
   already unfurled N times. It must receive those N unfurls once,
-  then live tail: each of the N exactly once, the replay
-  included.
+  then live tail, with every unfurl delivered exactly once.
 
 ## The success criteria
 

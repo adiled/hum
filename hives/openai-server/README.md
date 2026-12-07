@@ -40,7 +40,7 @@ again.
 | bee | statefulness | richness | wire |
 |---|---|---|---|
 | `key-<name>`, `anonymous` | `stateful` | `rich` | `openai/api` |
-| `main` | `stateless_per_call` | left open | `openai/chat-completions` |
+| `main` | `stateless_per_call` | — | `openai/chat-completions` |
 | `scent` | `stateless` | `lean` | `openai/embeddings` |
 
 A forager keeps what its callers' conversations need between requests:
@@ -65,7 +65,7 @@ listens (`bind`), for the ensemble's manifest of it.
 | `GET /v1/usage` | what the calling key has taken: `{ "key", "usage": { "requests", "promptTokens", "completionTokens", "totalTokens" } }` |
 | `GET /` | `hum-openai-server`, key-free, for a health check |
 
-Every route answers bare of its `/v1` too. A request for words may leave
+Every route answers with its `/v1` omitted too. A request for words may leave
 `model` out, and any nurse with room grows it.
 
 **Conversations.** OpenAI's APIs send the whole conversation every time;
@@ -73,24 +73,23 @@ hum keeps it in a sigil. A request's earlier turns travel as the
 prompt's `graft`, so any nurse can grow it, and its last turn as the
 prompt. A conversation that ends with tool answers or with the
 assistant's own words asks for a bloom that grows on: the prompt is
-wordless, and the whole conversation is its graft. A conversation stays on
-one sigil while it grows, so a nurse that keeps sessions picks up where
-it was. A client may name its line with an `X-Hum-Sid` header, kept
-apart from every other caller's. Otherwise the sigil is found by the
-newest tool call or answer id the conversation holds that this caller
-was given, or, in a conversation free of tools, by the words of its
-last two turns. The newest alone is compared, since clients compact the
-history all the time, dropping old tool pairs, trimming, sending a turn
-back as one message or stripped of the words said between its calls,
-while a call's id comes back as it was
-given. A caller that edits an older turn keeps its sigil, but a sigil
-goes on only from where it last left off, so a copy of the conversation
-taken before then gets one of its own; a conversation already growing
-gets one of its own, and each key's sigils are its own. A
-conversation that ends in tool answers is also found by the turns before
-them, so an answer that came after its call was let go, or a call and
-answer a caller made up to hand the model news, grows on in the session
-that came before.
+wordless, and the whole conversation is its graft. A conversation stays
+on one sigil while it grows, so a nurse that keeps sessions picks up
+where it was. A client may name its line with an `X-Hum-Sid` header,
+kept apart from every other caller's. Otherwise the sigil is found by
+the newest tool call or answer id the conversation holds that this
+caller was given, or, in a conversation free of tools, by the words of
+its last two turns. Matching uses these in place of the whole history,
+since clients compact it all the time, dropping old tool pairs,
+trimming, sending a turn back as one message or stripped of the words
+said between its calls, while a call's id comes back as it was given. A
+caller that edits an older turn keeps its sigil, but a sigil goes on
+only from where it last left off, so a copy of the conversation taken
+before then gets one of its own; a conversation already growing gets one
+of its own, and each key's sigils are its own. A conversation that ends
+in tool answers is also found by the turns before them, so an answer
+that came after its call was let go, or a call and answer a caller made
+up to hand the model news, grows on in the session that came before.
 
 **Settings.** `temperature`, `top_p`, the token cap, `stop`, `seed`, the
 JSON shape (`response_format`, `text.format`), `tool_choice`,
@@ -104,17 +103,16 @@ hive's own `ext`, which only `main` reads. `n` or `best_of` above 1,
 it for, by their exact names, in the chat shape or the Responses one; a
 tool of any other type, one only OpenAI runs, is left out. Calls come
 back as `tool_calls`, or `function_call` items, several at once when the
-model makes several, and the caller's answers, on the same key, carry the
-bloom on. The server holds each call for ten minutes, less than the nest
-waits for it, and keeps the key's link open while it holds one. A call
-it lets go still open, as the ten minutes pass or as the key's link
-ends, cancels the bloom that
-reached for it, save where a prompt has since opened another bloom on the
-same sigil; a link that ends on its own leaves the cancel to the key's
-next one. An answer that comes after the server has let its call go,
-past those ten minutes or across a restart, opens a bloom that grows
-on from the whole conversation, which a nurse that grows from new
-words alone refuses with a 400.
+model makes several, and the caller's answers, on the same key, carry
+the bloom on. The server holds each call for ten minutes, less than the
+nest waits for it, and keeps the key's link open while it holds one. A
+call it drops while still open, as the ten minutes pass or as the key's
+link ends, cancels the bloom that reached for it, save where a prompt
+has since opened another bloom on the same sigil; a link that ends on
+its own leaves the cancel to the key's next one. An answer that comes
+after the server has let its call go, past those ten minutes or across a
+restart, opens a bloom that grows on from the whole conversation, which
+a nurse that grows from new words alone refuses with a 400.
 
 A tool an attendant serves runs there, and an attendant on this humd
 takes a name even from the caller's own tool, so `GET /v1/models` lists
@@ -124,7 +122,7 @@ all. Chat completions lacks a place for it, so it rides on the assistant
 message as `mcp_calls`, each shaped as that item, streamed as a delta
 like `tool_calls`; a caller that sends the message back sends them too,
 and they are read as what grew. The hive's prompts leave `cwd` out and
-its foragers leave `builds` out, so its blooms stay off every builder: a
+its foragers leave `builds` out, so building is off for its blooms: a
 reach for `bash` comes back unserved, save a caller's own tool named
 `bash`, which reaches the caller like any other.
 
@@ -132,8 +130,7 @@ reach for `bash` comes back unserved, save a caller's own tool named
 `store: false` aside: `GET` reads it back, `DELETE` forgets it, and
 `previous_response_id` grows on from it, on its sigil. `conversation`
 names a thread by any id the caller picks, and each response in it
-follows the thread's latest; the thread is that id alone, and
-`/v1/conversations` stays OpenAI's.
+follows the thread's latest; the `/v1/conversations` routes are absent here.
 Responses are kept in memory, the latest 2048, so a restart clears
 them. A thread is kept only while its latest response is: once that
 response is deleted or among those forgotten, the thread's next response
@@ -154,15 +151,15 @@ through the upstream's `/completions`. `max_tokens` is 16 by default,
 and `echo` puts the prompt before what grew.
 
 **Failures.** Each comes in OpenAI's error shape. A missing or wrong key
-is a 401, a key past its rate a 429, a body over 64 MiB a 413, a model beyond
-reach a 404, a request this server or the nurse refuses to grow a 400, a
-nurse or upstream failure a 502, humd away or refusing the caller's bee a
-503, and a request past its time a 504. A stream holds its status until
-it first sends something, a word or the SSE comment that keeps a quiet
-stream open every 15 seconds, so a failure before then is that status;
-after, the stream ends with its error as its last event, which in the
-Responses API, whose stream begins at once, is `response.failed`. A
-caller that hangs up cancels its bloom.
+is a 401, a key past its rate a 429, a body over 64 MiB a 413, a model
+missing from every nurse a 404, a request this server or the nurse
+refuses to grow a 400, a nurse or upstream failure a 502, humd away or
+refusing the caller's bee a 503, and a request past its time a 504. A
+stream holds its status until it first sends something, a word or the
+SSE comment that keeps a quiet stream open every 15 seconds, so a
+failure before then is that status; after, the stream ends with its
+error as its last event, which in the Responses API, whose stream begins
+at once, is `response.failed`. A caller that hangs up cancels its bloom.
 
 ## Configure
 
@@ -191,13 +188,14 @@ OPENAI_API_KEY=sk-... hum hive openai-server install                     # build
 OPENAI_API_BASE=http://127.0.0.1:8000/v1 hum hive openai-server install  # any OpenAI-compatible API
 ```
 
-`install` builds the hive with pnpm (or npm, where pnpm is missing) and runs
-`node dist/index.js` under orchd, started again whenever it ends. Of the
-environment, it passes on only `OPENAI_API_BASE` and `OPENAI_API_KEY`, as
-they are when it runs, so install again to change them, and set the rest
-in the config file. While the upstream's `/models` stays silent (api.openai.com
-sent a bare request, say), `main` and `scent` stand idle, and the surface
-still serves every nurse and attendant humd reaches.
+`install` builds the hive with pnpm (or npm, where pnpm is missing) and
+runs `node dist/index.js` under orchd, started again whenever it ends.
+Of the environment, it passes on only `OPENAI_API_BASE` and
+`OPENAI_API_KEY`, as they are when it runs, so install again to change
+them, and set the rest in the config file. While the upstream's
+`/models` stays silent (api.openai.com given an empty key, say), `main`
+and `scent` stand idle, and the surface still serves every nurse and
+attendant humd reaches.
 
 `node dist/index.js` runs the server in the foreground, on a humd where
 the hive is installed, with `hum` on its `PATH` (or at `HUM_CLI`).
@@ -260,7 +258,7 @@ and every answer and stream event they get back is checked against
 OpenAI's OpenAPI spec and the Open Responses spec, kept in `spec/` at a
 pinned commit (`bun spec/fetch.ts` takes them again), and they send the
 HTTP cases of the Open Responses compliance suite as it writes them. Its
-WebSocket cases and `/responses/compact` are beyond this server.
+WebSocket cases and `/responses/compact` are skipped.
 `test/claude.live.test.ts` runs only with `HUM_LIVE_CLAUDE=1`: real
 claude behind this server, through the claude-cli nurse (build it first
 with `cargo build` in `hives/claude-cli`), signed in and spending as the

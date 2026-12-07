@@ -16,14 +16,13 @@ goes back to the phone that asked, as one petal and a wilt.
 
 The half of the app that speaks the thrum and forages runs on the JVM,
 and is tested there against a real humd ([Tests](#tests)). The half that
-speaks WiFi Direct compiles, and its first run on a phone is ahead
+speaks WiFi Direct compiles, and its first run on a phone is still to come
 ([Still to come](#still-to-come)).
 
 ## The hive
 
-The Orchfile is empty. Installing the hive teaches a humd the kind,
-and that humd's machine stays as it was; the bee is entered there and its
-key goes on the phone:
+The Orchfile is empty. Installing the hive only teaches a humd the kind;
+the bee is entered there and its key goes on the phone:
 
 ```bash
 hum hive wifi-p2p install
@@ -88,9 +87,9 @@ its signed hello as it admits any other; humd stays as it is. The port
 is open to every app on the phone, though, where the socket was open
 only to Termux. humd admits only a hello signed by a key entered for its
 hive and role, but it hears a connection's other tones ahead of any
-hello: a hello-less connection can still open a bloom. Through the
+hello: a connection that skips the hello can still open a bloom. Through the
 forwarder, every app on the phone can do that. For the port to be as
-closed as the socket, humd would hear a hello alone from a connection
+closed as the socket, humd would hear only a hello from a connection
 until a breath admits it.
 
 ## Propensity
@@ -114,7 +113,7 @@ group lasts. A link is known by its address and port, `<ip>:<port>`,
 alone.
 
 A link is the same both ways: a prompt that arrives on one is asked of
-this bee's humd. A bee-less phone in the group asks the owner's bee
+this bee's humd. A phone in the group that lacks a bee asks the owner's bee
 by connecting to the owner's group address, `192.168.49.1:4377` on
 Android:
 
@@ -141,7 +140,7 @@ tone past its `dusk`.
 
 The sid on humd is `wifi-p2p-` and the first 16 hex digits of
 sha256(`<peer ip> <sid>`), so each sid a peer names is a line of blooms
-of its own, and each peer grows on its own alone. A peer that leaves sid
+of its own, and peers' lines stay separate. A peer that leaves sid
 out has one line.
 
 When the bloom wilts, its text petals, gathered and trimmed (or `(no
@@ -160,7 +159,7 @@ instead:
 |---|---|
 | humd's own (`no-nurse`, `empty-prompt`, …) | the bloom broke off on humd |
 | `refused` | humd refused the prompt |
-| `away` | humd was away, and the prompt stayed here |
+| `away` | humd was away, and the prompt was dropped |
 | `growing` | a bloom is already open on that sid |
 | `astray` | humd went away mid-bloom |
 
@@ -187,8 +186,8 @@ The manifest declares `ACCESS_WIFI_STATE`, `CHANGE_WIFI_STATE`,
 `NEARBY_WIFI_DEVICES` (`neverForLocation`), `ACCESS_FINE_LOCATION` and
 `ACCESS_COARSE_LOCATION` up to Android 12, `INTERNET`,
 `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_CONNECTED_DEVICE` and
-`POST_NOTIFICATIONS`. The app is activity-free and leaves run-time requests
-aside, so the run-time ones are granted by hand:
+`POST_NOTIFICATIONS`. The app has only a service, and it skips run-time
+permission requests, so the run-time ones are granted by hand:
 
 ```bash
 adb shell pm grant hum.hive.wifip2p android.permission.NEARBY_WIFI_DEVICES   # Android 13 and later
@@ -216,10 +215,10 @@ build-tools 34.0.0, found through `local.properties` (`sdk.dir=…`) or
 
 The JVM tests hold the app to hum:
 
-- `ThrumTest` reads `hum.thrum` at the repo root: `THRUM_VERSION` and the
-  range in `Tone.kt` are its own, the hello carries every key it requires,
-  and everything the bee sounds, to humd or to a peer, carries declared
-  keys alone.
+- `ThrumTest` reads `hum.thrum` at the repo root: `THRUM_VERSION` and
+  the range in `Tone.kt` are its own, the hello carries every key it
+  requires, and everything the bee sounds, to humd or to a peer, carries
+  only declared keys.
 - `IdentityTest` signs a hello with a fixed seed and gets the hid,
   pubkey and signature hum-identity's `BeeKey` gets for it, and loads a
   bee from where `hum bee enter` files one.

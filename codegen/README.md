@@ -66,10 +66,10 @@ once. Each fault names its line or its item.
 
 Two reasons.
 
-First, **the build graph stays a line**. `thrum-core/build.rs` depends on
-codegen, and cargo refuses circular `[build-dependencies]`, so codegen
-stands clear of `thrum-core`: it reads `hum.thrum` itself and parses
-thrum-core's Rust as text, `regex` for the enums and `syn` for the
+First, **the build graph stays acyclic**. `thrum-core/build.rs` depends
+on codegen, and cargo refuses circular `[build-dependencies]`, so
+codegen takes `thrum-core` as text: it reads `hum.thrum` itself and
+parses thrum-core's Rust with `regex` for the enums and `syn` for the
 structs.
 
 Second, **the binary is for humans, the library is for build.rs**.
@@ -246,14 +246,14 @@ To add a new client language:
 After that, `cargo run -p codegen` writes the new artifacts and `--check`
 gates drift on them.
 
-## Edges
+## Limits
 
 - The gate reads one shape of Rust: it pattern-matches enum
   definitions and `serde` struct shapes. If you rewrite `chi.rs` with
   macros or move the enums to a different file, the gate breaks until
   updated. Keep thrum-core's Rust shaped the way the parser expects.
-- It stands apart from `thrum-core`. By design, this crate reads the
-  Rust runtime types it checks as text, so it can sit inside
+- It takes `thrum-core` as source text. That is by design: free of a
+  dependency on the types it checks, it can sit inside
   `thrum-core/build.rs`.
 
 ## See also

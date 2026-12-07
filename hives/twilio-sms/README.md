@@ -20,10 +20,10 @@ peer.
 Every text from one number shares a sid, the first 8 bytes of
 sha256(`twilio-sms:<From>`) in hex, so a nurse that keeps a cell per
 sigil grows each text on from the last. The bee sends each text alone,
-graft-free, so a cell-less nurse sees it alone. A bloom is keyed by its
-sid, so the texts of one number bloom one at a time: a text that arrives
-while the last is still growing waits its turn, and each gets its own
-reply. Texts from different numbers bloom at once.
+graft-free, so a stateless nurse sees each one by itself. A bloom is
+keyed by its sid, so the texts of one number bloom one at a time: a text
+that arrives while the last is still growing waits its turn, and each
+gets its own reply. Texts from different numbers bloom at once.
 
 ## Propensity
 
@@ -62,12 +62,12 @@ humd's Unix socket; only the webhook faces Twilio.
 
 With `TWILIO_AUTH_TOKEN` set, the bee answers only a request Twilio
 signed, and every other one `403`. Twilio signs each webhook in its
-`X-Twilio-Signature` header
-([Twilio docs](https://www.twilio.com/docs/usage/webhooks/webhooks-security)):
+`X-Twilio-Signature` header ([Twilio
+docs](https://www.twilio.com/docs/usage/webhooks/webhooks-security)):
 HMAC-SHA1, keyed by the auth token, over the URL it posted to followed
 by each POST param's name and value, sorted by name, in base64. The bee
 computes the same and compares, taking the URL both with its scheme's
-default port and bare of it, as Twilio's own validators do.
+default port and with the port omitted, as Twilio's own validators do.
 
 The URL is `HUM_TWILIO_URL` when it is set, exactly as Twilio's console
 has it. Otherwise it is the request's own, `<scheme>://<Host><path>`,
@@ -94,11 +94,11 @@ reach the port can prompt humd.
 | `HUM_CLI` | `hum` on `PATH`, else `~/.local/bin/hum` | the hum CLI the bee links through |
 | `HUM_THRUM_SOCK` | `$XDG_STATE_HOME/hum/thrum.sock` | humd's socket, for `hum bee link` |
 
-A prompt that leaves `modelId` out goes to any nurse with room, which grows it
-with a model of its own. One that names a model goes only to a nurse
-that claims that id exactly: the bundled Claude nurses claim
-`claude-haiku-4-5`, and a model beyond every nurse's claim is refused with
-`no-nurse`, so the text is answered `(no reply)`.
+A prompt that leaves `modelId` out goes to any nurse with room, which
+grows it with a model of its own. One that names a model goes only to a
+nurse that claims that id exactly: the bundled Claude nurses claim
+`claude-haiku-4-5`, and a model missing from every nurse's claims is
+refused with `no-nurse`, so the text is answered `(no reply)`.
 
 Every setting but `HUM_THRUM_SOCK` is an `ARG` of the hive's Orchfile:
 set it in the environment of `hum hive twilio-sms install`, which hands
@@ -153,10 +153,10 @@ seconds, whatever happened:
 | the texter gets | when |
 |---|---|
 | the bloom's text | it wilted |
-| `(no reply)` | its text is empty, as when the model is beyond every nurse |
+| `(no reply)` | its text is empty, as when the model is missing from every nurse |
 | `(internal error)` | humd is away, or goes away while the bloom grows |
 | `(that took too long to answer, so it was stopped; try again)` | it is still growing at 14 seconds, and the bee cancels it |
-| `(still answering your last text; send this one again in a moment)` | the number's last text still holds the line at 14 seconds, so this one is dropped ahead of its prompt |
+| `(still answering your last text; send this one again in a moment)` | the number's last text still holds the line at 14 seconds, so this one is dropped before it prompts |
 
 A cancelled bloom holds its number's line until it closes, or for 5
 seconds at most. A bloom that breaks off with `nurse-gone`, because the
@@ -167,7 +167,7 @@ peer growing it left the ensemble, is prompted again while there is time.
 - **Replies inside 15 seconds.** Twilio waits about 15 seconds for a
   webhook, so a bloom that needs longer is cancelled at 14. Replying
   later would take Twilio's REST API.
-- **Text only.** Inbound media URLs are passed over.
+- **Text only.** Inbound media URLs are ignored.
 - **Answers only.** The bee answers; a text goes only to a number
   that has written.
 

@@ -72,9 +72,9 @@ behalf of routed prompts.
   the specific model. The brood emits `chi:"error"` qualified
   `overflow.model-unavailable`; humd-A must propagate to the client
   with that same qualifier intact.
-- **An empty field.** The model is beyond every humd in the ensemble.
-  humd-A must fail synchronously with `overflow.no-route`, ahead of any
-  network attempt.
+- **The model is missing from the ensemble.** Every humd advertises
+  other models. humd-A must fail synchronously with `overflow.no-route`,
+  ahead of any network attempt.
 
 ## The success criteria
 

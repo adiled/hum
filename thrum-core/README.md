@@ -10,8 +10,7 @@ description: "wire-protocol primitives for thrum, the NDJSON socket between humd
 `thrum-core` is the Rust contract for **thrum**, the bidirectional
 NDJSON socket protocol that bees (clients) and humds (daemons)
 speak to each other. Importing this crate is how you build a Rust
-bee that conforms to the protocol, its constants imported
-whole.
+bee that conforms to the protocol, with its constants imported from one place.
 
 ## What's in it
 
@@ -84,7 +83,7 @@ thrum-core = { git = "https://github.com/adiled/hum.git" }
 
 ## Version policy
 
-`THRUM_VERSION` moves apart from the crate version. Bumping the crate
+`THRUM_VERSION` is versioned separately from the crate. Bumping the crate
 package version is a Rust release event; bumping `THRUM_VERSION` is
 a wire-protocol event. Bees warn on `THRUM_VERSION` mismatch.
 

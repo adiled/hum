@@ -95,7 +95,7 @@ It takes two settings:
 
 - `cwd` is where the bloom builds: a `hum://<humdid>/<path>` address, or
   a path on this host, taken as `hum:///<absolute path>`, this humd.
-  Left out, the bloom stays off every builder, and its `bash` reaches are
+  Left out, building is off for the bloom, and its `bash` reaches are
   answered as unserved.
 - `label` is the bee's label, `main` when left out.
 
@@ -119,12 +119,13 @@ grew its blooms grows on from its own. A call may name its line with
 `providerOptions: { hum: { sid } }`. Otherwise the sigil is found by the
 newest tool call or result id the conversation holds that this bee was
 given, or, in a conversation free of tools, by the words of its last two
-turns. The newest alone is compared, since an app compacts the history,
-dropping old tool pairs or trimming, while a call's id comes back as it
-was given. An app that edits an older turn keeps its sigil, but a sigil
-goes on only from where it last left off, so a copy of the conversation
-taken before then gets one of its own; a conversation new to the bee, or
-one already growing, gets a sigil of its own, `vai-<uuid>`.
+turns. Matching uses these in place of the whole history, since an app
+compacts it, dropping old tool pairs or trimming, while a call's id
+comes back as it was given. An app that edits an older turn keeps its
+sigil, but a sigil goes on only from where it last left off, so a copy
+of the conversation taken before then gets one of its own; a
+conversation new to the bee, or one already growing, gets a sigil of its
+own, `vai-<uuid>`.
 
 ## Tools
 
@@ -138,11 +139,11 @@ reach, for up to ten minutes, while the bloom waits.
 The AI SDK runs the tools and calls again, with their results at the end
 of the prompt. Results that answer reaches the bee holds go back as
 `tendril-result`s on the bloom's own sigil, and the new stream follows
-that bloom as it grows on, in place of a new prompt. When the link that heard
-the reaches has since closed, the bee `attach`es the sigil first. Results
-beyond the held reaches, after a restart or a hold that ran out, open a
-prompt with the whole conversation as its graft, and the nurse grows on
-from it.
+that bloom as it grows on, in place of a new prompt. When the link that
+heard the reaches has since closed, the bee `attach`es the sigil first.
+Results whose reaches the bee has already let go, after a restart or a
+hold that ran out, open a prompt with the whole conversation as its
+graft, and the nurse grows on from it.
 
 So the SDK's tool loop (`stopWhen`) grows as one bloom. A call that stops
 at its tool calls, as `generateText` and `streamText` do after one step
@@ -151,8 +152,8 @@ reach (ten and a half minutes on a nurse built on hum-nest), or until
 `close()` cancels it.
 
 A reach on a sigil whose stream has already finished is answered at once
-with an error asking the cell to call again, and a reach for a tool outside
-the call's offer is answered as unserved.
+with an error asking the cell to call again, and a reach for a tool
+missing from the call's offer is answered as unserved.
 
 Tools attendants serve, and `bash` where the bloom builds, are reached
 inside humd. A nurse that tells its forager of each with `tendril-info`,
@@ -199,7 +200,7 @@ reasoning, tool calls, and the provider-executed calls with their
 results. A bloom that breaks off makes it throw, with the error's
 message.
 
-The rest stays behind: provider-defined tools, tool approval responses,
+The rest is dropped: provider-defined tools, tool approval responses,
 `presencePenalty`, `frequencyPenalty`, `headers` and `providerOptions`
 are left out, and the call's `warnings` are always empty.
 

@@ -11,8 +11,7 @@ The hive has one bee, `apple-fm-nurse`, entered as a nurse under the
 label `main`. It claims one model id, `apple-3b-on-device`, and grows
 each bloom through the language model Apple ships with macOS 26
 (`SystemLanguageModel.default`, about 3B parameters, a 4096-token
-context), on this Mac itself. Everything stays on the
-machine, key-free.
+context), on this Mac itself. Inference stays on the machine and is key-free.
 
 The nurse is Rust, on [`hum-nest`](../../hum-nest). It reaches Apple
 through `apple-fm-gen`, a Swift binary built from
@@ -26,7 +25,7 @@ workspace, outside the repo root's.
 
 | bee | statefulness | richness | wire |
 |---|---|---|---|
-| `apple-fm-nurse` | `stateful_session` | left open | `apple-fm` |
+| `apple-fm-nurse` | `stateful_session` | — | `apple-fm` |
 
 It speaks what every hum-nest nurse does: `hello`, `prompt`, `cancel`,
 `cleanup`, `curate`, `tendril-result`, `unfurl`, `wilt`, `error`,
@@ -46,10 +45,10 @@ An empty `APPLE_FM_*` variable takes its default.
 **Before it nestles** the nurse asks the bridge whether Apple's model
 can run here (`apple-fm-gen --probe`). When it can, the nurse nestles.
 While Apple Intelligence is off (System Settings → Apple Intelligence &
-Siri) or its model is still downloading, it holds off nestling,
-logs `apple-fm.dormant` with the reason once, and asks again every
+Siri) or its model is still downloading, it holds off nestling, logs
+`apple-fm.dormant` with the reason once, and asks again every
 `APPLE_FM_PROBE_MS`, nestling as soon as the model is ready. On a Mac
-the model is beyond for good it logs `apple-fm.never` and exits 0, so
+Apple rules out for the model it logs `apple-fm.never` and exits 0, so
 its unit stays down. A bridge that fails to run exits it with a failing
 status.
 
@@ -59,7 +58,7 @@ A bloom grows through one run of the bridge:
   The blooms before the prompt become Apple's transcript, each bloom's
   words as a prompt and the text it grew as the response, and the
   prompt's own words are what the model answers. A prompt that carries
-  a graft is grown from its graft. One that comes bare, as from a
+  a graft is grown from its graft. One that carries an empty graft, as from a
   forager that sends only a sigil's new words, is grown from the turns
   its cell has grown so far, so a sigil keeps its conversation either
   way. The model's context is 4096 tokens, so the bridge keeps the
@@ -72,13 +71,13 @@ A bloom grows through one run of the bridge:
   from the top p, each with the prompt's `seed`; a `seed` alone samples
   from them all. `frost` is kept by the nurse: the bloom unfurls up to
   the first stop it meets and wilts there, and the bridge is killed.
-  `sepal` is passed over, since the model keeps its thinking to itself.
+  `sepal` is ignored, since the model produces its answer only.
 - **The reply.** Its words unfurl as a text petal as the model grows
   them, each unfurl only the words new since the last. The bloom wilts
   `stop`, or `max_tokens` when it grew all of its `season`, with Apple's
-  token counts as nectar. A reply is held to the context left after
-  the conversation, whatever its `season`, so a long one wilts
-  `max_tokens` at the edge. A `cancel` kills the bridge and wilts it
+  token counts as nectar. A reply is held to the context left after the
+  conversation, whatever its `season`, so a long one wilts `max_tokens`
+  when it reaches that limit. A `cancel` kills the bridge and wilts it
   `cancel`. (Counts, and the room the reply is held to, need macOS 26.4
   or later; before it the bridge drops the older half of the turns
   whenever Apple refuses a conversation as too long.)
@@ -99,8 +98,7 @@ A bloom grows through one run of the bridge:
   status and the end of its stderr), and `apple_fm_cell_stilled` for a
   prompt its cell was stilled before it grew.
 
-The nurse keeps the model to words, so its blooms stay clear of
-tendrils.
+The nurse runs the model tool-free, so its blooms are words only.
 
 Its nest's limits are in the `nest` section of
 `$XDG_CONFIG_HOME/hum/hives/apple-fm.json`. A cell lives for its sigil,
@@ -172,15 +170,15 @@ cd hives/apple-fm && cargo test
 The nurse's tests run it as orchd would, against a humd in a root of its
 own, a forager that prompts through it, and a stand-in bridge: a prompt
 unfurls and wilts back with its nectar, the sigil's next prompt grows on
-from what its cell grew, a cancel kills the bridge, a nurse holds
-off nestling until the model is ready and then grows, one on a Mac
-beyond the model exits 0, and one whose bridge fails to start fails.
-Its cells' tests cover the turns a cell keeps, a graft that overrides
-them and the turns the bridge dropped, a still, a stop, a season that
-ran out, a bridge that lingers after it finished or falls silent but
-lives on, and each way a bridge can fail; the unit tests cover the request a prompt becomes, its sampling,
-what is refused, what the bridge says, and how `frost` holds back what
-may be a stop.
+from what its cell grew, a cancel kills the bridge, a nurse holds off
+nestling until the model is ready and then grows, one on a Mac Apple
+rules out exits 0, and one whose bridge fails to start fails. Its cells'
+tests cover the turns a cell keeps, a graft that overrides them and the
+turns the bridge dropped, a still, a stop, a season that ran out, a
+bridge that lingers after it finished or falls silent but lives on, and
+each way a bridge can fail; the unit tests cover the request a prompt
+becomes, its sampling, what is refused, what the bridge says, and how
+`frost` holds back what may be a stop.
 
 Against Apple's own model, on a Mac that can run it:
 
@@ -206,12 +204,12 @@ curl http://localhost:14624/api/chat \
 
 ## Still to come
 
-- **Tools.** FoundationModels can call tools; the bridge keeps the
-  model to words today, so a bloom's tendrils wait.
+- **Tools.** FoundationModels can call tools; the bridge runs the model
+  tool-free today, and a bloom's tools are dropped.
 - **A trellis.** FoundationModels can hold a reply to a schema; the
   bridge grows free text only.
-- **The mac desktop bundle.** The hive installs on its own, ahead of
-  the desktop app carrying it.
+- **The mac desktop bundle.** The hive installs separately; bundling it
+  in the desktop app is still to come.
 
 ## See also
 

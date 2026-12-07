@@ -64,7 +64,7 @@ stateful. It speaks every chi the openai-shape preserves.
   `WaneTracker::is_behind` must read `false` once attach settles.
 - **Stuck home.** If humd-L drops mid-bloom (process death, the
   network intact), humd-P's tap must surface `chi:"error"` with a peer-loss
-  qualifier, out loud. Drone must stay quiet until the loss is
+  qualifier, surfaced to the nestler. Drone must stay quiet until the loss is
   surfaced.
 
 ## The success criteria
@@ -90,7 +90,7 @@ stateful. It speaks every chi the openai-shape preserves.
   `Transport::connect` path is the same regardless of which humd
   initiates; T1 is an identity shortcut on the same code path.
 - **State propagates via wane.** Mid-stream attach replays exactly the
-  missing slice. The wane cursor does the work, all of it.
+  missing slice. The wane cursor does all the work.
 - **Routing surface.** `Ensemble::route` carries `chi:"prompt"` from
   humd-P to humd-L, and `chi:"unfurl"` from humd-L to humd-P, both
   addressed by `to: <HumdId>`.

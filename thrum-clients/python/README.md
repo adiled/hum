@@ -33,7 +33,7 @@ asyncio.run(main())
 
 | | |
 |---|---|
-| `Bee(hive, as_, role, hello)` | a bee's client; it runs from `start` |
+| `Bee(hive, as_, role, hello)` | a bee's client; it starts running at `start` |
 | `on(chi, fn)`, `on_sid(sid, fn)`, `off_sid(sid)`, `on_any(fn)` | a tone goes to its sid's handler, else its chi's, else `on_any` |
 | `on_nestled(fn)`, `on_astray(fn)`, `on_advisory(fn)` | humd admitted the bee; humd went away; something to fix |
 | `await start()` | returns once humd admits the bee; raises `Refused` or `LinkError` |

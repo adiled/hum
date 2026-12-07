@@ -15,7 +15,7 @@ Flash Next. It is a C library with a CLI, a server and an agent on top.
 This hive takes the library and leaves the server. The bee compiles the engine
 from a pinned upstream commit and links it in, and speaks thrum through
 the [C client](../../thrum-clients/c), which runs `hum bee link` for it.
-Tones meet the engine directly: the engine's session, KV cache
+The bee calls the engine in-process: the engine's session, KV cache
 and token stream are the bee's own.
 
 ## Propensity
@@ -98,7 +98,7 @@ as their engine is loaded:
   after `DWARFSTAR_IDLE_MS` idle.
 - Loading also checks ds4's own lock (`DS4_LOCK_FILE`), so a ds4 started
   outside the hive breaks the bloom off with `engine_unavailable`,
-  and the bee lives on.
+  and the bee keeps running.
 - Each bee claims headroom of one slot: free while the GPU is its own or
   free, zero while another model's bee holds it. A bloom in flight
   leaves the slot free; prompts queue behind it. humd sends a prompt to a
@@ -125,14 +125,14 @@ as their engine is loaded:
   words are all in its graft grows on when its graft ends in grasps, the
   model answering what its tendrils grasped, and is otherwise refused
   with `cannot-grow-on`, since the engine grows only from new words. A
-  refusal is a lone `error`.
+  refusal is a single `error` tone.
 - Blooms grow one at a time, in order. A `cancel` stops its sid's bloom,
   waiting, in flight or awaiting its grasps, and drops its sid's queued
   blooms, each wilting `cancel`.
 - Thinking is off, and every bloom samples at `DWARFSTAR_TEMPERATURE`
   with ds4's own top-p and min-p, up to `DWARFSTAR_MAX_TOKENS`. A
   prompt's own `temperature`, `prune`, `season`, `frost`, `seed`,
-  `trellis`, `sepal` and `scion` are passed over.
+  `trellis`, `sepal` and `scion` are ignored.
 - The answer unfurls as `text` petals, each closed once it is whole. An
   unfurl carries whole UTF-8 characters, even when a token ends inside
   one.
@@ -166,7 +166,7 @@ encoded as it always was.
 A bloom with tendrils grows in rounds:
 
 - The model's words unfurl as they grow, held back only where a call
-  might be starting; the whitespace before a call stays back for good.
+  might be starting; the whitespace before a call is held back and dropped.
 - When the model stops on a call, the bee reads it out of what grew,
   mints a `callId` for each, unfurls each as a closed `tendril` petal
   with its arguments as `sap`, and reaches with `tendril-reach`. humd
@@ -186,7 +186,7 @@ A bloom with tendrils grows in rounds:
 
 `allowedTools` narrows the tools the model is told of, and a `tendrils`
 whose `reach` is `none` hides them all. A model that writes an argument
-bare of its type, as GLM and Qwen do, has it read as JSON when it parses
+as raw text, as GLM and Qwen do, has it read as JSON when it parses
 and the tool's schema leaves the type open, and as a string otherwise.
 
 ## Build
@@ -240,7 +240,7 @@ and the four model files can be set in the environment of
 `hum hive ./hives/dwarfstar install`. The rest keep the bee's defaults
 under the hive's units.
 
-## Beyond this hive
+## Out of scope
 
 - **Splitting a model across machines.** ds4 can run one model across
   machines; hum's part would be finding the bee that holds the missing
@@ -251,7 +251,7 @@ under the hive's units.
 - **Vision and thinking.** The engine has them; the bee leaves them
   off.
 - **Forcing a reach.** A `tendrils` whose `reach` is `required` or names
-  a tool, and its `parallel`, are passed over: the model reaches as it
+  a tool, and its `parallel`, are ignored: the model reaches as it
   chooses.
 - **CUDA and ROCm.** ds4 builds for both; this Makefile wires Metal only.
 

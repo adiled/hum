@@ -14,8 +14,8 @@ See `sim/tests/remote_discovery.rs` for the executable form.
 Trust tier **T3/T4** — federated or open mesh. Two humds, asymmetric
 by kind rather than by capacity:
 
-- **humd-L** — the laptop. Has a nestler attached and **an empty
-  nest**: every model it is asked for lives elsewhere.
+- **humd-L** — the laptop. Has a nestler attached and **zero nurses**,
+  so it serves models only through peers.
 - **humd-S** — the server. Hosts a `claude-cli` nurse nest advertising
   `models: ["claude-opus-4-7"]`. It runs nestler-free; its role is
   purely to run work humd-L asks for.
@@ -26,9 +26,9 @@ holds the manifest under humd-S's Hid.
 
 ## The happy path
 
-1. A nestler on humd-L emits `chi:"prompt"` with a `modelId` and
-   **`to` left out**. It names a model and leaves the machine to the
-   mesh; humd-S is a stranger to it.
+1. A nestler on humd-L emits `chi:"prompt"` with a `modelId` and **`to`
+   left out**. It names a model only; choosing the machine is the mesh's
+   job.
 2. humd-L looks for a local nurse advertising that model and comes up
    empty. It consults the
    manifests it heard over gossip, keeps only humds still in
@@ -47,23 +47,22 @@ holds the manifest under humd-S's Hid.
 
 ## The failure modes
 
-- **The model is beyond the mesh.** Local bees and advertised remotes
-  all grow others. The
-  nestler gets `chi:"error"` naming the model. If the caller was itself
-  remote, that error is routed back to its origin, which would otherwise wait
-  out its timeout.
+- **The model is missing from the mesh.** Every local bee and advertised
+  remote grows other models. The nestler gets `chi:"error"` naming the
+  model. If the caller was itself remote, that error is routed back to
+  its origin, which would otherwise wait out its timeout.
 - **The manifest outlived its peer.** Gossip is timestamp-free and a
   bee advertises only when it handshakes with its *own* humd, so a
   manifest can outlive the peer that made it reachable. Selection is
   gated on `ens.peers()`, and `PeerRemove` drops that humd's manifests,
-  so selection stays among the living.
+  so selection picks live humds only.
 - **The peer dies between selection and route.** The forward fails and
   **falls through** to the error reply. It must answer — silence
   would hang the caller until its own timeout.
-- **The peer reconnects.** A reconnect is the humd's alone: the bee's
-  handshake with its own humd is long done, so its advert stays put. `PeerAdd`
-  re-advertises what we already know, closing the window where a
-  reachable humd stays out of sight.
+- **The peer reconnects.** A reconnect happens between humds; the bee's
+  handshake with its own humd already ran, so its advert is sent only
+  once. `PeerAdd` re-advertises what we already know, closing the window
+  where a reachable humd stays out of sight.
 - **Several humds could serve the model.** Selection is deterministic
   (sorted by Hid). Capacity-aware selection is `pick_overflow_peer`'s
   job; two mechanisms, deliberately kept apart here.

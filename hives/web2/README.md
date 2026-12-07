@@ -60,15 +60,15 @@ already know (below).
 }
 ```
 
-A service in `services` that leaves both `openapi` and `mcp` out sets the
-policy of the `mcpServers` entry of the same name. A service's name is
-letters, digits, `-` and `_`. web2.json is read again whenever it
-changes, so a service added there is reached on the next call, as web2
-runs; while the file is broken, every reach is answered with what is
-wrong with it, and stops there. `${VAR}` in `base`, in an MCP
-server's `url`, `headers` or `env`, or in an `auth`'s user name or OAuth
-app reads the environment web2 runs in, and one missing there breaks
-web2.json.
+A service in `services` that leaves both `openapi` and `mcp` out sets
+the policy of the `mcpServers` entry of the same name. A service's name
+is letters, digits, `-` and `_`. web2.json is read again whenever it
+changes, so a service added there is reached on the next call, while
+web2 keeps running; while the file is broken, every reach is answered
+with what is wrong with it, and stops there. `${VAR}` in `base`, in an
+MCP server's `url`, `headers` or `env`, or in an `auth`'s user name or
+OAuth app reads the environment web2 runs in, and one missing there
+breaks web2.json.
 
 | key | |
 |---|---|
@@ -157,7 +157,7 @@ To read the token from the environment instead of storing it, add
 A token is stored in `secrets/credentials.json` in web2's state
 directory, mode 0600 in a 0700 directory, and kept out of every
 environment, log and answer. The bee reads the file again when
-it changes, so a sign-in counts from the next call, as web2 runs.
+it changes, so a sign-in counts from the next call, while web2 keeps running.
 
 An OpenAPI service with an `oauth` app signs in with the authorization
 code flow and PKCE, through a callback on `127.0.0.1:8976`, and its
@@ -171,18 +171,18 @@ web2.json.
 
 An OpenAPI service that leaves `auth` out signs in the way its spec names: a
 bearer token, or a key in a header or the query, stored by `web2 login`.
-Until one is stored, web2 calls bare, so an API that answers
+Until one is stored, web2 calls anonymously, so an API that answers
 anonymous reads still answers, and a 401 or a 403 says how to sign in. A
 spec that names HTTP basic or OAuth needs an `auth` in web2.json, for the
 user or the client id, and `web2 login` says which, with the `auth` to
 add. A service whose `auth` is in web2.json is called only once it is
 signed in.
 
-Signing in is a person's to do, at this machine: opening a browser and
-typing at a prompt are beyond a bloom, so a service that needs it
-answers with the command to run. A sign-in link is printed, opened in
-the browser, and waited on for five minutes. `WEB2_BROWSER` names the
-program the link is handed to, for a browserless machine.
+Signing in is a person's to do, at this machine: a bloom lacks a browser
+and a keyboard, so a service that needs it answers with the command to
+run. A sign-in link is printed, opened in the browser, and waited on for
+five minutes. `WEB2_BROWSER` names the program the link is handed to,
+for a browserless machine.
 
 ## For people
 
@@ -198,14 +198,13 @@ changed.
 the directory it runs in), Claude Desktop, Cursor, VS Code and Codex,
 and adds each MCP server it finds to `mcpServers`, except hum's own and
 any name web2.json already has; `--dry-run` shows what it would add and
-leave out.
-Each one only reads until web2.json turns its writes on. A server beyond
-web2's reading, such as a legacy SSE server or a name with a dot, is left
-out and named with the reason, and so is one with a `${…}` in its `url`,
-`headers` or `env`, VS Code's `${input:…}` among them, since `web2 serve`
-may run in another environment than the import; a person adds such a
-server by hand. Like `allow`, an import refuses a change that would
-break web2.json.
+leave out. Each one only reads until web2.json turns its writes on. A
+server in a form web2 skips, such as a legacy SSE server or a name with
+a dot, is left out and named with the reason, and so is one with a
+`${…}` in its `url`, `headers` or `env`, VS Code's `${input:…}` among
+them, since `web2 serve` may run in another environment than the import;
+a person adds such a server by hand. Like `allow`, an import refuses a
+change that would break web2.json.
 
 ## Environment
 
@@ -234,12 +233,13 @@ forager's prompt reach `wrepl` through a real humd and a nurse, and back.
 
 ## Where it stops
 
-- It is a bare MCP client: sampling, elicitation and roots are beyond
-  what it offers a server. A tool that asks for input mid-call, or turns
-  into a long task, answers that wrepl stops there.
+- It is a minimal MCP client: it offers a server tool calls only, with
+  sampling, elicitation and roots left out. A tool that asks for input
+  mid-call, or turns into a long task, answers that wrepl lacks support
+  for it.
 - It reads stdio and streamable-HTTP MCP servers, and OpenAPI 3 specs
   whole in one file: legacy SSE servers, Swagger 2.0 specs and a spec's
-  `$ref`s to other files are beyond it.
+  `$ref`s to other files are skipped.
 - A peer's blooms reach it only when both sides say so: the peer's humd
   trusts remote attendants (`humd.trustRemoteAttendants` in its
   hum.json, or `HUM_TRUST_REMOTE_ATTENDANTS`) and has the web2 hive

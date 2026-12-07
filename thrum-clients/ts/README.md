@@ -27,7 +27,7 @@ await bee.closed();
 
 | | |
 |---|---|
-| `new Bee({ hive, as, role, hello })` | a bee's client; it runs from `start` |
+| `new Bee({ hive, as, role, hello })` | a bee's client; it starts running at `start` |
 | `on(chi, fn)`, `onSid(sid, fn)`, `offSid(sid)`, `onAny(fn)` | a tone goes to its sid's handler, else its chi's, else `onAny` |
 | `onNestled(fn)`, `onAstray(fn)`, `onAdvisory(fn)` | humd admitted the bee; humd went away; something to fix |
 | `start()` | resolves once humd admits the bee; rejects with `Refused` or `LinkError` |

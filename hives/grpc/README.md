@@ -45,16 +45,16 @@ message Tone {
 socket.
 
 - **Out to humd.** The client puts the tone in `body`; `chi`, `sid` and
-  `rid` are then passed over. A Tone with an empty `body` is sent as
+  `rid` are then ignored. A Tone with an empty `body` is sent as
   just its `chi`, with its `sid` and `rid` when they are set, which is
   enough for a `cancel`. Any `body` other than a JSON object with a
-  `chi` is dropped silently. A tone bare of a `rid` is given one, and
+  `chi` is dropped silently. A tone that lacks a `rid` is given one, and
   humd's echo of it is kept back. A `hello` stays with the bridge: every
   stream is the same bee, so its hello is the bridge's, and a `hello`
   with a `rid` is answered with an `echo` whose `ok` is false.
 - **Back to the client.** The tones humd sends the bee that are the
   stream's, with `chi`, `sid` and `rid` copied out of `body` (empty when
-  the tone is bare of them): every `breath`, the `echo` of a `rid` the stream
+  the tone lacks them): every `breath`, the `echo` of a `rid` the stream
   sent, every tone under a sid the stream has prompted, attached or
   reached under, and every sid-less tone besides. humd's
   advisories, and the echoes of the rids the bridge gave and of its own
@@ -96,7 +96,7 @@ answers with a `tendril-result` carrying the same `callId`.
   reaches.
 - **Going away.** When the client cancels the call, or its connection
   drops, the stream ends at once, and the bridge sends a `cancel` for
-  each bloom the stream prompted and held alone.
+  each bloom the stream prompted that it alone holds.
 
 Every stream is the same bee on one connection to humd, so humd knows
 one forager however many clients stream, and every stream hears each
@@ -158,12 +158,12 @@ also the shortest example of streaming to the forager.
 
 ## Where it stops
 
-- **Auth.** The port is open: it listens on loopback by default, or
-  on `HUM_GRPC_HOST`, and whoever reaches the port is this humd's forager: their
-  prompts reach every nurse here and on trusted peers, every tool the
-  attendants serve, and, with a `cwd` naming this humd, the shell of a
-  [`bash`](../bash) builder here. Set another host only where the port is
-  yours alone.
+- **Auth.** The port is open: it listens on loopback by default, or on
+  `HUM_GRPC_HOST`, and whoever reaches the port is this humd's forager:
+  their prompts reach every nurse here and on trusted peers, every tool
+  the attendants serve, and, with a `cwd` naming this humd, the shell of
+  a [`bash`](../bash) builder here. Set another host only where you
+  alone can reach the port.
 - **TLS.** It serves plaintext HTTP/2; put a proxy that terminates
   TLS in front of it.
 - **A Tone the client sends is at most 4 MiB**, tonic's default; a

@@ -60,9 +60,9 @@ What the keeper holds to:
 
 humd writes on every tone the bee that sounded it, the envelope's `bid`.
 The keeper reads the entry of the bee that opened a bloom, and a bloom
-from a bee entered under `beekeeper` is a cell. Every other bloom waits,
-whoever opened it: a bee entered under another hive, a bee entered on
-another machine, a tone that came bare of its `bid`.
+from a bee entered under `beekeeper` is a cell. Every other bloom waits:
+one from a bee entered under another hive, one from a bee entered on
+another machine, one whose tone lacks a `bid`.
 
 A bee becomes a cell by being entered under this hive as a forager:
 
@@ -89,8 +89,8 @@ unfurl, `ext.beekeeper` carries the rest as it came:
 
 This first keeper carries words, and words alone. A bloom that opened
 empty breaks off: `empty-prompt`, or `cannot-grow-on` when it meant to
-grow on from its graft. Tools stay with the bloom: its tendrils are
-beyond a cell's reach. How the bloom asked to be grown (`temperature`,
+grow on from its graft. Tools stay behind: the bloom's tendrils are
+closed to its cell. How the bloom asked to be grown (`temperature`,
 `season`, `frost` and the rest) is dropped.
 
 ## A terminal as a cell

@@ -26,7 +26,7 @@ its own cargo workspace, outside the repo root's.
 | bee | statefulness | richness | wire |
 |---|---|---|---|
 | `ollama-server` | convention-stateful | medium | `ollama/api` |
-| `ollama-nurse` | `stateless_per_call` | left open | `ollama-server` |
+| `ollama-nurse` | `stateless_per_call` | — | `ollama-server` |
 
 The forager speaks `hello`, `prompt`, `cancel`, `cleanup`, `unfurl`,
 `wilt`, `error`, `tendril-reach` and `tendril-result`. The nurse speaks
@@ -98,7 +98,7 @@ routes among them.
 | a client that goes away mid-bloom | `chi:"cancel"` |
 
 The forager's hello leaves `builds` out, and its prompts leave `cwd`
-out, so its blooms stay off every builder.
+out, so building is off for its blooms.
 
 ### A conversation
 
@@ -132,24 +132,24 @@ reaches. The client runs the tools and sends the conversation again,
 ending in its `tool` messages; the forager answers each held reach with
 a `tendril-result` and streams the bloom on as that request's response.
 A call comes back by its `id`, or, from a client that drops ids, by its
-name and arguments. Answers beyond the reaches of one bloom it
-holds go to a new prompt instead, whose graft carries them, as does a
+name and arguments. Answers that fail to match the reaches of one bloom
+it holds go to a new prompt instead, whose graft carries them, as does a
 follow-up for a bloom still growing. A reach is held for thirty minutes,
 and a humd that goes away takes the blooms it held reaches for with it.
-A reach that comes after its turn went back to the client is answered
-at once with an error asking the cell to call again.
+A reach that comes after its turn went back to the client is answered at
+once with an error asking the cell to call again.
 
 ### Errors
 
-A bloom that breaks off before the response starts answers with a
-status and `{"error": ...}`, as Ollama's own does: `404` when the model is
-beyond every nurse (`no-nurse`), `400` for a prompt the nurse refuses
-(`cannot-grow-on`, `empty-prompt`), `503` when humd went away or the
-peer growing the bloom left (`humd-away`, `nurse-gone`), which a client
-may try again, and `502` for any other error. Once a stream has begun,
-an error is its last line, `{"error": ..., "done": true}`. When humd
-refuses the forager's bee, a request gets `502` with the reason, and
-when humd's admission takes past ten seconds, `503`.
+A bloom that breaks off before the response starts answers with a status
+and `{"error": ...}`, as Ollama's own does: `404` when the model is
+missing from every nurse (`no-nurse`), `400` for a prompt the nurse
+refuses (`cannot-grow-on`, `empty-prompt`), `503` when humd went away or
+the peer growing the bloom left (`humd-away`, `nurse-gone`), which a
+client may try again, and `502` for any other error. Once a stream has
+begun, an error is its last line, `{"error": ..., "done": true}`. When
+humd refuses the forager's bee, a request gets `502` with the reason,
+and when humd's admission takes past ten seconds, `503`.
 
 A client that goes away mid-bloom, a stream it stops reading or a
 request it drops, cancels the bloom.
@@ -228,7 +228,7 @@ A bloom grows through Ollama's `/api/chat`:
   `ollama_stream_ended` when its reply ends before it is done, and
   `ollama_cell_stilled` for a prompt its cell was stilled before it grew.
 
-The nurse keeps Ollama to words, so its blooms stay clear of tendrils.
+The nurse runs Ollama tool-free, so its blooms are words only.
 
 Its nest's limits are in the `nest` section of the same config file. A
 cell is process-free: it lives for its sigil, growing each prompt the
@@ -246,7 +246,7 @@ wilts `cancel`, and a prompt still waiting for it is answered
 `ollama_cell_stilled`. The other `bounds` are inert here.
 
 The forager listens on `14624` and the nurse calls Ollama on `11434`,
-so each keeps clear of the other. The nurse marks every call it
+so the two ports are separate. The nurse marks every call it
 makes, and the forager answers a marked call with `508 Loop Detected`,
 so a nurse whose `OLLAMA_NURSE_URL` points at its own forager fails its
 blooms with `ollama_api_error`, which stops them looping back into hum.
@@ -284,7 +284,7 @@ cd hives/ollama-server && cargo test
 The forager's tests run it as orchd would, against a humd in a root of
 its own and a nurse that answers by what it is asked: the models it
 lists, a conversation carried as the graft and kept on one sigil, a tool
-call answered in the next request with ids and bare of them, a bloom that
+call answered in the next request with ids and with ids omitted, a bloom that
 breaks off, a client that goes away, and the one link every request
 shares. The nurse's run its cells against a stand-in Ollama: a cell
 grows every prompt its nest feeds it, and one stilled or past its wall
@@ -341,10 +341,10 @@ print(llm.invoke("ping"))
   is the wilt's (`stop`, `max_tokens`, …) where Ollama says `length`; an
   `/api/chat` line carries `input_tokens` and `output_tokens` in place
   of `prompt_eval_count` and `eval_count`, and an `/api/generate` line
-  goes count-free.
-- **Thinking.** A sepal the bloom unfurls stays in hum, short of the
-  client's `message.thinking`.
-- **Request fields passed over:** `options`, `format`, `keep_alive`,
+  omits counts.
+- **Thinking.** A sepal the bloom unfurls is dropped before the client,
+  and `message.thinking` stays empty.
+- **Request fields ignored:** `options`, `format`, `keep_alive`,
   `think`, and on `/api/generate`, `raw`, `suffix` and `context`.
 
 ## See also
