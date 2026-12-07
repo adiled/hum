@@ -68,30 +68,46 @@ listens (`bind`), for the ensemble's manifest of it.
 Every route answers with its `/v1` omitted too. A request for words may leave
 `model` out, and any nurse with room grows it.
 
-**Conversations.** OpenAI's APIs send the whole conversation every time;
-hum keeps it in a sigil. A request's earlier turns travel as the
-prompt's `graft`, so any nurse can grow it, and its last turn as the
-prompt. A conversation that ends with tool answers or with the
-assistant's own words asks for a bloom that grows on: the prompt is
-wordless, and the whole conversation is its graft. A conversation stays
-on one sigil while it grows, so a nurse that keeps sessions picks up
-where it was. A client may name its line with an `X-Hum-Sid` header,
-kept apart from every other caller's. Otherwise the sigil is found by
-the newest tool call or answer id the conversation holds that this
-caller was given, or, in a conversation free of tools, by the words of
-its last two turns. Matching uses these in place of the whole history,
-since clients compact it all the time, dropping old tool pairs,
-trimming, sending a turn back as one message or stripped of the words
-said between its calls, while a call's id comes back as it was given. A
-caller that edits an older turn keeps its sigil, but a sigil goes on
-only from where it last left off, so a copy of the conversation taken
-before then gets one of its own; a conversation already growing gets one
-of its own, and each key's sigils are its own. A conversation that ends
-in tool answers is also found by the turns before them, so an answer
-that came after its call was let go, or a call and answer a caller made
-up to hand the model news, grows on in the session that came before.
+### Conversations
 
-**Settings.** `temperature`, `top_p`, the token cap, `stop`, `seed`, the
+OpenAI's APIs send the whole conversation every time; hum keeps it in a
+sigil. A request's last turn is the prompt, and its earlier turns travel
+as the prompt's `graft`, so any nurse can grow it. A conversation that
+ends with tool answers or with the assistant's own words asks for a
+bloom that grows on: the prompt is wordless, and the whole conversation
+is its graft.
+
+A conversation stays on one sigil while it grows, so a nurse that keeps
+sessions picks up where it was. The server finds the sigil by the first
+of:
+
+1. the `X-Hum-Sid` header, when the client names its line, kept apart
+   from every other caller's;
+2. the newest tool call or answer id in the conversation that this
+   caller was given;
+3. in a conversation free of tools, the words of its last two turns.
+
+Matching uses these in place of the whole history, since clients compact
+it all the time: they drop old tool pairs, trim, and send a turn back as
+one message or stripped of the words said between its calls. A call's id
+comes back as it was given.
+
+A sigil goes on only from where it last left off:
+
+- a caller that edits an older turn keeps its sigil;
+- a copy of the conversation taken before the sigil's latest turn gets a
+  sigil of its own;
+- so does a conversation already growing;
+- each key's sigils are its own.
+
+A conversation that ends in tool answers is also found by the turns
+before them. So an answer that came after its call was let go, or a call
+and answer a caller made up to hand the model news, grows on in the
+session that came before.
+
+### Settings
+
+`temperature`, `top_p`, the token cap, `stop`, `seed`, the
 JSON shape (`response_format`, `text.format`), `tool_choice`,
 `parallel_tool_calls` and the reasoning effort become the prompt's, for
 whichever nurse grows it. Penalties and `logit_bias` ride under this
@@ -99,67 +115,93 @@ hive's own `ext`, which only `main` reads. `n` or `best_of` above 1,
 `logprobs`, and token arrays for `prompt` or `input` are refused with a
 400.
 
-**Tools.** A caller's function tools are tools a bloom may reach back to
-it for, by their exact names, in the chat shape or the Responses one; a
-tool of any other type, one only OpenAI runs, is left out. Calls come
-back as `tool_calls`, or `function_call` items, several at once when the
-model makes several, and the caller's answers, on the same key, carry
-the bloom on. The server holds each call for ten minutes, less than the
-nest waits for it, and keeps the key's link open while it holds one. A
-call it drops while still open, as the ten minutes pass or as the key's
-link ends, cancels the bloom that reached for it, save where a prompt
-has since opened another bloom on the same sigil; a link that ends on
-its own leaves the cancel to the key's next one. An answer that comes
-after the server has let its call go, past those ten minutes or across a
-restart, opens a bloom that grows on from the whole conversation, which
-a nurse that grows from new words alone refuses with a 400.
+### Tools
 
-A tool an attendant serves runs there, and an attendant on this humd
-takes a name even from the caller's own tool, so `GET /v1/models` lists
-these under each model's `tools` for a client to keep its own names
-apart. A response shows such a call as an `mcp_call` item, output and
-all. Chat completions lacks a place for it, so it rides on the assistant
-message as `mcp_calls`, each shaped as that item, streamed as a delta
-like `tool_calls`; a caller that sends the message back sends them too,
-and they are read as what grew. The hive's prompts leave `cwd` out and
-its foragers leave `builds` out, so building is off for its blooms: a
-reach for `bash` comes back unserved, save a caller's own tool named
-`bash`, which reaches the caller like any other.
+A caller's function tools are tools a bloom may reach back to it for, by
+their exact names, in the chat shape or the Responses one. A tool of any
+other type, one only OpenAI runs, is left out. Calls come back as
+`tool_calls`, or `function_call` items, several at once when the model
+makes several, and the caller's answers, on the same key, carry the
+bloom on.
 
-**Responses.** A response is kept for the key that made it,
-`store: false` aside: `GET` reads it back, `DELETE` forgets it, and
-`previous_response_id` grows on from it, on its sigil. `conversation`
-names a thread by any id the caller picks, and each response in it
-follows the thread's latest; the `/v1/conversations` routes are absent here.
-Responses are kept in memory, the latest 2048, so a restart clears
-them. A thread is kept only while its latest response is: once that
-response is deleted or among those forgotten, the thread's next response
-starts it over. `background` is refused, and so is an input item that
-holds its words elsewhere, an `item_reference` or a `compaction`, since
-dropping it would lose them; a record of a tool only OpenAI runs is left
-out. A failed response's `error.code` is one of OpenAI's, and hum's own
-code is its `type`. A response says every field both OpenAI and Open
-Responses ask of one, an `mcp_call` aside: that item is OpenAI's, kept
-for its clients, though Open Responses would want it named with a
-prefix of hum's.
+The server holds each call for ten minutes, less than the nest waits for
+it, and keeps the key's link open while it holds one.
 
-**Completions.** Each prompt is a bloom of its own, carried as a graft of
+- A call it drops while still open, as the ten minutes pass or as the
+  key's link ends, cancels the bloom that reached for it, save where a
+  prompt has since opened another bloom on the same sigil. A link that
+  ends on its own leaves the cancel to the key's next one.
+- An answer that comes after the server has let its call go, past those
+  ten minutes or across a restart, opens a bloom that grows on from the
+  whole conversation. A nurse that grows from new words alone refuses it
+  with a 400.
+
+**Attendants' tools.** A tool an attendant serves runs there, and an
+attendant on this humd takes a name even from the caller's own tool, so
+`GET /v1/models` lists these under each model's `tools` for a client to
+keep its own names apart. A response shows such a call as an `mcp_call`
+item, output and all. Chat completions lacks a place for it, so it rides
+on the assistant message as `mcp_calls`, each shaped as that item,
+streamed as a delta like `tool_calls`; a caller that sends the message
+back sends them too, and they are read as what grew.
+
+**Building.** The hive's prompts leave `cwd` out and its foragers leave
+`builds` out, so building is off for its blooms: a reach for `bash`
+comes back unserved. A caller's own tool named `bash` reaches the caller
+like any other.
+
+### Responses
+
+A response is kept for the key that made it, except when `store` is
+false. `GET` reads it back, `DELETE` forgets it, and
+`previous_response_id` grows on from it, on its sigil. Responses are
+kept in memory, the latest 2048, so a restart clears them.
+
+`conversation` names a thread by any id the caller picks, and each
+response in it follows the thread's latest; the `/v1/conversations`
+routes are absent here. A thread is kept only while its latest response
+is: once that response is deleted or among those forgotten, the thread's
+next response starts it over.
+
+`background` is refused, and so is an input item that holds its words
+elsewhere, an `item_reference` or a `compaction`, since dropping it
+would lose them. A record of a tool only OpenAI runs is left out.
+
+A failed response's `error.code` is one of OpenAI's, and hum's own code
+is its `type`. A response says every field both OpenAI and Open
+Responses ask of one. The one exception is `mcp_call`: that item is
+OpenAI's, kept for its clients, though Open Responses would want it
+named with a prefix of hum's.
+
+### Completions
+
+Each prompt is a bloom of its own, carried as a graft of
 plain text, its own words empty, so the nurse grows on from where the
 text stops, and `suffix` is the text it grows to meet. Only a nurse that
 grows on from a graft serves it, and any other answers 400; `main` does,
 through the upstream's `/completions`. `max_tokens` is 16 by default,
 and `echo` puts the prompt before what grew.
 
-**Failures.** Each comes in OpenAI's error shape. A missing or wrong key
-is a 401, a key past its rate a 429, a body over 64 MiB a 413, a model
-missing from every nurse a 404, a request this server or the nurse
-refuses to grow a 400, a nurse or upstream failure a 502, humd away or
-refusing the caller's bee a 503, and a request past its time a 504. A
-stream holds its status until it first sends something, a word or the
-SSE comment that keeps a quiet stream open every 15 seconds, so a
-failure before then is that status; after, the stream ends with its
-error as its last event, which in the Responses API, whose stream begins
-at once, is `response.failed`. A caller that hangs up cancels its bloom.
+### Failures
+
+Each comes in OpenAI's error shape.
+
+| status | when |
+|---|---|
+| 400 | this server or the nurse refuses to grow the request |
+| 401 | the key is missing or wrong |
+| 404 | the model is missing from every nurse |
+| 413 | the body is over 64 MiB |
+| 429 | the key is past its rate |
+| 502 | a nurse or the upstream failed |
+| 503 | humd is away, or refuses the caller's bee |
+| 504 | the request is past its time |
+
+A stream holds its status until it first sends something: a word, or the
+SSE comment that keeps a quiet stream open every 15 seconds. A failure
+before then is that status. After, the stream ends with its error as its
+last event, which in the Responses API, whose stream begins at once, is
+`response.failed`. A caller that hangs up cancels its bloom.
 
 ## Configure
 

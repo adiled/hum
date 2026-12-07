@@ -7,18 +7,19 @@ description: "Reads hum.thrum, emits the TypeScript, Python, Go and C clients fr
 
 > _`hum.thrum` is the thrum; this crate emits its TypeScript, Python, Go and C reflections and holds the Rust to it, so every copy stays true._
 
-[`hum.thrum`](../hum.thrum), at the repo root, is the only place the thrum
-is defined: the envelope, every chi with its body and who sounds and hears
-it, the shapes and kinds bodies carry, the patterns tones make, and the
-advisories. [THRUM.md](../THRUM.md) says what a party does with a tone; the
-file says what a tone is. Anyone writing a bee in another language needs
-the same range, the same `THRUM_VERSION`, the same views, and the same
-client. This crate is what gives them that, by reading the file and
-emitting every source file of every client under
-`thrum-clients/{ts,python,go,c}/`. The client's behaviour is hum-thrum's,
-behind `hum bee link`, so what is emitted per language is the range, the
-views, the link's constants, and a template that is only the transport to
-the link.
+[`hum.thrum`](../hum.thrum), at the repo root, is the only place the
+thrum is defined: the envelope, every chi with its body and who sounds
+and hears it, the shapes and kinds bodies carry, the patterns tones
+make, and the advisories. [THRUM.md](../THRUM.md) says what a party does
+with a tone; the file says what a tone is.
+
+A bee in another language needs the same range, the same
+`THRUM_VERSION`, the same views and the same client. This crate gives it
+that: it reads the file and emits every source file of every client
+under `thrum-clients/{ts,python,go,c}/`. The client's behaviour is
+hum-thrum's, behind `hum bee link`, so what is emitted per language is
+the range, the views, the link's constants, and a template that is only
+the transport to the link.
 
 thrum-core's own Rust (`chi.rs`, `views.rs`, `envelope.rs`, `lib.rs`) is a
 hand-written reading of the same file. codegen parses it as text and
@@ -64,19 +65,16 @@ once. Each fault names its line or its item.
 
 ## Why a separate crate
 
-Two reasons.
-
-First, **the build graph stays acyclic**. `thrum-core/build.rs` depends
+**The build graph stays acyclic.** `thrum-core/build.rs` depends
 on codegen, and cargo refuses circular `[build-dependencies]`, so
 codegen takes `thrum-core` as text: it reads `hum.thrum` itself and
 parses thrum-core's Rust with `regex` for the enums and `syn` for the
 structs.
 
-Second, **the binary is for humans, the library is for build.rs**.
-`cargo run -p codegen` is the manual lever for regenerating clients (and
-for `--check` in CI). `thrum-core/build.rs` calls the same library
-functions on every cargo build of `thrum-core`, so the clients refresh
-automatically as the file changes. Same code path, two entry points.
+**The binary is for people, the library for `build.rs`.** `cargo run -p
+codegen` regenerates the clients by hand, and gates CI with `--check`.
+`thrum-core/build.rs` calls the same library functions on every cargo
+build of `thrum-core`, so the clients refresh as the file changes.
 
 ## Layout
 

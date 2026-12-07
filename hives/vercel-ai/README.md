@@ -115,17 +115,22 @@ words, sends empty content, and every bloom is the graft, for the nurse to
 grow on from.
 
 A conversation keeps one sigil while it grows, so a nurse whose cell
-grew its blooms grows on from its own. A call may name its line with
-`providerOptions: { hum: { sid } }`. Otherwise the sigil is found by the
-newest tool call or result id the conversation holds that this bee was
-given, or, in a conversation free of tools, by the words of its last two
-turns. Matching uses these in place of the whole history, since an app
-compacts it, dropping old tool pairs or trimming, while a call's id
-comes back as it was given. An app that edits an older turn keeps its
-sigil, but a sigil goes on only from where it last left off, so a copy
-of the conversation taken before then gets one of its own; a
-conversation new to the bee, or one already growing, gets a sigil of its
-own, `vai-<uuid>`.
+grew its blooms grows on from its own. The bee finds the sigil by the
+first of:
+
+1. `providerOptions: { hum: { sid } }`, when the call names its line;
+2. the newest tool call or result id in the conversation that this bee
+   was given;
+3. in a conversation free of tools, the words of its last two turns.
+
+Matching uses these in place of the whole history, since an app compacts
+it, dropping old tool pairs or trimming, while a call's id comes back as
+it was given.
+
+A sigil goes on only from where it last left off. An app that edits an
+older turn keeps its sigil; a copy of the conversation taken before the
+sigil's latest turn gets one of its own, `vai-<uuid>`, and so does a
+conversation new to the bee or one already growing.
 
 ## Tools
 

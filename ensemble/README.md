@@ -257,17 +257,18 @@ These are written as if they work. Each one is still to be built.
 ## Scenario: phone-laptop roam (T1)
 
 You start a conversation on your laptop, walk to the next room, and
-continue it on your phone: same hum, synced directly between the two devices.
+continue it on your phone: the same line of blooms, carried directly
+between the two devices.
 
 ```text
 laptop humd          phone humd
   │  (peers.json: each lists the other's LAN address)
   │
-  │ TCP or Iroh
+  │ TCP or iroh
   ├──────────────────►
   ●                   ●
-  hum-X hosted here   nestler attaches:
-                      send chi:"prompt", sid:"hum-X", to: laptop
+  the sid's blooms    a forager attaches:
+  grow here           send chi:"prompt", sid:"X", to: laptop
                       ← chi:"unfurl" / "wilt" routed back
 ```
 

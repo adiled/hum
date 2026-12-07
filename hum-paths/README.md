@@ -9,10 +9,9 @@ description: "Single source of truth for every on-disk path hum reads or writes.
 
 If a path appears in another crate as a literal (`"~/.config/hum/..."`,
 `PathBuf::from(env!("HOME")).join(...)`, hard-coded socket paths,
-hard-coded state directories), that is drift. The convention is one
-direction only: anywhere in the workspace that wants a path goes
-through `hum_paths::*`. This crate is small and stable on purpose, so
-the rest of the workspace can lean on it.
+hard-coded state directories), that is drift. Anything in the workspace
+that wants a path asks `hum_paths::*`. This crate is small and stable on
+purpose, so the rest of the workspace can lean on it.
 
 ## Layout
 
@@ -56,11 +55,10 @@ hum_paths::init();
 ```
 
 `init()` reads `HOME` and fills each empty XDG env var with its
-HOME-relative default. After it runs, every subsequent accessor in the
-process resolves straight off the env. Ahead of
-`init()`, accessors will still work in most cases (the XDG vars
-are usually already set), but tests and embedders that need explicit
-XDG control rely on `init()` having normalized them.
+HOME-relative default. After it runs, every accessor in the process
+resolves straight off the env. Ahead of `init()` an accessor usually
+still works, since the XDG vars are usually set, but tests and embedders
+that set XDG themselves rely on `init()` having normalized them.
 
 `init()` panics when `HOME` is missing. That is always a configuration
 error, and it should stop the process.

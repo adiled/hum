@@ -115,16 +115,21 @@ A reach for a tool the request listed streams as a `tool_calls` line, in
 Ollama's shape, `{"id", "function": {"index", "name", "arguments"}}`.
 Once reaches stop coming for 150 ms, the turn goes back to the client,
 `done_reason: "stop"`, as Ollama's does, and the bloom waits on its
-reaches. The client runs the tools and sends the conversation again,
-ending in its `tool` messages; the forager answers each held reach with
-a `tendril-result` and streams the bloom on as that request's response.
-A call comes back by its `id`, or, from a client that drops ids, by its
-name and arguments. Answers that fail to match the reaches of one bloom
-it holds go to a new prompt instead, whose graft carries them, as does a
-follow-up for a bloom still growing. A reach is held for thirty minutes,
-and a humd that goes away takes the blooms it held reaches for with it.
-A reach that comes after its turn went back to the client is answered at
-once with an error asking the cell to call again.
+reaches.
+
+The client runs the tools and sends the conversation again, ending in
+its `tool` messages. The forager answers each held reach with a
+`tendril-result` and streams the bloom on as that request's response. A
+call comes back by its `id`, or, from a client that drops ids, by its
+name and arguments.
+
+- Answers that fail to match the reaches of one bloom it holds go to a
+  new prompt instead, whose graft carries them, as does a follow-up for
+  a bloom still growing.
+- A reach is held for thirty minutes, and a humd that goes away takes
+  the blooms it held reaches for with it.
+- A reach that comes after its turn went back to the client is answered
+  at once with an error asking the cell to call again.
 
 ### Errors
 

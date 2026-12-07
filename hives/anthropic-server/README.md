@@ -82,19 +82,26 @@ other than a budget, `cache_control`, `citations`, `metadata`,
 
 **The sigil.** A conversation keeps one sigil while it grows, so a nurse
 whose cell grew every bloom of the graft grows on from its own, and any
-other nurse grows from the graft. A client may name its line with an
-`X-Hum-Sid` header, kept apart from every other tenant's. Otherwise the
-sigil is found by the newest tool use or result id the conversation
-holds that its tenant was given, or, in a conversation free of tools, by
-the words of its last two turns. Matching uses these in place of the
-whole history, since clients compact it all the time, dropping old tool
-pairs, trimming, or sending a turn back stripped of the words said
-between its tool uses, while a tool use's id comes back as it was given.
-A client that edits an older turn keeps its sigil, but a sigil goes on
-only from where it last left off, so a copy of the conversation taken
-before then gets one of its own; one already growing gets a sigil of its
-own, and each tenant's sigils are its own. The server keeps 4096 ids and
-4096 tails, and sends `cleanup` for a sigil once its last key is gone.
+other nurse grows from the graft. The server finds the sigil by the
+first of:
+
+1. the `X-Hum-Sid` header, when the client names its line, kept apart
+   from every other tenant's;
+2. the newest tool use or result id in the conversation that its tenant
+   was given;
+3. in a conversation free of tools, the words of its last two turns.
+
+Matching uses these in place of the whole history, since clients compact
+it all the time: they drop old tool pairs, trim, or send a turn back
+stripped of the words said between its tool uses. A tool use's id comes
+back as it was given.
+
+A sigil goes on only from where it last left off. A client that edits an
+older turn keeps its sigil; a copy of the conversation taken before the
+sigil's latest turn gets one of its own, and so does a conversation
+already growing. Each tenant's sigils are its own. The server keeps 4096
+ids and 4096 tails, and sends `cleanup` for a sigil once its last key is
+gone.
 
 **The answer.** A request streams only when its body says
 `"stream": true`. Any other request gets one message: its text,
@@ -115,16 +122,19 @@ reaches one, humd reaches the server, and the reach is a `tool_use`
 block, its `id` the reach's `callId`. Reaches that come together come
 back together, and once they stop coming the message ends with
 `stop_reason: "tool_use"`. The server holds each reach for thirty
-minutes. When the client's next request ends with `tool_result` blocks
-for held reaches of one bloom, they go to that bloom as
-`chi:"tendril-result"` in place of a prompt, and what it grows on is
-that request's answer. A result for a reach the server has already let
-go grows on from the graft instead, the tool uses and results among its
-petals. A reach that comes after its turn went back to the client is
-answered at once with an error asking the cell to call again. humd also
-hands the bloom the tools attendants serve; a reach for one of those is
-answered inside humd, and the client sees only the words the bloom grows
-around it.
+minutes.
+
+- When the client's next request ends with `tool_result` blocks for held
+  reaches of one bloom, they go to that bloom as `chi:"tendril-result"`
+  in place of a prompt, and what it grows on is that request's answer.
+- A result for a reach the server has already let go grows on from the
+  graft instead, the tool uses and results among its petals.
+- A reach that comes after its turn went back to the client is answered
+  at once with an error asking the cell to call again.
+
+humd also hands the bloom the tools attendants serve. A reach for one of
+those is answered inside humd, and the client sees only the words the
+bloom grows around it.
 
 **Failures.**
 
