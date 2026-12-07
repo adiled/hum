@@ -21,6 +21,7 @@ EXTRA_VERSIONED_FILES=(
   hives/anthropic-server/package.json
   hives/apple-fm/Cargo.toml
   hives/bash/Cargo.toml
+  hives/beekeeper/Cargo.toml
   hives/bp7/Cargo.toml
   hives/claude-cli/Cargo.toml
   hives/claude-repl/Cargo.toml

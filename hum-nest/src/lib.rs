@@ -1,35 +1,29 @@
-use std::collections::HashMap;
 use std::sync::Arc;
 
 use anyhow::Result;
 use async_trait::async_trait;
 use hum_identity::HumId;
-use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tokio::sync::{mpsc, Mutex};
 use tokio_util::sync::CancellationToken;
 
-pub mod lifecycle;
-pub mod limits;
-pub mod mcp;
-pub mod metrics;
+pub mod config;
 pub mod nest;
+pub mod process;
 pub mod serve;
-pub mod suspicion_regex;
+pub mod suspicion;
 
-pub use mcp::{ToolDef, ToolResult};
-pub use nest::NestConfig;
+pub use config::NestConfig;
+pub use nest::{Ground, Nest};
 pub use serve::{serve_nurse, NurseAdvert};
-pub use suspicion_regex::RegexClassifier;
+pub use suspicion::{Classifier, NoopClassifier, RegexClassifier, Suspicion};
 
 #[derive(Debug, Clone)]
 pub struct Egg {
     pub sid: HumId,
     pub model_id: String,
     pub cwd: String,
-    pub mcp_url: Option<String>,
-    pub env: HashMap<String, String>,
-    pub bounds: limits::Bounds,
+    pub bounds: process::Bounds,
     pub prompt: thrum_core::PromptBody,
 }
 
@@ -39,16 +33,15 @@ impl Egg {
             sid,
             model_id: model_id.into(),
             cwd: cwd.into(),
-            mcp_url: None,
-            env: HashMap::new(),
-            bounds: limits::Bounds::default(),
+            bounds: process::Bounds::default(),
             prompt: thrum_core::PromptBody::default(),
         }
     }
 }
 
 pub struct Cell {
-    pub mark: Option<u32>,
+    pub model: String,
+    pub open: bool,
     pub feed: mpsc::Sender<Value>,
     pub mmm: Arc<Mutex<mpsc::Receiver<Value>>>,
     pub emerged: tokio::sync::oneshot::Receiver<i32>,
@@ -79,34 +72,6 @@ impl CurateReport {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum Suspicion {
-    None,
-    Soft,
-    Heavy,
-    Critical,
-}
-
-impl Suspicion {
-    pub fn flagged(self) -> bool {
-        !matches!(self, Suspicion::None)
-    }
-}
-
-pub trait Classifier: Send + Sync {
-    fn classify(&self, text: &str) -> Suspicion;
-}
-
-#[derive(Debug, Default, Clone, Copy)]
-pub struct NoopClassifier;
-
-impl Classifier for NoopClassifier {
-    fn classify(&self, _text: &str) -> Suspicion {
-        Suspicion::None
-    }
-}
-
 #[async_trait]
 pub trait Nurse: Send + Sync {
     fn ephemeral(&self) -> bool;
@@ -115,12 +80,16 @@ pub trait Nurse: Send + Sync {
     }
     async fn raise(&self, egg: Egg) -> Result<Cell>;
 
-    fn grows_on(&self) -> bool {
+    fn raises(&self) -> bool {
+        true
+    }
+
+    fn hears(&self, _tone: &Value, _nest: &Nest) -> bool {
         false
     }
 
-    fn call_id(&self, _call: &Value) -> Option<String> {
-        None
+    fn grows_on(&self) -> bool {
+        false
     }
 
     async fn curate(&self, _sid: &HumId, _cwd: &str) -> Result<CurateReport> {

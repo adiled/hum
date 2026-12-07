@@ -12,6 +12,7 @@ export interface Envelope {
   rid: string;
   from?: string;
   to?: string;
+  bid?: string;
   sigil?: string;
   sid?: string;
   wane?: number;
@@ -62,6 +63,7 @@ export interface PromptBody {
 }
 
 export interface CancelBody {
+  callId?: string;
 }
 
 export interface CleanupBody {
@@ -144,6 +146,7 @@ export interface TendrilReachBody {
 export interface TendrilMetaBody {
   callId?: string;
   name?: string;
+  output?: string;
   metadata?: unknown;
 }
 

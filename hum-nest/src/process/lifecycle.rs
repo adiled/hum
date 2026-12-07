@@ -5,7 +5,7 @@ use tokio::sync::oneshot;
 use tokio_util::sync::CancellationToken;
 use tracing::warn;
 
-use crate::metrics;
+use super::vitals;
 
 const REAP_TIMEOUT: Duration = Duration::from_secs(5);
 const SIGKILL_EXIT: i32 = 137;
@@ -21,7 +21,7 @@ pub fn tend(mut child: AsyncGroupChild) -> (oneshot::Receiver<i32>, Cancellation
         let spawned_at_ms = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map(|d| d.as_millis() as i64).unwrap_or(0);
-        let (mut rx, sampler) = metrics::spawn_sampler(pid, spawned_at_ms, SAMPLE_INTERVAL);
+        let (mut rx, sampler) = vitals::spawn_sampler(pid, spawned_at_ms, SAMPLE_INTERVAL);
         let cancel_for_sampler = cancel_for_task.clone();
         tokio::spawn(async move {
             loop {
@@ -31,10 +31,10 @@ pub fn tend(mut child: AsyncGroupChild) -> (oneshot::Receiver<i32>, Cancellation
                     snap = rx.recv() => match snap {
                         Some(s) => {
                             if let Some(rss) = s.rss_bytes {
-                                ::metrics::gauge!("hum_cell_rss_bytes", "pid" => pid.to_string()).set(rss as f64);
+                                metrics::gauge!("hum_cell_rss_bytes", "pid" => pid.to_string()).set(rss as f64);
                             }
                             if let Some(cpu) = s.cpu_ms {
-                                ::metrics::gauge!("hum_cell_cpu_ms", "pid" => pid.to_string()).set(cpu as f64);
+                                metrics::gauge!("hum_cell_cpu_ms", "pid" => pid.to_string()).set(cpu as f64);
                             }
                         }
                         None => break,
@@ -42,7 +42,7 @@ pub fn tend(mut child: AsyncGroupChild) -> (oneshot::Receiver<i32>, Cancellation
                 }
             }
             sampler.abort();
-            ::metrics::gauge!("hum_cell_rss_bytes", "pid" => pid.to_string()).set(0.0);
+            metrics::gauge!("hum_cell_rss_bytes", "pid" => pid.to_string()).set(0.0);
         });
     }
 
@@ -62,7 +62,7 @@ pub fn tend(mut child: AsyncGroupChild) -> (oneshot::Receiver<i32>, Cancellation
 }
 
 async fn kill_and_reap(child: &mut AsyncGroupChild, pid: Option<u32>) -> i32 {
-    ::metrics::counter!("hum_cell_kills_total").increment(1);
+    metrics::counter!("hum_cell_kills_total").increment(1);
     if let Err(e) = child.kill().await {
         warn!(target: "nest::lifecycle", pid = ?pid, err = %e, "cell.kill.signal_failed");
     }

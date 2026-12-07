@@ -13,6 +13,7 @@ type Envelope struct {
 	Rid string `json:"rid"`
 	From *string `json:"from,omitempty"`
 	To *string `json:"to,omitempty"`
+	Bid *string `json:"bid,omitempty"`
 	Sigil *string `json:"sigil,omitempty"`
 	Sid *string `json:"sid,omitempty"`
 	Wane *uint64 `json:"wane,omitempty"`
@@ -63,6 +64,7 @@ type PromptBody struct {
 }
 
 type CancelBody struct {
+	CallId *string `json:"callId,omitempty"`
 }
 
 type CleanupBody struct {
@@ -145,6 +147,7 @@ type TendrilReachBody struct {
 type TendrilMetaBody struct {
 	CallId *string `json:"callId,omitempty"`
 	Name *string `json:"name,omitempty"`
+	Output *string `json:"output,omitempty"`
 	Metadata json.RawMessage `json:"metadata,omitempty"`
 }
 

@@ -15,6 +15,7 @@ class Envelope:
     rid: str
     from_: Optional[str] = None
     to: Optional[str] = None
+    bid: Optional[str] = None
     sigil: Optional[str] = None
     sid: Optional[str] = None
     wane: Optional[int] = None
@@ -29,6 +30,7 @@ class Envelope:
         "rid": "rid",
         "from_": "from",
         "to": "to",
+        "bid": "bid",
         "sigil": "sigil",
         "sid": "sid",
         "wane": "wane",
@@ -122,7 +124,12 @@ class PromptBody:
 
 @dataclass
 class CancelBody:
-    pass
+    call_id: Optional[str] = None
+
+    # field name -> wire key, as hum.thrum declares it
+    _wire: ClassVar[dict[str, str]] = {
+        "call_id": "callId",
+    }
 
 @dataclass
 class CleanupBody:
@@ -287,12 +294,14 @@ class TendrilReachBody:
 class TendrilMetaBody:
     call_id: Optional[str] = None
     name: Optional[str] = None
+    output: Optional[str] = None
     metadata: Optional[Any] = None
 
     # field name -> wire key, as hum.thrum declares it
     _wire: ClassVar[dict[str, str]] = {
         "call_id": "callId",
         "name": "name",
+        "output": "output",
         "metadata": "metadata",
     }
 

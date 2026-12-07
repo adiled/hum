@@ -8,7 +8,8 @@ the code itself and nothing beside it.
 
 The hives are exempt. Each one is a separate workspace and a kind any
 third party may write in any language, so they are held to their own
-community's conventions rather than ours.
+community's conventions rather than ours. The hives in HELD_HIVES are
+ours, and keep the kernel's rule.
 
 Usage: python3 tools/speech.py [--fix-list]
 
@@ -20,6 +21,7 @@ import subprocess
 import sys
 
 EXEMPT_PREFIXES = ("hives/", "thrum-clients/")
+HELD_HIVES = ("hives/claude-cli/",)
 
 
 def strip_literals(src):
@@ -123,7 +125,7 @@ def main():
     ).stdout.split()
     total = 0
     for path in files:
-        if path.startswith(EXEMPT_PREFIXES):
+        if path.startswith(EXEMPT_PREFIXES) and not path.startswith(HELD_HIVES):
             continue
         src = open(path, errors="ignore").read()
         found = scan(strip_literals(src))

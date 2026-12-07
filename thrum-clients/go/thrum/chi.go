@@ -6,7 +6,7 @@
 
 package thrum
 
-const ThrumVersion = "0.8.0"
+const ThrumVersion = "0.9.0"
 
 // Chi is the discriminator on every tone.
 type Chi string
@@ -16,9 +16,9 @@ type Chi string
 const (
     // announce self: hive, role, signed identity
     ChiHello Chi = "hello"
-    // open a bloom: its petals, the blooms before it, and how the cell should grow it
+    // open a bloom: its petals, the blooms before it, and how it should grow
     ChiPrompt Chi = "prompt"
-    // stop the open bloom
+    // stop the open bloom, or one tendril
     ChiCancel Chi = "cancel"
     // drop humd's state for a sigil
     ChiCleanup Chi = "cleanup"
@@ -42,7 +42,7 @@ const (
     ChiScout Chi = "scout"
     // a tendril reaching
     ChiTendrilReach Chi = "tendril-reach"
-    // what a tendril carries besides its result
+    // what a tendril carries on its way to its result
     ChiTendrilMeta Chi = "tendril-meta"
     // a tendril that already came back, told whole, for showing only
     ChiTendrilInfo Chi = "tendril-info"
@@ -123,15 +123,15 @@ func IsValidChi(value string) bool {
 type PulseKind string
 
 const (
-    // process created
+    // a bloom has a cell: one raised for it, or an empty one that took it
     PulseKindCellSpawned PulseKind = "cell-spawned"
     // brooded: accepting prompts, its id, model and tools known
     PulseKindCellReady PulseKind = "cell-ready"
-    // the bloom wilted, no listeners
+    // its bloom closed, and it is empty
     PulseKindCellIdle PulseKind = "cell-idle"
-    // process exited
+    // the cell is gone from its nest
     PulseKindCellDied PulseKind = "cell-died"
-    // killed to make room
+    // stilled by its nest: for room, left idle, or past its wall clock
     PulseKindCellEvicted PulseKind = "cell-evicted"
 )
 

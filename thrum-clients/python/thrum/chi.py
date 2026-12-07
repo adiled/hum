@@ -6,16 +6,16 @@
 
 from __future__ import annotations
 
-THRUM_VERSION = "0.8.0"
+THRUM_VERSION = "0.9.0"
 
 class Chi:
     """Every wire-known chi value. Adding a new variant bumps the
     protocol minor; renaming/removing bumps major."""
     # announce self: hive, role, signed identity
     HELLO: str = "hello"
-    # open a bloom: its petals, the blooms before it, and how the cell should grow it
+    # open a bloom: its petals, the blooms before it, and how it should grow
     PROMPT: str = "prompt"
-    # stop the open bloom
+    # stop the open bloom, or one tendril
     CANCEL: str = "cancel"
     # drop humd's state for a sigil
     CLEANUP: str = "cleanup"
@@ -39,7 +39,7 @@ class Chi:
     SCOUT: str = "scout"
     # a tendril reaching
     TENDRIL_REACH: str = "tendril-reach"
-    # what a tendril carries besides its result
+    # what a tendril carries on its way to its result
     TENDRIL_META: str = "tendril-meta"
     # a tendril that already came back, told whole, for showing only
     TENDRIL_INFO: str = "tendril-info"
@@ -113,15 +113,15 @@ def is_valid_chi(value: str) -> bool:
 
 class PulseKind:
     """pulse.kind enum within chi:'pulse' tones."""
-    # process created
+    # a bloom has a cell: one raised for it, or an empty one that took it
     CELL_SPAWNED: str = "cell-spawned"
     # brooded: accepting prompts, its id, model and tools known
     CELL_READY: str = "cell-ready"
-    # the bloom wilted, no listeners
+    # its bloom closed, and it is empty
     CELL_IDLE: str = "cell-idle"
-    # process exited
+    # the cell is gone from its nest
     CELL_DIED: str = "cell-died"
-    # killed to make room
+    # stilled by its nest: for room, left idle, or past its wall clock
     CELL_EVICTED: str = "cell-evicted"
 
 class PetalKind:

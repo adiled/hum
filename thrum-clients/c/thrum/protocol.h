@@ -33,11 +33,12 @@ typedef struct {
     size_t count;
 } thrum_view;
 
-static const thrum_field THRUM_FIELDS_ENVELOPE[11] = {
+static const thrum_field THRUM_FIELDS_ENVELOPE[12] = {
     {"chi", THRUM_FIELD_STRING, false},
     {"rid", THRUM_FIELD_STRING, false},
     {"from", THRUM_FIELD_STRING, true},
     {"to", THRUM_FIELD_STRING, true},
+    {"bid", THRUM_FIELD_STRING, true},
     {"sigil", THRUM_FIELD_STRING, true},
     {"sid", THRUM_FIELD_STRING, true},
     {"wane", THRUM_FIELD_UINT, true},
@@ -85,6 +86,10 @@ static const thrum_field THRUM_FIELDS_PROMPT_BODY[18] = {
     {"sepal", THRUM_FIELD_OBJECT, true},
     {"scion", THRUM_FIELD_STRING, true},
     {"graft", THRUM_FIELD_ARRAY, true},
+};
+
+static const thrum_field THRUM_FIELDS_CANCEL_BODY[1] = {
+    {"callId", THRUM_FIELD_STRING, true},
 };
 
 static const thrum_field THRUM_FIELDS_SCOUT_RESULT_BODY[2] = {
@@ -158,9 +163,10 @@ static const thrum_field THRUM_FIELDS_TENDRIL_REACH_BODY[4] = {
     {"cwd", THRUM_FIELD_STRING, true},
 };
 
-static const thrum_field THRUM_FIELDS_TENDRIL_META_BODY[3] = {
+static const thrum_field THRUM_FIELDS_TENDRIL_META_BODY[4] = {
     {"callId", THRUM_FIELD_STRING, true},
     {"name", THRUM_FIELD_STRING, true},
+    {"output", THRUM_FIELD_STRING, true},
     {"metadata", THRUM_FIELD_ANY, true},
 };
 
@@ -301,14 +307,14 @@ static const thrum_field THRUM_FIELDS_DRONE_LOAD[3] = {
     {"tokens_burned", THRUM_FIELD_UINT, true},
 };
 
-static const thrum_view THRUM_ENVELOPE = {NULL, THRUM_FIELDS_ENVELOPE, 11};
+static const thrum_view THRUM_ENVELOPE = {NULL, THRUM_FIELDS_ENVELOPE, 12};
 
 #define THRUM_VIEW_COUNT 31
 
 static const thrum_view THRUM_VIEWS[THRUM_VIEW_COUNT] = {
     {"hello", THRUM_FIELDS_HELLO_BODY, 16},
     {"prompt", THRUM_FIELDS_PROMPT_BODY, 18},
-    {"cancel", NULL, 0},
+    {"cancel", THRUM_FIELDS_CANCEL_BODY, 1},
     {"cleanup", NULL, 0},
     {"curate", NULL, 0},
     {"scout-result", THRUM_FIELDS_SCOUT_RESULT_BODY, 2},
@@ -320,7 +326,7 @@ static const thrum_view THRUM_VIEWS[THRUM_VIEW_COUNT] = {
     {"pulse", THRUM_FIELDS_PULSE_BODY, 6},
     {"scout", THRUM_FIELDS_SCOUT_BODY, 2},
     {"tendril-reach", THRUM_FIELDS_TENDRIL_REACH_BODY, 4},
-    {"tendril-meta", THRUM_FIELDS_TENDRIL_META_BODY, 3},
+    {"tendril-meta", THRUM_FIELDS_TENDRIL_META_BODY, 4},
     {"tendril-info", THRUM_FIELDS_TENDRIL_INFO_BODY, 5},
     {"echo", THRUM_FIELDS_ECHO_BODY, 2},
     {"perf-mark", THRUM_FIELDS_PERF_MARK_BODY, 2},

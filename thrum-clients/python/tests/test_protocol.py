@@ -23,7 +23,7 @@ FIXTURE = os.path.join(
     "golden.ndjson",
 )
 
-ENV_KEYS = {"chi", "rid", "from", "to", "sigil", "sid", "wane", "sentAt", "dusk", "ext"}
+ENV_KEYS = {"chi", "rid", "from", "to", "bid", "sigil", "sid", "wane", "sentAt", "dusk", "ext"}
 
 def lines():
     with open(FIXTURE) as f:

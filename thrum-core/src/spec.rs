@@ -101,7 +101,8 @@ mod tests {
         assert!(envelope_keys().contains(&"ext"));
         assert!(body_keys(Chi::Hello).contains(&"hive"));
         assert!(body_keys(Chi::Hello).contains(&"signedAt"));
-        assert!(body_keys(Chi::Cancel).is_empty());
+        assert_eq!(body_keys(Chi::Cancel), ["callId"]);
+        assert!(body_keys(Chi::Cleanup).is_empty());
     }
 
     #[test]

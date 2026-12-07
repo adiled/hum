@@ -21,7 +21,7 @@ it is all composed of biodiverse primitives, not an outcome of conventional ling
 - **bee** a participant, anything that lands on a humd and says hello; it is its own key, and is understood through its hive
 - **nestler** a bee mid-handshake, awaiting the breath that accepts its hello
 - **nestled** a nestler once registered on a humd
-- **nest** the cells a hive hosts and the limits it keeps them under; a hive turns it on with hum-nest, and humd itself hosts none
+- **nest** the cells a hive hosts, the blooms waiting for one, and the limits it keeps; a hive turns it on with hum-nest, and humd itself hosts none
 - **thrum** the hum-native vibration protocol, carrying tones across a range of `chi`
 - **petal** one unit of content, be it text, image, a tool call or its result
 - **bloom** one turn of conversation, opened by a prompt and closed when it wilts
@@ -59,7 +59,7 @@ Refer to hum.schema.json
 | **Agent memory / long-term context** | ✅ (`bloom` + `thrum` protocol) | ❌ | ❌ | ❌ | ✅ (societal memory) | ✅ (cognitive memory) | ❌ | ❌ | ❌ |
 | **Streaming / SSE** | ✅ (thrum tones, `petal` primitives) | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ |
 | **Agent tracing / observability** | ✅ (`humd` runtime, `thrum` transport) | ✅ (cost, usage, logs) | ❌ | ❌ | ✅ (swarm traces) | ✅ (run traces, deploy) | ✅ traces, evals, prompt mgmt | ❌ | ❌ |
-| **Tool / MCP gateway** | ✅ (attendants serve tools; MCP only at a nurse's cells) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ✅ |
+| **Tool / MCP gateway** | ✅ (attendants serve tools, and cells reach them as tendrils) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ✅ |
 | **RAG / retrieval pipeline** | ❌ (external hive) | ✅ (via adapters) | ✅ | ✅ | ❌ | ✅ (Azure AI) | ✅ vector DBs | ❌ | ✅ |
 | **Guardrails / safety** | ❌ (bee responsibility) | ✅ | ❌ | ❌ | ❌ | ✅ | ✅ | ❌ | ❌ |
 | **Trust / Risk modeling** | ✅ (`strict_auth` + T1→T4 trust via `Transport` + `Ensemble` hello handshake) | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |

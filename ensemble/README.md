@@ -23,7 +23,7 @@ It sits in a tight three-layer stack:
 nestlers                 ← humans, agents, plugins, HTTP frontends
   │   thrum tones (JSON over NDJSON)
   ▼
-humd                     ← per-machine daemon: admission, routing, MCP, drone
+humd                     ← per-machine daemon: admission, routing, drone
   │   ensemble routing (this crate)
   ▼
 peer transport           ← InMemory · TCP · TLS · Iroh (QUIC + Noise)
@@ -392,7 +392,7 @@ keeps the mesh layer thin and reusable.
 ## The protocol surface
 
 When a new bee wants to ride the mesh, it picks which chi values it
-speaks. The surface today, THRUM_VERSION 0.8.0:
+speaks. The surface today, THRUM_VERSION 0.9.0:
 
 | chi | direction | use |
 |---|---|---|

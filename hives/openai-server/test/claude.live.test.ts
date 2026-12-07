@@ -132,7 +132,7 @@ function nest(): string {
     const before = nurseLog.length;
     const b = await ask("MANGO", [...first, { role: "assistant", content: a.choices[0].message.content ?? "" }, { role: "user", content: "Now say goodbye in three words." }]);
     expect(b.choices[0].message.content?.trim()).toMatch(/MANGO\W*$/);
-    expect(nurseLog.slice(before)).toContain("nurse.cell.reused");
+    expect(nurseLog.slice(before)).toContain("nurse.cell.fed");
   }, SLOW);
 
   test("a line the caller names keeps unrelated requests on one sigil", async () => {
@@ -153,7 +153,7 @@ function nest(): string {
       messages: [...first, { role: "assistant", content: a.choices[0].message.content ?? "" }, { role: "user", content: "What was the codeword? Reply with only the codeword." }],
     });
     expect(b.choices[0].message.content).toContain(word);
-    expect(nurseLog.slice(before)).toMatch(/nurse\.cell\.reused|grafted=0/);
+    expect(nurseLog.slice(before)).toMatch(/nurse\.cell\.fed|grafted=0/);
   }, SLOW);
 
   test("a conversation claude never saw is grafted, and claude knows it", async () => {
@@ -233,7 +233,7 @@ function nest(): string {
       ],
     });
     expect(r.choices[0].message.content?.toLowerCase()).toContain("paris");
-    expect(nurseLog.slice(before)).toContain("nurse.cell.reused");
+    expect(nurseLog.slice(before)).toContain("nurse.cell.fed");
   }, SLOW);
 
   test("a tool result the caller made up is answered, claude growing on from it", async () => {
@@ -251,7 +251,7 @@ function nest(): string {
   }, SLOW);
 
   test("a delivery reaches claude though the server ran a tool in that turn the caller never saw", async () => {
-    const ask: OpenAI.ChatCompletionMessageParam = { role: "user", content: "Call the lookup tool with q set to wasps, tell me what it returned, then start the build in the background and say you'll report back." };
+    const ask: OpenAI.ChatCompletionMessageParam = { role: "user", content: "Call the lookup tool with q set to wasps and tell me what it returned. I am starting the build myself: say you'll report back on it once it finishes, and call no other tool." };
     const first = await ai.chat.completions.create({ model: MODEL, messages: [ask] });
     expect(first.choices[0].message.content).toContain("found wasps");
     const before = nurseLog.length;
@@ -265,7 +265,7 @@ function nest(): string {
       ],
     });
     expect(r.choices[0].message.content).toContain("271");
-    expect(nurseLog.slice(before)).toContain("graft.late-results");
+    expect(nurseLog.slice(before)).toMatch(/nurse\.graft\.stitched.*grafted=[1-9]/);
   }, SLOW);
 
   test("a tool the server runs rides on a chat message, and shows in a response", async () => {
@@ -327,10 +327,9 @@ function nest(): string {
     expect(r.output_text).toContain("18");
   }, SLOW);
 
-  test("a caller that hangs up stops claude", async () => {
-    const port = nurseLog.match(/mcp_url=http:\/\/127\.0\.0\.1:(\d+)/)?.[1];
-    expect(port).toBeDefined();
-    const cells = () => new Set(spawnSync("pgrep", ["-f", `127.0.0.1:${port}/s/`], { encoding: "utf8" }).stdout.trim().split("\n").filter(Boolean));
+  test("a caller that hangs up stops claude, and its cell lives on", async () => {
+    const cells = () => new Set(spawnSync("pgrep", ["-f", "replay-user-messages"], { encoding: "utf8" }).stdout.trim().split("\n").filter(Boolean));
+    const said = nurseLog.length;
     const before = cells();
     const aborter = new AbortController();
     const stream = await ai.chat.completions.create({ model: MODEL, stream: true, messages: [{ role: "user", content: "Count from 1 to 400, one number per line, with no other words." }] }, { signal: aborter.signal });
@@ -345,9 +344,9 @@ function nest(): string {
       }
     } catch {}
     expect(mine.length).toBeGreaterThan(0);
-    const alive = () => mine.filter((pid) => cells().has(pid));
-    for (let i = 0; i < 100 && alive().length > 0; i++) await new Promise((r) => setTimeout(r, 100));
-    expect(alive()).toEqual([]);
+    for (let i = 0; i < 100 && !nurseLog.slice(said).includes("claude.interrupted"); i++) await new Promise((r) => setTimeout(r, 100));
+    expect(nurseLog.slice(said)).toContain("claude.interrupted");
+    expect(mine.filter((pid) => cells().has(pid))).toEqual(mine);
   }, SLOW);
 
   test("two conversations at once stay apart", async () => {

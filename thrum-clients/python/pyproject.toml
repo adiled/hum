@@ -1,6 +1,6 @@
 [project]
 name = "thrum"
-version = "0.8.0"
+version = "0.8.1"
 description = "Thrum for a bee written in Python: the generated registry and views, and the client end of `hum bee link`."
 readme = "README.md"
 license = { text = "MIT" }

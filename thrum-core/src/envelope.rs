@@ -15,6 +15,8 @@ pub struct Envelope {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub to: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub bid: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub sigil: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sid: Option<String>,
@@ -38,6 +40,7 @@ impl Envelope {
             rid: rid.into(),
             from: None,
             to: None,
+            bid: None,
             sigil: None,
             sid: None,
             wane: None,
@@ -90,7 +93,7 @@ impl<'de> Deserialize<'de> for Tone {
     fn deserialize<D: serde::Deserializer<'de>>(de: D) -> Result<Self, D::Error> {
         let mut all: Map<String, Value> = Map::deserialize(de)?;
         const ENV_KEYS: &[&str] =
-            &["chi", "rid", "from", "to", "sigil", "sid", "wane", "sentAt", "dusk", "mid", "ext"];
+            &["chi", "rid", "from", "to", "bid", "sigil", "sid", "wane", "sentAt", "dusk", "mid", "ext"];
         let mut env_map = Map::with_capacity(ENV_KEYS.len());
         for k in ENV_KEYS {
             if let Some(v) = all.remove(*k) {

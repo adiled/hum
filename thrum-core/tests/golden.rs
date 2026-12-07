@@ -22,6 +22,7 @@ fn env(chi: Chi, n: usize) -> Envelope {
     Envelope {
         rid: rid(n),
         from: Some("humd".into()),
+        bid: Some("bee_0001".into()),
         sigil: Some("a1b2c3d4e5f6".into()),
         sid: Some("sess-1".into()),
         wane: Some(n as u64),

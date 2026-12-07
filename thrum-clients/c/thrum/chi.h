@@ -11,13 +11,13 @@
 #include <stddef.h>
 #include <string.h>
 
-#define THRUM_VERSION "0.8.0"
+#define THRUM_VERSION "0.9.0"
 
 // announce self: hive, role, signed identity
 #define THRUM_CHI_HELLO "hello"
-// open a bloom: its petals, the blooms before it, and how the cell should grow it
+// open a bloom: its petals, the blooms before it, and how it should grow
 #define THRUM_CHI_PROMPT "prompt"
-// stop the open bloom
+// stop the open bloom, or one tendril
 #define THRUM_CHI_CANCEL "cancel"
 // drop humd's state for a sigil
 #define THRUM_CHI_CLEANUP "cleanup"
@@ -41,7 +41,7 @@
 #define THRUM_CHI_SCOUT "scout"
 // a tendril reaching
 #define THRUM_CHI_TENDRIL_REACH "tendril-reach"
-// what a tendril carries besides its result
+// what a tendril carries on its way to its result
 #define THRUM_CHI_TENDRIL_META "tendril-meta"
 // a tendril that already came back, told whole, for showing only
 #define THRUM_CHI_TENDRIL_INFO "tendril-info"
@@ -121,15 +121,15 @@ static inline bool thrum_is_valid_chi(const char *value) {
     return false;
 }
 
-// process created
+// a bloom has a cell: one raised for it, or an empty one that took it
 #define THRUM_PULSE_CELL_SPAWNED "cell-spawned"
 // brooded: accepting prompts, its id, model and tools known
 #define THRUM_PULSE_CELL_READY "cell-ready"
-// the bloom wilted, no listeners
+// its bloom closed, and it is empty
 #define THRUM_PULSE_CELL_IDLE "cell-idle"
-// process exited
+// the cell is gone from its nest
 #define THRUM_PULSE_CELL_DIED "cell-died"
-// killed to make room
+// stilled by its nest: for room, left idle, or past its wall clock
 #define THRUM_PULSE_CELL_EVICTED "cell-evicted"
 
 #define THRUM_PULSE_COUNT 5
