@@ -52,7 +52,7 @@ Refer to hum.schema.json
 | **Model gateway** | ✅ (hives gossip) | ✅ 100+ APIs | ✅ Local models | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | **OpenAI-compatible API** | ✅ (`openai-server` hive) | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ | ✅ | ✅ |
 | **Ollama-compatible API** | ⚠️ (`ollama-server` hive: chat, generate and tags; the rest in [issue #44](https://github.com/adiled/hum/issues/44)) | ❌ | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ |
-| **Multimodal: vision, TTS, STT, image gen** | ❌ (an external hive; a prompt carries images, audio and files to a nurse as pollen) | ❌ | ❌ | ✅ LLM, vision, voice, image, video | ❌ | ❌ | ❌ | ❌ | ✅ |
+| **Multimodal: vision, TTS, STT, image gen** | ✅ (pollen petals carry images, audio and files, in a prompt and in what grows; a nurse is whatever nestles: a model, an API, or a person through `beekeeper`) | ❌ | ❌ | ✅ LLM, vision, voice, image, video | ❌ | ❌ | ❌ | ❌ | ✅ |
 | **Built-in TUI** | ✅ (wryme, decoupled) | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ |
 | **Self-hosted, local-first** | ✅ (kernel runs anywhere) | ✅ | ✅ | ✅ | ❌ (cloud) | ✅ | ✅ | ✅ | ✅ |
 | **Multi-agent orchestration** | ✅ (hives, bees and their four roles) | ❌ | ❌ | ❌ | ✅ agents + roles | ✅ workflows + agents | ❌ | ❌ | ❌ |
