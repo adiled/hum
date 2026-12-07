@@ -13,9 +13,9 @@ cooperate. This crate owns the daemon-native shape that survives
 across every trust tier, from your two laptops on the same LAN to
 autonomous agents finding each other on the open internet.
 
-A single humd works without ever loading ensemble. Solo bees,
-single-machine agents, and local development don't need any of
-this. ensemble matters only when two or more humds need to talk.
+A single humd is whole by itself. Solo bees, single-machine agents,
+and local development run on it alone. ensemble matters when two or
+more humds need to talk.
 
 It sits in a tight three-layer stack:
 
@@ -29,12 +29,12 @@ humd                     ← per-machine daemon: admission, routing, drone
 peer transport           ← InMemory · TCP · TLS · Iroh (QUIC + Noise)
 ```
 
-The protocol stays the same at every layer. The wire underneath swaps
-without anything above noticing.
+The protocol stays the same at every layer. The wire underneath swaps,
+and everything above carries on the same.
 
 The crate can carry more than the daemon currently drives. Two
 sections keep that difference visible: [what the daemon wires
-up](#what-the-daemon-wires-up) and [not here yet](#not-here-yet).
+up](#what-the-daemon-wires-up) and [still to come](#still-to-come).
 
 ## Where ensemble fits
 
@@ -46,14 +46,14 @@ the *same* humd talk, they're already on `thrum`. When nestlers on
 
 | problem | what ensemble gives you |
 |---|---|
-| where does the conversation live? | content-addressable `Hid` (sha256 of Ed25519 pubkey). Hums roam between humds without changing identity. |
+| where does the conversation live? | content-addressable `Hid` (sha256 of Ed25519 pubkey). Hums roam between humds and keep their identity. |
 | how does humd A reach humd B? | `Transport` trait + a `peers.json` of known addresses, or `kad_find(target)` for discovery among peers already known. |
 | how do messages flow? | `chi:"prompt"` / `chi:"unfurl"` / `chi:"wilt"` between humds via `route(tone)` (unicast) or `publish(topic, …)` (gossip). |
 | how do you trust a stranger? | Ed25519-signed `hello` handshake. `Hid` = hash(pubkey), so the signature proves identity. |
 | who handles NAT, firewalls, dynamic IPs? | `IrohTransport`, which is QUIC + Noise + hole-punching via the public n0 relay mesh. The daemon binds with `bind_with_key_on()`: each humd keeps a home relay and publishes it under its node id through n0's DNS, so a humd behind NAT is dialled by its `iroh:` hint alone. An `iroh-relay:` hint skips the lookup. |
 
-Nothing in ensemble knows about models, MCP, JSONL, plugins, or
-billing. Those live in `humd` and `hives`. This crate is purely
+Models, MCP, JSONL, plugins, and billing live in `humd` and `hives`.
+This crate is purely
 "how do humds find each other and exchange tones."
 
 ## The four tiers
@@ -68,8 +68,8 @@ billing. Those live in `humd` and `hives`. This crate is purely
 Daemon code is identical across all four tiers. The tier is *which*
 `Transport` impl you plug in. The transport column lists what the
 crate implements; the daemon ships T1 and T3 over TCP and over
-iroh through the n0 relay mesh, and does not wire TLS. See [not
-here yet](#not-here-yet).
+iroh through the n0 relay mesh, and leaves TLS to the library. See
+[still to come](#still-to-come).
 
 ## Quick tour
 
@@ -147,8 +147,8 @@ Only the `iroh:` hint is needed. With it alone the dialer looks up
 the peer's current home relay by its node id and meets it there, then
 hole-punches to a direct path when the NATs allow it. `iroh-ip:` and
 `iroh-relay:` are shortcuts that skip the lookup. `tests/iroh_relay.rs`
-proves both ways across the live n0 mesh with no reachable IP; it is
-`#[ignore]`d so CI never depends on n0.
+proves both ways across the live n0 mesh, each side behind its relay
+alone; it is `#[ignore]`d, which keeps CI apart from n0.
 
 ### Sending a tone to one peer
 
@@ -231,46 +231,46 @@ The crate is bigger than the daemon. Today, `humd`:
 - speaks **TCP** (`humd.tcpListen`) and **iroh** over a direct path
   (`humd.irohPort`, default `41641`);
 - prefers **iroh** when dialing, and falls back to TCP only for peers
-  iroh could not reach;
+  beyond iroh's reach;
 - discovers peers from `peers.json` plus the liveness supervisor's
   redial, and keeps one link per peer;
-- **rejects unsigned hellos**: `Ensemble::new` is strict by default,
+- **admits signed hellos alone**: `Ensemble::new` is strict by default,
   and `with_strict_auth(me, false)` is the opt-out;
 - publishes its **own** hive manifests on the `hum/hives/announce`
   topic, and re-advertises them when a peer joins, so a peer that
   arrives late still learns what the mesh offers;
 - routes unicast tones and relays gossip between the peers it holds.
 
-## Not here yet
+## Still to come
 
-These are written as if they work. They do not.
+These read as working. Each is still ahead.
 
-- **A bee cannot publish to the mesh.** The daemon's sink handles
+- **Publishing to the mesh is the daemon's alone.** The daemon's sink handles
   `hello`, `prompt`, `cancel`, `attach`, `peer-add`, `peer-remove`,
-  `wane-sync` and the rest, but there is no `gossip-publish` arm,
-  so a tone a bee writes to the local thrum socket never reaches a
-  peer. The daemon publishes bee manifests; a bee's own topics do
-  not travel.
-- **There is no retraction.** `chi:"bee-retract"` does not exist, and
-  the ensemble's `bee_retract` is called by nothing but a test. A
-  manifest that is announced stays announced.
-- **The DHT cannot bootstrap.** The Kademlia table is seeded from
-  `peers.json` and from the persisted routing store. There is no DNS
-  seeding, no bootstrap node, no contact exchange, so `kad_find` can
-  only find peers the node already knows.
-- **TLS is a library capability the daemon never uses.**
+  `wane-sync` and the rest; its `gossip-publish` arm is still to be
+  written, so a tone a bee writes to the local thrum socket stays on
+  its own humd. The daemon publishes bee manifests; a bee's own
+  topics stay local.
+- **An announcement is for good.** The ensemble's `bee_retract` is
+  called by a test alone, and a `chi:"bee-retract"` waits to be added
+  to the range. A manifest that is announced stays announced.
+- **The DHT starts from what the node knows.** The Kademlia table is
+  seeded from `peers.json` and from the persisted routing store, and
+  from those alone: DNS seeding, a bootstrap node and contact exchange
+  are ahead, so `kad_find` finds the peers the node already knows.
+- **TLS is a library capability, ahead of the daemon.**
   `TlsTcpEndpoint` and its pinned-fingerprint verifier are here and
   tested; `humd` wires only TCP and iroh.
-- **The transport that survives is not the preferred one.** One link
-  per peer means the last link admitted wins, and the two sides
-  pick independently. With both TCP and iroh configured, the mesh
+- **The transport that survives is the last one admitted.** One link
+  per peer means the last link admitted wins, and each side picks
+  on its own. With both TCP and iroh configured, the mesh
   can end up on the plaintext link even though the iroh dial won the
   race.
 
 ## Scenario: phone-laptop roam (T1)
 
 You start a conversation on your laptop, walk to the next room, and
-continue it on your phone: same hum, no copy-paste, no cloud.
+continue it on your phone: same hum, carried by the two devices alone.
 
 ```text
 laptop humd          phone humd
@@ -293,16 +293,17 @@ Two organizations want their agents to talk. Each side's humd has its
 own Ed25519 identity; they exchange addresses out-of-band (slack DM,
 signal, scrap of paper) and list each other in `peers.json`, which is
 whom a humd dials. Any humd whose signed `chi:"hello"` verifies is
-admitted to the ensemble, listed or not: humds are a high-trust
-society, and a signed peer is a full peer. Unsigned or tampered hellos
-are rejected, because the ensemble is strict by default.
+admitted to the ensemble, on its signature alone: humds are a
+high-trust society, and a signed peer is a full peer. Every other hello
+is rejected, because the ensemble is strict by default.
 
 ## Scenario: agents on the open internet (T4)
 
 This is the case worth building toward, and it is the one that is
 least built. An autonomous agent wants to find other agents offering
-a service without knowing their addresses and without pre-shared
-keys. Three pieces have to exist for that, and two of them do not:
+a service, starting from a name alone, ahead of any address or
+pre-shared key. Three pieces have to exist for that, and one of them
+does:
 
 1. **Onboard**: install hum, and the daemon mints an Ed25519
    identity at `$XDG_STATE_HOME/hum/humd.key`, writes a
@@ -314,11 +315,10 @@ keys. Three pieces have to exist for that, and two of them do not:
    systemctl --user start humd
    ```
 
-   > No binary distribution yet. The only real surfaces are this repo
-   > (`github.com/adiled/hum`) and the docs site at
-   > [adiled.github.io/hum](https://adiled.github.io/hum/). Anything
-   > else (a `hum.sh`, a curl-pipe-sh URL, a package manager entry) does
-   > not exist.
+   > hum is built from source today. Its real surfaces are two: this
+   > repo (`github.com/adiled/hum`) and the docs site at
+   > [adiled.github.io/hum](https://adiled.github.io/hum/). A `hum.sh`,
+   > a curl-pipe-sh URL or a package manager entry is still ahead.
 
 2. **Get advertised**: when a bee completes its handshake with a humd
    that has its hive installed, the daemon builds a `BeeManifest` and
@@ -326,11 +326,12 @@ keys. Three pieces have to exist for that, and two of them do not:
    to that topic learns "a bee of market-maker landed on humd X
    (version, propensity, chi)". A humd routes to it only if it has the
    market-maker hive installed too. The mere act of completing a
-   handshake adds you to the on-mesh registry. There is no retraction, and no heartbeat that evicts a
-   manifest whose bee has gone away.
+   handshake adds you to the on-mesh registry. A manifest stays for
+   good: retraction, and a heartbeat that evicts a manifest whose bee
+   has gone away, are still ahead.
 
 3. **Get discovered**: a peer that wants a service subscribes to the
-   announce topic, and for each manifest it does not recognise asks
+   announce topic, and for each manifest new to it asks
    the DHT where that humd lives:
 
    ```rust,no_run
@@ -352,42 +353,41 @@ keys. Three pieces have to exist for that, and two of them do not:
    For the broader stream (advertise and retract envelopes) use
    `ensemble.hive_announcements()`.
 
-4. **Trade**: this is the part that does not work yet. A bee that
-   wants to publish its own quotes to the mesh cannot: the daemon
-   publishes hive manifests and nothing else, and there is no
-   `gossip-publish` arm in the sink. Unicast works: a tone with
-   `to:` set is routed to the peer that owns that humd, so
+4. **Trade**: this is the part still ahead. Publishing to the mesh is
+   the daemon's alone, and hive manifests are all it publishes; the
+   sink's `gossip-publish` arm is still to be written. Unicast works: a
+   tone with `to:` set is routed to the peer that owns that humd, so
    request/response between two known peers is fine today. What is
-   missing is a bee putting a topic on the mesh and its
-   counterparties subscribing to it.
+   missing is a bee putting a topic on the mesh and its counterparties
+   subscribing to it.
 
 **Trust** scales with what each side reads from the other's `hello`:
 a signed handshake proves the counterparty owns the `Hid` it claims,
-and nothing more. Whether that counterparty is worth a trade is the
+and that alone. Whether that counterparty is worth a trade is the
 bee's call. Settlement, payment, rate limits, and reputation all
-live above the mesh. ensemble carries tones; it does not interpret
-them.
+live above the mesh. ensemble carries tones; their meaning is the
+bees'.
 
-## What ensemble does NOT do
+## What other layers own
 
-These belong to other layers. Keeping them out of ensemble is what
-keeps the mesh layer thin and reusable.
+These belong to other layers, and that is what keeps the mesh layer
+thin and reusable.
 
-- **Money / payment.** No USDC, no x402, no Arc. The settlement
-  bee owns this. ensemble just carries the messages.
-- **Smart contracts.** A bee can post a transaction; ensemble
-  never reads or writes chain state.
+- **Money / payment.** USDC, x402 and Arc are the settlement
+  bee's. ensemble just carries the messages.
+- **Smart contracts.** A bee can post a transaction; chain
+  state is the bee's to change.
 - **AML / KYC / reputation.** A bee layered on top can rate-limit,
-  scorecard, or refuse to fill. ensemble has no policy.
+  scorecard, or refuse to fill. Policy is the bee's.
 - **Model inference.** The hives spawn the
-  nurse that answers a `chi:"prompt"`. ensemble doesn't know what
-  is inside the prompt.
+  nurse that answers a `chi:"prompt"`. ensemble carries the prompt
+  whole and leaves its inside to the nurse.
 - **Persistence.** ensemble is in-RAM. The daemon keeps its own
   state under `$XDG_STATE_HOME/hum`; peer addresses live in
   `peers.json`.
 - **Routing semantics.** A bee that wants to gossip "this hum moved"
   is responsible for emitting the right topic. ensemble fans the
-  message; it doesn't interpret.
+  message as it is.
 
 ## The protocol surface
 
@@ -402,31 +402,31 @@ speaks. The surface today, THRUM_VERSION 0.9.0:
 | `kad-find-node` / `kad-find-node-resp` | both | DHT lookups for `Hid`s. |
 | `peer-add` / `peer-remove` | both | A peer joined or left. The receiver re-advertises its manifests to a newcomer. |
 | `wane-sync` | both | Lamport-clock reconciliation after partition. |
-| `attach` / `detach` | both | Observer joins an existing hum. Handled by the daemon, not the mesh. |
+| `attach` / `detach` | both | Observer joins an existing hum. Handled by the daemon, above the mesh. |
 
-A bee that doesn't need any of this can ignore most of them.
+A bee speaks the ones it needs and lets the rest pass.
 
 ## Boundaries
 
-ensemble is **the connectivity primitive.** It does not promise:
+ensemble is **the connectivity primitive.** What stays with you:
 
-- That a tone you `route` will be delivered (the peer might be down; try
-  again or `kad_find` first).
-- That gossip reaches every node within a deadline (best-effort
-  fan-out).
-- That a `hello` signature alone makes a peer trustworthy (you decide).
-- That two humds with the same `Hid` are actually one humd (sigs
-  catch that; missing sigs do not).
-- That a Kademlia response can't be lied about (handshake on connect
-  catches it; routing-table hints are advisory).
+- Delivery. A tone you `route` goes out once; the peer might be down,
+  so try again or `kad_find` first.
+- Gossip deadlines. Fan-out is best-effort.
+- Trust. A `hello` signature proves a key; whether its peer is
+  trustworthy you decide.
+- Telling apart two humds that claim one `Hid`. Signatures catch it,
+  so keep them on.
+- Checking a Kademlia response. The handshake on connect catches a
+  lie, and routing-table hints are advisory.
 
 What it promises:
 
 - The same `Transport` trait for every transport in the crate, so
-  daemon code never changes when you swap wires.
+  daemon code stays the same when you swap wires.
 - Bounded memory (LRU seen-set, K-bucket caps, broadcast back-pressure).
-- Honest semantics: every chi value is in `thrum-core::Chi`, no `ext`
-  smuggling, no hidden side channels.
+- Honest semantics: every chi value is in `thrum-core::Chi`, and
+  everything it carries travels in the open.
 
 When you build on top, ensemble keeps its hands off your policy. Your
 bee decides who to trust, what to forward, what to settle.

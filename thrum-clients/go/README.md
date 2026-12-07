@@ -28,11 +28,11 @@ log.Fatal(bee.Wait())
 
 | | |
 |---|---|
-| `NewBee(Options{Hive, As, Role, Hello})` | a bee's client; nothing runs until `Start` |
+| `NewBee(Options{Hive, As, Role, Hello})` | a bee's client; it runs from `Start` |
 | `On(chi, fn)`, `OnSid(sid, fn)`, `OffSid(sid)`, `OnAny(fn)` | a tone goes to its sid's handler, else its chi's, else `OnAny` |
 | `OnNestled(fn)`, `OnAstray(fn)`, `OnAdvisory(fn)` | humd admitted the bee; humd went away; something to fix |
 | `Start(ctx)` | returns once humd admits the bee, or `*Refused`, or `*LinkError` |
-| `Send(tone)`, `Hello(patch)` | send a tone, given a rid if it has none; change the hello |
+| `Send(tone)`, `Hello(patch)` | send a tone, its rid minted when missing; change the hello |
 | `Close()`, `Wait()` | close the link; how the link ended |
 
 `hum` is found at `$HUM_CLI`, else on `PATH`, else `~/.local/bin/hum`.

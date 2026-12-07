@@ -7,8 +7,8 @@ description: "OpenAI's HTTP API in front of hum, and bees behind it that call an
 
 > _OpenAI's HTTP API in front of hum, and bees behind it that call an OpenAI-compatible API._
 
-Any client that speaks OpenAI drives hum through this hive without
-knowing hum exists: the official SDKs, coding agents, chat UIs, editor
+Any client that speaks OpenAI drives hum through this hive as plain
+OpenAI: the official SDKs, coding agents, chat UIs, editor
 completion. Its requests are grown by whatever nurse humd can reach, and
 its embeddings distilled by whatever attendant distils by the model they
 name: on this humd, or on a peer whose bee's hive is installed here, when
@@ -22,14 +22,14 @@ for every other forager too.
 | bee | role | does |
 |---|---|---|
 | `key-<name>`, one per key | forager | asks humd for each request its key's callers make; `key-default` for `apiKey` |
-| `anonymous` | forager | the same, when no key exists |
+| `anonymous` | forager | the same, while the key list is empty |
 | `main` | nurse | grows the upstream's models |
 | `scent` | attendant | distils the upstream's embedding models |
 
 `main` and `scent` enter themselves when the process starts and follow
 the upstream's model list, read at start and every five minutes (every
 15 seconds until it first answers). A model is `scent`'s when the
-config's `scents` lists it, or, with no such list, when its id says
+config's `scents` lists it, or, failing such a list, when its id says
 `embed`; every other is `main`'s. A request upstream is tried again on a
 network failure, a 429 or a 5xx, up to three times. If `main` or `scent`
 is refused, or its link ends, the process ends, for orchd to start it
@@ -40,7 +40,7 @@ again.
 | bee | statefulness | richness | wire |
 |---|---|---|---|
 | `key-<name>`, `anonymous` | `stateful` | `rich` | `openai/api` |
-| `main` | `stateless_per_call` | none | `openai/chat-completions` |
+| `main` | `stateless_per_call` | left open | `openai/chat-completions` |
 | `scent` | `stateless` | `lean` | `openai/embeddings` |
 
 A forager keeps what its callers' conversations need between requests:
@@ -57,35 +57,36 @@ listens (`bind`), for the ensemble's manifest of it.
 
 | route | |
 |---|---|
-| `POST /v1/chat/completions` | streamed or not, with tools, images, audio and files; thinking comes as `reasoning_content` |
+| `POST /v1/chat/completions` | streamed or whole, with tools, images, audio and files; thinking comes as `reasoning_content` |
 | `POST /v1/responses`, `GET` and `DELETE /v1/responses/{id}` | the Responses API, `previous_response_id` and `conversation` included |
 | `POST /v1/completions` | text grown on from as it stands, `suffix` for filling in the middle, several prompts at once |
 | `POST /v1/embeddings` | floats or base64, `dimensions` passed on |
 | `GET /v1/models`, `/v1/models/{id}` | what the caller's bee can reach, each `owned_by` the hive that serves it; a model that grows words lists, as `tools`, the tools attendants serve |
 | `GET /v1/usage` | what the calling key has taken: `{ "key", "usage": { "requests", "promptTokens", "completionTokens", "totalTokens" } }` |
-| `GET /` | `hum-openai-server`, with no key, for a health check |
+| `GET /` | `hum-openai-server`, key-free, for a health check |
 
-Every route answers without its `/v1` too. A request for words may leave
+Every route answers bare of its `/v1` too. A request for words may leave
 `model` out, and any nurse with room grows it.
 
 **Conversations.** OpenAI's APIs send the whole conversation every time;
 hum keeps it in a sigil. A request's earlier turns travel as the
 prompt's `graft`, so any nurse can grow it, and its last turn as the
 prompt. A conversation that ends with tool answers or with the
-assistant's own words asks for a bloom that grows on: the prompt has no
-words, and the whole conversation is its graft. A conversation stays on
+assistant's own words asks for a bloom that grows on: the prompt is
+wordless, and the whole conversation is its graft. A conversation stays on
 one sigil while it grows, so a nurse that keeps sessions picks up where
 it was. A client may name its line with an `X-Hum-Sid` header, kept
 apart from every other caller's. Otherwise the sigil is found by the
 newest tool call or answer id the conversation holds that this caller
-was given, or, with no tools, by the words of its last two turns. The
-whole history is not compared: clients compact it all the time, dropping
-old tool pairs, trimming, sending a turn back as one message or without
-the words said between its calls, while a call's id comes back as it was
+was given, or, in a conversation free of tools, by the words of its
+last two turns. The newest alone is compared, since clients compact the
+history all the time, dropping old tool pairs, trimming, sending a turn
+back as one message or stripped of the words said between its calls,
+while a call's id comes back as it was
 given. A caller that edits an older turn keeps its sigil, but a sigil
 goes on only from where it last left off, so a copy of the conversation
 taken before then gets one of its own; a conversation already growing
-gets one of its own, and callers on different keys never share one. A
+gets one of its own, and each key's sigils are its own. A
 conversation that ends in tool answers is also found by the turns before
 them, so an answer that came after its call was let go, or a call and
 answer a caller made up to hand the model news, grows on in the session
@@ -106,34 +107,35 @@ back as `tool_calls`, or `function_call` items, several at once when the
 model makes several, and the caller's answers, on the same key, carry the
 bloom on. The server holds each call for ten minutes, less than the nest
 waits for it, and keeps the key's link open while it holds one. A call
-it lets go unanswered, as the ten minutes pass or as the key's link
+it lets go still open, as the ten minutes pass or as the key's link
 ends, cancels the bloom that
-reached for it, unless a prompt has since opened another bloom on the
+reached for it, save where a prompt has since opened another bloom on the
 same sigil; a link that ends on its own leaves the cancel to the key's
 next one. An answer that comes after the server has let its call go,
 past those ten minutes or across a restart, opens a bloom that grows
-on from the whole conversation, which a nurse that cannot grow on from a
-graft refuses with a 400.
+on from the whole conversation, which a nurse that grows from new
+words alone refuses with a 400.
 
 A tool an attendant serves runs there, and an attendant on this humd
 takes a name even from the caller's own tool, so `GET /v1/models` lists
 these under each model's `tools` for a client to keep its own names
 apart. A response shows such a call as an `mcp_call` item, output and
-all. Chat completions has no place for it, so it rides on the assistant
+all. Chat completions lacks a place for it, so it rides on the assistant
 message as `mcp_calls`, each shaped as that item, streamed as a delta
 like `tool_calls`; a caller that sends the message back sends them too,
-and they are read as what grew. The hive's prompts name no `cwd` and its foragers do not build, so
-its blooms build nowhere: a reach for `bash` comes back unserved, unless
-the caller offered a tool named `bash`, which reaches the caller like any
-other.
+and they are read as what grew. The hive's prompts leave `cwd` out and
+its foragers leave `builds` out, so its blooms stay off every builder: a
+reach for `bash` comes back unserved, save a caller's own tool named
+`bash`, which reaches the caller like any other.
 
-**Responses.** A response is kept for the key that made it, unless
-`store` is false: `GET` reads it back, `DELETE` forgets it, and
+**Responses.** A response is kept for the key that made it,
+`store: false` aside: `GET` reads it back, `DELETE` forgets it, and
 `previous_response_id` grows on from it, on its sigil. `conversation`
 names a thread by any id the caller picks, and each response in it
-follows the thread's latest; there is no `/v1/conversations` here.
-Responses are kept in memory, the latest 2048, so none outlives a
-restart. A thread is kept only while its latest response is: once that
+follows the thread's latest; the thread is that id alone, and
+`/v1/conversations` stays OpenAI's.
+Responses are kept in memory, the latest 2048, so a restart clears
+them. A thread is kept only while its latest response is: once that
 response is deleted or among those forgotten, the thread's next response
 starts it over. `background` is refused, and so is an input item that
 holds its words elsewhere, an `item_reference` or a `compaction`, since
@@ -145,15 +147,15 @@ for its clients, though Open Responses would want it named with a
 prefix of hum's.
 
 **Completions.** Each prompt is a bloom of its own, carried as a graft of
-plain text with no words of its own, so the nurse grows on from where the
+plain text, its own words empty, so the nurse grows on from where the
 text stops, and `suffix` is the text it grows to meet. Only a nurse that
 grows on from a graft serves it, and any other answers 400; `main` does,
-through the upstream's `/completions`. `max_tokens` is 16 unless said,
+through the upstream's `/completions`. `max_tokens` is 16 by default,
 and `echo` puts the prompt before what grew.
 
 **Failures.** Each comes in OpenAI's error shape. A missing or wrong key
-is a 401, a key past its rate a 429, a body over 64 MiB a 413, an unknown
-model a 404, a request this server or the nurse cannot grow a 400, a
+is a 401, a key past its rate a 429, a body over 64 MiB a 413, a model beyond
+reach a 404, a request this server or the nurse refuses to grow a 400, a
 nurse or upstream failure a 502, humd away or refusing the caller's bee a
 503, and a request past its time a 504. A stream holds its status until
 it first sends something, a word or the SSE comment that keeps a quiet
@@ -170,8 +172,8 @@ caller that hangs up cancels its bloom.
 | `OPENAI_SERVER_PORT` | `port` | `14620` | |
 | `OPENAI_SERVER_API_KEY` | `apiKey` | | one more key, named `default` |
 | `OPENAI_SERVER_TIMEOUT_MS` | `timeoutMs` | 15 minutes | how long one request may take |
-| | `cors` | none | origins a browser may call from, or `"*"` |
-| | `rate` | none | `{ "capacity": 60, "refillPerSec": 1 }`: a bucket for each key |
+| | `cors` | off | origins a browser may call from, or `"*"` |
+| | `rate` | off | `{ "capacity": 60, "refillPerSec": 1 }`: a bucket for each key |
 | | `scents` | ids that say `embed` | the upstream models `scent` distils by |
 | `OPENAI_API_BASE` | | `https://api.openai.com/v1` | the API `main` and `scent` call |
 | `OPENAI_API_KEY` | | | its key |
@@ -189,12 +191,12 @@ OPENAI_API_KEY=sk-... hum hive openai-server install                     # build
 OPENAI_API_BASE=http://127.0.0.1:8000/v1 hum hive openai-server install  # any OpenAI-compatible API
 ```
 
-`install` builds the hive with pnpm (npm without it) and runs
+`install` builds the hive with pnpm (or npm, where pnpm is missing) and runs
 `node dist/index.js` under orchd, started again whenever it ends. Of the
 environment, it passes on only `OPENAI_API_BASE` and `OPENAI_API_KEY`, as
 they are when it runs, so install again to change them, and set the rest
-in the config file. With no upstream answering `/models` (api.openai.com
-without a key, say), `main` and `scent` serve nothing, and the surface
+in the config file. While the upstream's `/models` stays silent (api.openai.com
+sent a bare request, say), `main` and `scent` stand idle, and the surface
 still serves every nurse and attendant humd reaches.
 
 `node dist/index.js` runs the server in the foreground, on a humd where
@@ -209,19 +211,20 @@ node dist/index.js key remove alice
 ```
 
 Run them from the hive's directory. A name is letters, digits, `-`, `_`
-and `.` (not first), at most 64 of them, and neither `anonymous` nor
-`default`, which is `apiKey`'s, so the two never meet. A token
-(`sk-hum-...`) is kept only as its sha256, in `secrets/keys.json` under
-the hive's state, and the server reads the file again when it changes, so
-a key counts as soon as it is added and stops as soon as it is removed. A
-caller bears its token as `Authorization: Bearer <token>`, or as an
-`api-key` header. With no key at all, anyone who reaches the port may
-call, as the one bee `anonymous`.
+and, past its first character, `.`, at most 64 of them; `anonymous` and
+`default` are reserved, `default` being `apiKey`'s, so the two stay
+apart. A token (`sk-hum-...`) is kept only as its sha256, in
+`secrets/keys.json` under the hive's state, and the server reads the
+file again when it changes, so a key counts as soon as it is added and
+stops as soon as it is removed. A caller bears its token as
+`Authorization: Bearer <token>`, or as an `api-key` header. While the
+key list is empty, anyone who reaches the port may call, as the one bee
+`anonymous`.
 
 Each key is one forager bee, so humd hears every caller apart. A key's
 bee is entered and nestles on the key's first request. Its link closes
-once ten minutes pass with no request on the key while it grows no bloom
-and holds no tool call, and opens again on the next request. Removing the
+once the key has sat idle for ten minutes, its blooms closed and its
+tool calls answered, and opens again on the next request. Removing the
 key is what shuts its caller out: `hum bee <id> exit` has humd refuse
 only the bee's next hello, and the link enters the bee again each time it
 opens.
@@ -252,13 +255,14 @@ bun test
 The end-to-end tests run the official OpenAI SDK against this server
 under Node, a humd of their own built from this checkout, a scripted
 upstream, and an attendant serving one tool; `test/holds.test.ts` adds a
-nurse that grows nothing and hears every cancel. Every request they send
+nurse that stays silent and hears every cancel. Every request they send
 and every answer and stream event they get back is checked against
 OpenAI's OpenAPI spec and the Open Responses spec, kept in `spec/` at a
 pinned commit (`bun spec/fetch.ts` takes them again), and they send the
 HTTP cases of the Open Responses compliance suite as it writes them. Its
-WebSocket cases and `/responses/compact` are not served here. `test/claude.live.test.ts`
-runs only with `HUM_LIVE_CLAUDE=1`: real claude behind this server,
-through the claude-cli nurse (build it first with `cargo build` in
-`hives/claude-cli`), signed in and spending as the person's own Claude
-Code. `HUM_LIVE_MODEL` picks the model, `claude-haiku-4-5` by default.
+WebSocket cases and `/responses/compact` are beyond this server.
+`test/claude.live.test.ts` runs only with `HUM_LIVE_CLAUDE=1`: real
+claude behind this server, through the claude-cli nurse (build it first
+with `cargo build` in `hives/claude-cli`), signed in and spending as the
+person's own Claude Code. `HUM_LIVE_MODEL` picks the model,
+`claude-haiku-4-5` by default.

@@ -11,9 +11,9 @@ A **humd** is the single process every other piece of hum talks to: bees
 hello in over the thrum socket, peer humds dial in over the ensemble
 transports, and the OS hands it a state directory and a runtime
 directory. It is a coordination node: everything mesh-shaped (admission,
-routing, gossip) happens here, and nothing LLM-shaped does. Cells live in
-the nests of the hives that host them, and a nurse's claimed headroom
-is how humd knows where a prompt can go.
+routing, gossip) happens here, and everything LLM-shaped happens in a
+hive. Cells live in the nests of the hives that host them, and a nurse's
+claimed headroom is how humd knows where a prompt can go.
 
 The crate ships two entry points off the same code:
 
@@ -22,8 +22,8 @@ The crate ships two entry points off the same code:
   [`sim`](../sim) calls when it spins up many humds in one process to
   exercise the ensemble.
 
-The same `run` function backs both. Tests and simulators never
-duplicate the wiring; they hand in a [`DaemonConfig`] with the bits
+The same `run` function backs both. Tests and simulators reuse
+the wiring: they hand in a [`DaemonConfig`] with the bits
 they want to swap (`thrum_override`, `ensemble`, `hives`, `bees`,
 `waneman`, etc.).
 
@@ -36,7 +36,7 @@ they want to swap (`thrum_override`, `ensemble`, `hives`, `bees`,
    [`hum-paths`](../hum-paths)).
 2. **config validate**. `config::validate_or_exit()` rejects an invalid
    `hum.json` against `hum.schema.json` before any state is built. A
-   broken config is a fatal start error, never silently coerced.
+   broken config is a fatal start error, reported as it is.
 3. **identity load**. `identity::load_or_mint_key()` reads
    `$XDG_STATE_HOME/hum/humd.key` (32 raw bytes, mode `0o600`) or mints
    and persists a fresh Ed25519 keypair on first boot.
@@ -78,10 +78,10 @@ A humd's `Hid` is `sha256(pubkey)`. The signing key persists at
 `$XDG_STATE_HOME/hum/humd.key`. The same `HumdKey` is pinned to iroh's
 `SecretKey` at transport bind time, so the QUIC-routed NodeId and the
 mesh-level `Hid` derive from the same pubkey. Signed hellos verify
-against a single identity, not two correlated ones.
+against that single identity.
 
-`humd::read_key()` is the read-only loader for inspect tools; it
-returns `Ok(None)` when no key file exists yet, instead of minting.
+`humd::read_key()` is the read-only loader for inspect tools; before
+a key file exists it returns `Ok(None)` and leaves minting to boot.
 
 ## Transports
 

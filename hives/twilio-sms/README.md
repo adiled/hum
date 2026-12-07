@@ -19,8 +19,8 @@ peer.
 
 Every text from one number shares a sid, the first 8 bytes of
 sha256(`twilio-sms:<From>`) in hex, so a nurse that keeps a cell per
-sigil grows each text on from the last. The bee sends no graft, so a
-nurse that keeps no cell sees each text alone. A bloom is keyed by its
+sigil grows each text on from the last. The bee sends each text alone,
+graft-free, so a cell-less nurse sees it alone. A bloom is keyed by its
 sid, so the texts of one number bloom one at a time: a text that arrives
 while the last is still growing waits its turn, and each gets its own
 reply. Texts from different numbers bloom at once.
@@ -66,17 +66,17 @@ signed, and every other one `403`. Twilio signs each webhook in its
 ([Twilio docs](https://www.twilio.com/docs/usage/webhooks/webhooks-security)):
 HMAC-SHA1, keyed by the auth token, over the URL it posted to followed
 by each POST param's name and value, sorted by name, in base64. The bee
-computes the same and compares, taking the URL with its scheme's default
-port and without it, as Twilio's own validators do.
+computes the same and compares, taking the URL both with its scheme's
+default port and bare of it, as Twilio's own validators do.
 
 The URL is `HUM_TWILIO_URL` when it is set, exactly as Twilio's console
 has it. Otherwise it is the request's own, `<scheme>://<Host><path>`,
 whose scheme is the one `X-Forwarded-Proto` names when a proxy in front
-sets it, and `http` when none does. A proxy or tunnel that keeps the
-host and path but ends TLS needs no setting if it sets
+sets it, and `http` otherwise. A proxy or tunnel that keeps the
+host and path but ends TLS works as it is when it sets
 `X-Forwarded-Proto`; one that changes either needs `HUM_TWILIO_URL`.
 
-Without `TWILIO_AUTH_TOKEN` the bee checks nothing, says so when it
+With `TWILIO_AUTH_TOKEN` empty the bee answers every request, says so when it
 starts, and listens on every interface by default, so anyone who can
 reach the port can prompt humd.
 
@@ -86,24 +86,24 @@ reach the port can prompt humd.
 |---|---|---|
 | `HUM_TWILIO_PORT` | `14623` | HTTP listen port |
 | `HUM_TWILIO_HOST` | `0.0.0.0` | HTTP listen host |
-| `HUM_TWILIO_MODEL` | none | the `modelId` on every prompt; with none, a prompt names no model |
+| `HUM_TWILIO_MODEL` | empty | the `modelId` on every prompt; left empty, a prompt leaves its model open |
 | `HUM_TWILIO_SYSTEM` | `You are a concise assistant. Keep replies under 1000 characters since they're sent as SMS.` | the `systemPrompt` on every prompt |
 | `HUM_TWILIO_REPLY_LIMIT` | `1500` | the most bytes a reply keeps; a longer one is cut on a character boundary and ends in `...`, and a limit of 3 or less only cuts (Twilio takes a body of up to 1600 characters) |
-| `TWILIO_AUTH_TOKEN` | none | your Twilio auth token; with it, a request Twilio did not sign is refused |
+| `TWILIO_AUTH_TOKEN` | empty | your Twilio auth token; with it, only a request Twilio signed is answered |
 | `HUM_TWILIO_URL` | the request's own URL | the URL Twilio posts to, which its signature covers |
 | `HUM_CLI` | `hum` on `PATH`, else `~/.local/bin/hum` | the hum CLI the bee links through |
 | `HUM_THRUM_SOCK` | `$XDG_STATE_HOME/hum/thrum.sock` | humd's socket, for `hum bee link` |
 
-A prompt with no `modelId` goes to any nurse with room, which grows it
+A prompt that leaves `modelId` out goes to any nurse with room, which grows it
 with a model of its own. One that names a model goes only to a nurse
 that claims that id exactly: the bundled Claude nurses claim
-`claude-haiku-4-5`, and a model no nurse claims is refused with
+`claude-haiku-4-5`, and a model beyond every nurse's claim is refused with
 `no-nurse`, so the text is answered `(no reply)`.
 
 Every setting but `HUM_THRUM_SOCK` is an `ARG` of the hive's Orchfile:
 set it in the environment of `hum hive twilio-sms install`, which hands
 it to the bee's service, and an empty one keeps its default.
-`HUM_THRUM_SOCK` is not among them, since hum's client reads an empty one
+`HUM_THRUM_SOCK` stays out of them, since hum's client reads an empty one
 as a path; an installed bee finds humd's socket the way every bee does.
 
 ## Run
@@ -123,7 +123,7 @@ HUM_TWILIO_PORT=8080 go run .
 The bee enters itself (`--as main`) when it starts, and the webhook
 listens once humd has admitted it.
 
-Smoke test without Twilio, on a bee with no `TWILIO_AUTH_TOKEN`:
+Smoke test by hand, on a bee whose `TWILIO_AUTH_TOKEN` is empty:
 
 ```bash
 curl -X POST http://localhost:14623/sms \
@@ -146,30 +146,30 @@ request is answered `403`.
 | the bloom's `chi:"unfurl"` text petals | gathered, trimmed, into the TwiML `<Message>` |
 | the bloom's `chi:"wilt"` or `chi:"error"` | the webhook's answer |
 
-A webhook without `From` or `Body` is answered `400`. Every other signed
-one, or every one when no token is set, is answered with TwiML within 14
+A webhook missing `From` or `Body` is answered `400`. Every other signed
+one, or every one when the token is empty, is answered with TwiML within 14
 seconds, whatever happened:
 
 | the texter gets | when |
 |---|---|
 | the bloom's text | it wilted |
-| `(no reply)` | it grew no text, as when no nurse grows the model |
+| `(no reply)` | its text is empty, as when the model is beyond every nurse |
 | `(internal error)` | humd is away, or goes away while the bloom grows |
-| `(that took too long to answer, so it was stopped; try again)` | it has not wilted at 14 seconds, and the bee cancels it |
-| `(still answering your last text; send this one again in a moment)` | the number's last text still holds the line at 14 seconds, so this one never prompted |
+| `(that took too long to answer, so it was stopped; try again)` | it is still growing at 14 seconds, and the bee cancels it |
+| `(still answering your last text; send this one again in a moment)` | the number's last text still holds the line at 14 seconds, so this one is dropped ahead of its prompt |
 
 A cancelled bloom holds its number's line until it closes, or for 5
 seconds at most. A bloom that breaks off with `nurse-gone`, because the
 peer growing it left the ensemble, is prompted again while there is time.
 
-## What it doesn't do
+## Where it stops
 
-- **No async / long-reply path.** Twilio waits about 15 seconds for a
+- **Replies inside 15 seconds.** Twilio waits about 15 seconds for a
   webhook, so a bloom that needs longer is cancelled at 14. Replying
   later would take Twilio's REST API.
-- **No MMS / images.** Inbound media URLs are ignored.
-- **No outbound-initiated chat.** The bee only answers; nothing sends a
-  text to a number that has not written.
+- **Text only.** Inbound media URLs are passed over.
+- **Answers only.** The bee answers; a text goes only to a number
+  that has written.
 
 ## See also
 

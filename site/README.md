@@ -12,8 +12,8 @@ Astro + Starlight, spacecraft-themed CSS.
 `scripts/sync-docs.mjs` walks the repo and takes every markdown file
 outside `docs/`, `vendor/` and build output, except `AGENTS.md` and
 `CLAUDE.md`. It normalizes their links, prepends a Starlight frontmatter
-block where a file has none, and writes them into `src/content/docs/`. The Astro build then renders them with the
-spacecraft theme.
+block to any file missing one, and writes them into `src/content/docs/`.
+The Astro build then renders them with the spacecraft theme.
 
 The sync runs automatically on every `npm run dev` and `npm run build`,
 so editing any of the source `README.md` files in the repo is enough —

@@ -8,12 +8,12 @@ description: "the thrum, hum's vibration protocol: what a tone is, the range of 
 > _the thrum, hum's vibration protocol. A tone is the same in every medium: `hum.thrum` says what it is, and this document says what everyone does with it._
 
 A tone is one vibration: a chi from the range, the body that chi
-declares, and the envelope every tone carries. Nobody calls anybody. A
-bee sounds a tone, and humd carries it to whoever is tuned to hear it;
+declares, and the envelope every tone carries. Sounding is all there
+is: a bee sounds a tone, and humd carries it to whoever is tuned to hear it;
 an answer is an echo of the same `rid`. The tone is the same whether it
 travels a Unix socket, the link's pipes, a TCP or QUIC stream between
-humds, or a channel inside one. Those are [media](#media), and none of
-them is the thrum.
+humds, or a channel inside one. Those are [media](#media), and the thrum is
+above them all.
 
 Two documents define it. [`hum.thrum`](./hum.thrum) is what a tone *is*:
 the envelope, the range of chis with their bodies, who sounds and hears
@@ -27,8 +27,8 @@ that it wins.
 hum speaks the thrum through one client, `hum-thrum`, in Rust: a Rust
 bee holds it in-process, and a bee in TS, Python, Go or C reaches it
 through `hum bee link` with the client codegen emits for its language
-from `hum.thrum` (`thrum-clients/`). A language hum does not generate a
-client for can speak [the link](#the-link) or [the wire
+from `hum.thrum` (`thrum-clients/`). A language beyond the generated
+clients can speak [the link](#the-link) or [the wire
 itself](#speaking-the-wire-yourself).
 
 ## The tone
@@ -38,8 +38,8 @@ side. Keys are case-sensitive, camelCase by convention (`protoVersion`,
 `sentAt`); the bodies humds sound to each other are snake_case
 (`humd_id`, `msg_id`), as `hum.thrum` writes them. The `chi` and every
 chi value are kebab-case (`"tendril-reach"`, `"drone-retrofit"`). A type
-with a trailing `?` is optional, and an absent optional field is absent
-from the wire, not null.
+with a trailing `?` is optional, and an optional field left out is left off
+the wire altogether.
 
 ### Envelope
 
@@ -67,10 +67,10 @@ Beyond the envelope, each chi declares its own body: a `prompt` carries
 tone may carry beyond that is the [declared keys](#declared-keys) law.
 
 humd writes `bid` on every tone it carries from a bee: the hid the bee's
-hello was admitted under. A bee cannot say it of itself, since humd
-replaces what it wrote there, and a tone from a connection with no
-admitted bee carries none. It rides unchanged across humds, where `from`
-and `to` name the humds at each end.
+hello was admitted under. It is humd's word alone: humd replaces
+whatever a bee wrote there, and a tone from a connection still short of
+an admitted bee goes bare of it. It rides as written across humds, where
+`from` and `to` name the humds at each end.
 
 ### Sigil
 
@@ -96,7 +96,7 @@ Correlation id, ordered by when it was minted. Format-agnostic on
 receive: only the originator's correlation logic cares about the exact
 format.
 
-`rid` is correlation, not identity. Three things follow, and all three
+`rid` is correlation, and correlation alone. Three things follow, and all three
 are load-bearing:
 
 - A request and its correlated response share one `rid`. `chi:"echo"`
@@ -105,8 +105,8 @@ are load-bearing:
 - `rid` is explicitly format-agnostic and per-originator, so two humds
   can mint the same value. Some bees mint per-session values
   (`p-<sid>`, `prompt-<sid>`) that recur across restarts.
-- A sender that means to publish the same content twice is not
-  transmitting a duplicate. Repeats are ordinary for the tones gossip
+- A sender that means to publish the same content twice is sending
+  two tones, each meant. Repeats are ordinary for the tones gossip
   carries — a heartbeat, a standing overload alert, a retry.
 
 What is heard once is said by `mid`, and when a tone fades by `dusk`:
@@ -175,8 +175,8 @@ sounds and hears is the range, read by role:
 
 Every bee sends `chi:"hello"` first and hears `chi:"breath"` accept it.
 It is the same bee throughout: a **nestler** before its hello is
-accepted, a **nestled** after, and the role doesn't flip when the state
-changes. **Nobody is two roles on the same connection.** A hive that
+accepted, a **nestled** after, and the role holds as the state
+changes. **One connection, one role.** A hive that
 wants a bee for each job enters one for each.
 
 The wire is **opaque to the cell's implementation.** A cell might
@@ -188,7 +188,7 @@ exposed to the wire only via `hive: "<kind>"` on hello.
 
 ### Chis
 
-Each chi, as `hum.thrum` declares it. `sid` is not among a body's
+Each chi, as `hum.thrum` declares it. `sid` sits apart from a body's
 fields: it is an [envelope](#envelope) field, and a tone carries it
 alongside any of these.
 
@@ -591,7 +591,7 @@ one event of a backfill
 
 ### Shapes
 
-Shapes nested in bodies, not chis of their own.
+Shapes nested in bodies, carried by chis.
 
 <!-- thrum: shapes -->
 
@@ -765,13 +765,13 @@ a bee only through its hive, and knows it only by its key. The ensemble
 layer (peer humds, gossip) and the on-chain layer (`HumdRegistry`) are
 additive opt-ins on top.
 
-Until a breath admits it, a connection is heard for nothing but its
-`hello`: any other tone is answered with an `echo` whose `ok` is false
+Until a breath admits it, a connection is heard for its `hello`
+alone: any other tone is answered with an `echo` whose `ok` is false
 under its rid, and an `echo` or a `log` is dropped. One key is one bee:
 when a second connection signed by the same key is admitted, humd closes
 the first, and frees what it held as a closing connection does.
 
-The handshake doesn't distinguish where the bytes came from. A hello
+The handshake is the same wherever the bytes came from. A hello
 arriving on humd's local Unix socket and a hello bridged through the
 ensemble from a peer humd hit the same code path. Local-dev runs,
 local-prod-with-systemd setups, and distributed mesh deployments all
@@ -808,13 +808,13 @@ share this single protocol.
 - `role` is the one job the bee does, set when its hive entered it:
   `forager`, `nurse`, `builder` or `attendant` ([Roles](#roles)).
 - `builds: true` on a forager's hello says its blooms build where it is:
-  a prompt of its with no `cwd` builds in the home directory of its humd's
-  host ([Where a bloom builds](#where-a-bloom-builds)).
+  a prompt of its that leaves `cwd` out builds in the home directory of
+  its humd's host ([Where a bloom builds](#where-a-bloom-builds)).
 - `chis` (note: plural) is the list of chi values this bee speaks
   and expects to receive. **Distinct from `chi`** at the top level —
   `chi` is the discriminator (this tone IS a hello); `chis` is the
   vocabulary (these are the tones this bee knows). One word per
-  concept; never reuse `chi` for a list.
+  concept: `chi` is always the one, `chis` the list.
 - All other fields — optional but **strongly recommended**: humd uses
   them to build a `BeeManifest` and gossip it to the rest of the
   ensemble on the `hum/hives/announce` topic.
@@ -825,17 +825,19 @@ share this single protocol.
   admission. A forager's breath says what it can reach, and humd breathes
   again whenever that changes ([What a forager can
   reach](#what-a-forager-can-reach)).
-- A hello with **no** `protoVersion` is **refused**: the bee is not
-  registered, not announced to the ensemble, and the connection is closed.
-- A hello naming **no** hive, or a hive **not installed** on this humd,
-  is refused the same way. So is one that is **unsigned**, whose
-  signature fails or is stale, whose key was never entered under that
-  hive or has exited, or whose `role` is not the one its key entered for.
+- A hello **missing** `protoVersion` is **refused**: the bee stays
+  outside the registry and the ensemble's announcements, and the
+  connection is closed.
+- A hello **missing** its hive, or naming a hive **absent** from this
+  humd, is refused the same way. So is one that comes **bare of a
+  signature**, whose signature fails or is stale, whose key is foreign
+  to that hive or has exited, or whose `role` differs from the one its
+  key entered for.
 - A `protoVersion` whose **major** differs from humd's is **refused** the
   same way.
 - A `protoVersion` that differs only in minor or patch is admitted, with
   the `proto-drift` advisory.
-- An unparseable `protoVersion` is refused.
+- A `protoVersion` that fails to parse is refused.
 - A change to the hello is a fresh signed hello on the same connection:
   at once while nestled, and the moment the bee is admitted when the
   change came while the verdict was pending.
@@ -870,12 +872,13 @@ grows comes back as `unfurl` tones, each growing one petal named by
 its [kind](#petal-kind) until the petal is `closed`, and the nectar the
 bloom took rides on its `wilt`. A `cancel` closes it early, as a wilt
 whose reason is `cancel`; an `error` is the bloom breaking off. A prompt
-with no `modelId` goes to any nurse with room, which grows it with a
-model of its own, and one no nurse grows is refused with
-`code: "no-nurse"`.
+that leaves `modelId` out goes to any nurse with room, which grows it
+with a model of its own, and one whose model is beyond every nurse is
+refused with `code: "no-nurse"`.
 
 A bloom's tones go to the connections that prompted or attached under its
-sid, and to no one else; a sid no connection holds reaches no one. A
+sid, and to those alone; the tones of a sid every connection has let
+go are dropped. A
 `cleanup` frees what humd keeps for the sid, and so does the close of the
 last connection that held it, so a forager that takes a sid up again on a
 new connection `attach`es it first, and names its `cwd` again. When the
@@ -887,18 +890,18 @@ off with `code: "nurse-gone"`, and its forager may prompt it again.
 A prompt's `graft` is the blooms of its sigil before it, oldest first, as
 its forager has them: each the `content` its prompt carried and the
 petals that `grew`, its tendrils and their grasps among them. It is for a
-cell they did not grow in: a stateless nurse, a fresh cell, another
+cell new to them: a stateless nurse, a fresh cell, another
 nurse than last time, a history its forager has edited. A nurse in whose
 cell every bloom the graft holds grew grows on from its own; any other
 grows from the graft, as if they had grown in its cell.
 
-A prompt with no `content` opens no new turn: its bloom grows on from
-the graft's last bloom, from where that stopped. A last bloom whose
-grasps came back is answered, one whose words stopped mid-way is
-continued, and a graft of one bloom with nothing in its `content` is
-plain text to grow on from. With a `scion`, the bloom grows what goes
-between them. A nurse that cannot grow on that way refuses with
-`chi:"error"`, and one with nothing to grow on from does the same.
+A prompt whose `content` is empty stays in the last turn: its bloom
+grows on from the graft's last bloom, from where that stopped. A last
+bloom whose grasps came back is answered, one whose words stopped
+mid-way is continued, and a graft of one bloom whose `content` is empty
+is plain text to grow on from. With a `scion`, the bloom grows what goes
+between them. A nurse that grows from new words alone refuses with
+`chi:"error"`, and so does one handed an empty graft.
 
 ### The tendril
 
@@ -927,7 +930,7 @@ tools' descriptions reach every model here, so trusting remote
 attendants is a choice, off by default: `humd.trustRemoteAttendants` in
 hum.json, or `HUM_TRUST_REMOTE_ATTENDANTS`. A reach that came from a peer
 arrives at the attendant with that peer's `from`, so an attendant can
-answer its own humd's blooms and not a peer's.
+tell its own humd's blooms from a peer's and answer those alone.
 
 ```
 forager → humd:   chi:"prompt" { tools: [{ name, description, inputSchema }, ...] }
@@ -938,10 +941,10 @@ server → humd:    chi:"tendril-result" { sid, callId, output, isError }
 humd → nurse:     chi:"tendril-result" { sid, callId, output, isError }
 ```
 
-A reach no bee can serve is answered by humd itself, with a
+A reach beyond every bee is answered by humd itself, with a
 `tendril-result` whose `isError` is true and whose `output` says why, so
-the cell does not wait for an answer that cannot come. A bee that cannot
-or will not grasp a reach answers it the same way. An `error` sent under
+the cell hears at once. A bee that declines a reach, or fails to grasp
+it, answers it the same way. An `error` sent under
 a reach's `callId` reaches the cell as that failed grasp too, its
 `message` as the `output`, its `code` and `subtype` as the `result`, and
 its `ext` whole.
@@ -949,14 +952,14 @@ its `ext` whole.
 The bee answering a reach may send what it grasps on its way, as
 `chi:"tendril-meta"` under the reach's `callId`, each carrying the
 `output` new since the last. humd carries it to the bee that reached, as
-it carries the result. A bee that sends none answers once, as before.
+it carries the result. A bee that skips them answers once, as before.
 
 A bee that reached stops one tendril with `chi:"cancel"` carrying its
-`callId`; a cancel with none stops the open bloom. humd carries it to the
+`callId`; a bare cancel stops the open bloom. humd carries it to the
 bee answering the reach when that bee's hello names `cancel` among its
 `chis`, and that bee closes the tendril with its `tendril-result`,
-`isError` true, saying it was stopped, with what it had grasped. When it
-does not, humd closes the tendril itself the same way, and drops the
+`isError` true, saying it was stopped, with what it had grasped. For any other
+bee, humd closes the tendril itself the same way, and drops the
 answer that comes after.
 
 ```
@@ -977,17 +980,17 @@ optional `timeout` in ms (120000 by default, 600000 at most). The builder
 runs it in the sigil's shell, which starts where the bloom builds and
 keeps its directory and environment from one reach to the next, until
 the sigil's `cleanup`. The result's `output` is stdout and stderr
-together, its last line naming the exit code when it is not 0;
+together, its last line naming the exit code when it is above 0;
 `metadata.exitCode` is the exit code, and `isError` is true when it is
-not 0.
+above 0.
 
 #### `scent`
 
 The thrum's other tendril (`thrum_core::SCENT`). A scent is where a text
 sits among others: a vector of numbers near the scents of texts that mean
-alike, as a bee knows one flower from another by its smell. Nothing
-blooms, and nothing grows: the same texts always give the same scents, so
-it is not nursing but a tool, served by an attendant for the models its
+alike, as a bee knows one flower from another by its smell. It is
+distilled, where words are grown: the same texts always give the same
+scents, so it is a tool, served by an attendant for the models its
 hello's `models` name.
 
 A reach carries the `model` to distil by, the texts as `input`, and
@@ -995,9 +998,9 @@ optionally the `dimensions` the scents should have. humd routes it by its
 `model`: to an attendant here that names it, then to one on a trusted
 peer, and answers it unserved otherwise. Its `result` is
 `{ scents, nectar }`, one scent per text in order. A forager reaches it
-with no bloom between; no bloom is handed it, since a cell makes words
-and has no use for one, and no attendant may offer a tool of its own
-named `scent` or `bash`.
+directly, bloom-free; it stays off a bloom's tools, since a cell makes
+words and scents are a forager's to use, and the names `scent` and
+`bash` are the thrum's alone, closed to an attendant's own tools.
 
 ```
 forager → humd:     chi:"tendril-reach" { callId, name: "scent", args: { model, input: [...] } }
@@ -1015,15 +1018,16 @@ a full hid, a short one, or an alias from the forager's humd's
 prompt goes to a peer. A nurse is handed a place on the humd it is
 nestled on as `hum:///<path>`, so it knows the place is its own.
 
-- `hum://<humdid>` with no path starts in the home directory of that
+- A bare `hum://<humdid>` starts in the home directory of that
   host.
-- `hum:///<path>`, with no host, is the bee's own humd: the forager's
+- `hum:///<path>`, its host left empty, is the bee's own humd: the forager's
   when a forager says it, the nurse's when humd hands it on.
-- No `cwd` builds in the home directory of the forager's own humd, but
-  only when the forager's hello says `builds: true`. Otherwise the bloom
-  builds nowhere, and its `bash` reaches are answered as unserved.
-- A `cwd` that is not a `hum://` address is dropped, with the
-  `cwd-not-hum` advisory, and the prompt is taken as having none.
+- A prompt that leaves `cwd` out builds in the home directory of the
+  forager's own humd, and only when the forager's hello says `builds:
+  true`. Otherwise the bloom stays off every builder, and its `bash`
+  reaches are answered as unserved.
+- A `cwd` other than a `hum://` address is dropped, with the
+  `cwd-not-hum` advisory, and the prompt is taken as leaving it out.
 
 ## Laws
 
@@ -1034,27 +1038,28 @@ What every node does with any tone, in any medium.
 A key is **declared** when it is an envelope key or a FIELD of its chi
 in `hum.thrum`; the structs in `thrum-core/src/views.rs` are that file's
 Rust reading (`thrum_core::spec`), held to it by `cargo run -p codegen
--- --check`. Anything else is undeclared: no bee should send it and no
-humd may rely on it. A bee's private data goes under `ext`. humd checks
-every tone it hears and sends. In the field it logs each undeclared key
-once (`thrum.tone.undeclared`); in the simulator the test fails. A new
-key on the wire starts as a FIELD in `hum.thrum`.
+-- --check`. Every other key is undeclared: a bee keeps it off the wire,
+and a humd relies on declared keys alone. A bee's private data goes
+under `ext`. humd checks every tone it hears and sends. In the field it
+logs each undeclared key once (`thrum.tone.undeclared`); in the
+simulator the test fails. A new key on the wire starts as a FIELD in
+`hum.thrum`.
 
-Undeclared is not unknown. Body fields a node does not know MUST be
-preserved on forwarding paths (the gRPC bridge, a gossip relay), so a
+Undeclared and unknown are two things. Body fields new to a node MUST
+be preserved on forwarding paths (the gRPC bridge, a gossip relay), so a
 chi extended after a node was built passes through it whole.
 
 ### Heard once
 
 A message that needs at-most-once delivery carries its own
-originator-assigned id, minted once per publish and never reused:
+originator-assigned id, minted once per publish, for that publish alone:
 
 | chi | id field | who mints it |
 |---|---|---|
 | `gossip-publish` | `msg_id` | originator, once per publish |
 | any, when at-most-once is wanted | `mid` | originator, once per logical message |
 
-Receivers dedup on that field and never mint one themselves. The
+Receivers dedup on that field; minting is the originator's. The
 reference `Ensemble::publish` mints `"{origin6}-{ms:x}-{seq:x}"`: a
 per-process counter makes each publish distinct regardless of clock or
 content, and the origin prefix keeps two humds from colliding.
@@ -1066,34 +1071,33 @@ request's `rid` and its own `mid` — same rid, different mid, both
 delivered. That is what a retry looks like too: same rid, same mid,
 delivered once.
 
-`mid` is optional, and its absence is meaningful rather than a
-shortcoming. A tone with no `mid` makes no at-most-once claim and is
+`mid` is optional, and its absence is meaningful in its own right. A
+tone bare of `mid` waives the at-most-once claim and is
 delivered every time it is sent, so a sender may repeat a body as often
 as it likes. Suppressing those would be the original mistake in another
-guise — dropping a message the sender meant to send. A receiver must
-not substitute `rid` for a missing `mid`.
+guise — dropping a message the sender meant to send. A receiver MUST
+deliver a tone whose `mid` is missing, whatever its `rid`.
 
 Each receiver enforces `mid` and `dusk` at its own edge, once per hop,
-and keeps the two independent:
+and keeps the two apart:
 
-- `dusk` is checked first, so a dead tone never occupies seen-set
-  capacity and cannot displace a live id.
+- `dusk` is checked first, so seen-set capacity goes to live ids
+  alone.
 - The `mid` seen-set is separate from the gossip `msg_id` seen-set. A
   `mid` records that this node already *delivered* a tone; a `msg_id`
   also governs whether it is *re-fanned*. Sharing one set would couple
-  two unrelated decisions and let one evict the other's entries early.
+  two separate decisions and let one evict the other's entries early.
 
-Content-addressing an id (`sha256(topic:rid:from:payload)`) cannot
-work here. It conflates "delivered twice" with "sent twice", and since
+Content-addressing an id (`sha256(topic:rid:from:payload)`) fails
+here. It conflates "delivered twice" with "sent twice", and since
 a sender typically marks its own publish seen before sending, a repeat
 that hashed alike was dropped before it ever left the origin.
 
 `dusk` bounds the window a duplicate can be recognised in at all: a
-tone past its `dusk` is dropped on arrival rather than delivered, so
+tone past its `dusk` is dropped on arrival, so
 the seen-set only has to remember ids for as long as they can still be
-legitimately in flight. A tone with no `dusk` can be re-fanned
-arbitrarily late, so such ids are bounded by the seen-set cap instead
-of by any deadline.
+legitimately in flight. A tone bare of `dusk` can be re-fanned
+arbitrarily late, so such ids are bounded by the seen-set cap alone.
 
 ### Wane
 
@@ -1116,13 +1120,13 @@ Both ends converge in O(1) round-trips after the link heals.
 
 ### Carrying
 
-humd hosts no cells. A **nest** is the cells a hive hosts, the blooms
+Cells live in nests. A **nest** is the cells a hive hosts, the blooms
 waiting for one, and the limits it keeps, turned on with
-hum-nest. The wire never sees a nest as a thing of its own; it sees the
+hum-nest. The wire sees a nest through what it does: the
 chi traffic that flows through it, and the `headroom` a nurse claims on
 its hello and on each `chi:"pulse"` about its cells (`freeSlots`,
 `totalSlots`). humd sends a prompt to a nurse with room, local first,
-then on a peer, and to a full one only when no other can serve. A cancel
+then on a peer, and to a full one as the last resort. A cancel
 and a cleanup follow a bloom to the peer that grows it.
 
 What the wire *does* see, at the humd level:
@@ -1134,13 +1138,14 @@ What the wire *does* see, at the humd level:
   model it wants, from the `models` its breath says it can reach
   ([What a forager can reach](#what-a-forager-can-reach)). humd's
   routing picks an appropriate nurse (a local one over thrum, or routes
-  to a peer humd whose advertised hives can serve it). A prompt with no
-  `modelId` goes to any nurse with room, which grows it with a model of
+  to a peer humd whose advertised hives can serve it). A prompt that leaves
+  `modelId` out goes to any nurse with room, which grows it with a model of
   its own.
 
-That's the whole "compute discovery" mechanism. Nothing on a bee's
-hello claims a nest: the kind is `hive: "<name>"`, and its `role`.
-**The advertise lives on the humd, not invented per forager.**
+That's the whole "compute discovery" mechanism. A bee's
+hello says its kind, `hive: "<name>"`, and its `role`; the nest is the
+humd's to advertise. **The advertise lives on the humd, once for every
+forager.**
 
 If you want to add a new kind of compute to the mesh, you ship a
 `Nurse` impl (any process speaking thrum), point it at a humd, and
@@ -1149,13 +1154,13 @@ prompts your way. The wire stays exactly the same.
 
 **Send deadline.** Every inter-humd send is bounded at 5s
 (`ensemble::SEND_TIMEOUT`). A peer that stops reading fills its socket
-buffer rather than closing, so the write stalls indefinitely while the
+buffer and stays open, so the write stalls for good while the
 connection still looks healthy to a liveness lease. On timeout humd
 closes that connection, counts the event in `send_timeouts`, and lets
 the lease mark the peer dead — a bounded send is what keeps one stalled
 peer from wedging a fan-out to every other peer. Implementations that
 speak this wire should impose an equivalent deadline; a peer that wants
-larger tones or a slower link should say so rather than write without
+larger tones or a slower link should say so, and still write under
 one.
 
 ### Versions
@@ -1173,15 +1178,16 @@ advises `proto-drift` on another minor or patch
 
 ### Advisories
 
-humd refuses what it must (an unsigned hello, a bee its hive did not
-enter, a revoked key, an incompatible protocol) and advises on the rest.
+humd refuses what it must (a hello bare of a signature, a bee foreign to
+its hive, a revoked key, a protocol of another major) and advises on the rest.
 An advisory reaches the bee as a `log` tone whose `fields.advisory` is
 one of these codes, and hum's client raises some itself before a tone
 leaves the bee. humd keeps them per bee in `advisories.json` in the state
 root, and `hum doctor` lists them. A refusal is kept there too, as
 `refused` with its reason, when the hello names a bee entered on this
-humd, so `hum bee --list` says why a bee that keeps dialling is not
-nestled; that bee is not heard from as having failed to return.
+humd, so `hum bee --list` says why a bee that keeps dialling stays
+outside; that bee is counted as refused, apart from those that failed
+to return.
 
 <!-- thrum: advisories -->
 
@@ -1203,20 +1209,22 @@ nestled; that bee is not heard from as having failed to return.
 
 ## Media
 
-A medium carries tones whole and says nothing about them: how a tone is
+A medium carries tones whole and leaves their meaning alone. Its own
+concerns are how a tone is
 framed, how large one may be, and how [attunement](#attunement) maps onto
 a connection. Three carry the thrum today.
 
 ### The stream
 
 One tone per line: NDJSON. One UTF-8-encoded JSON object per line,
-separated by `\n` (`0x0A`). No CRLF, no trailing whitespace, no leading
-BOM. Lines that don't parse as JSON are dropped silently by humd; clients
-should do the same. On a stream between humds a line over 256 KiB
-(`ensemble::framing::MAX_FRAME_BYTES`) is dropped whole, and counted.
+separated by `\n` (`0x0A`). LF alone ends a line, and whitespace and a
+BOM stay off its ends. Lines that fail to parse as JSON are dropped
+silently by humd; clients should do the same. On a stream between humds
+a line over 256 KiB (`ensemble::framing::MAX_FRAME_BYTES`) is dropped
+whole, and counted.
 
-**Backpressure**: humd reads at line rate; if a writer can't keep up,
-the receiver drops oldest unsent frames. Clients SHOULD assume
+**Backpressure**: humd reads at line rate; if a writer falls behind,
+the receiver drops oldest pending frames. Clients SHOULD assume
 at-most-once delivery of any single tone.
 
 The stream runs on four carriers:
@@ -1226,7 +1234,7 @@ The stream runs on four carriers:
   - the `socket` named in `$XDG_STATE_HOME/hum/runtime.json`
   - `$XDG_STATE_HOME/hum/thrum.sock`
 
-  Nothing authenticates on the socket itself: filesystem permissions on
+  The socket itself is open: filesystem permissions on
   the socket file are the trust boundary, and the hello's signature says
   who the bee is.
 - **TCP**, between humds, in the clear, on `humd.tcpListen`: for a LAN
@@ -1239,14 +1247,14 @@ The stream runs on four carriers:
 
 Between humds the stream opens with an Ed25519 handshake: each humd
 sounds a `hello` signed by its key, carrying `humd_id`, `proto_version`,
-`hosts` and `can_relay`. That hello has the peer's own shape, not the
-bee's, and is not yet in the range. Everything after it is tones from the
+`hosts` and `can_relay`. That hello has the peer's own shape, apart from the
+bee's, and waits to join the range. Everything after it is tones from the
 range, and `hum.thrum` marks which may cross (`CARRIES ensemble`), with
 one exception: the stream's own check that a peer is still there. Every
 10 s a humd sends each peer a `peer-ping`, and the peer answers with a
-`peer-pong`. They are shaped like tones but belong to the stream, not
-the range: the ensemble answers them itself, humd never hears them, and
-thehum does not sustain them. Any traffic renews the peer's liveness
+`peer-pong`. They are shaped like tones and belong to the stream, outside
+the range: the ensemble answers them itself, ahead of humd and of
+thehum. Any traffic renews the peer's liveness
 lease, which keeps the connection honest, and the [send
 deadline](#carrying) bounds every write.
 
@@ -1254,8 +1262,8 @@ deadline](#carrying) bounds every write.
 
 `hum bee link` is hum's client as a process: a bee in any language runs
 it and speaks to it over two pipes. One JSON object per line, each way. A
-line with a `chi` is a tone and passes through unchanged; a line without
-one is the link's own.
+line with a `chi` is a tone and passes through unchanged; any other line
+is the link's own.
 
 | direction | line | meaning |
 |---|---|---|
@@ -1265,29 +1273,29 @@ one is the link's own.
 | link to bee | `{"link":"astray"}` | humd went away; the link is dialing again |
 | link to bee | `{"link":"advisory","code":..,"message":..,"from":..,"fields":{..}}` | something to fix ([Advisories](#advisories)) |
 | bee to link | `{"hello":{..}}` | later: a change to the hello; a null drops a field |
-| link to bee | `{"link":"refused","error":..}` | last: humd refused the bee, or its hive is not installed |
+| link to bee | `{"link":"refused","error":..}` | last: humd refused the bee, or its hive is missing |
 
 The link owns the hello's `chi`, `rid`, `hive`, `role`, `protoVersion`,
-`hid`, `from`, `pubkey`, `signedAt` and `signature`, gives a tone without a
-`rid` one, and swallows humd's acknowledgements of the rids it minted.
+`hid`, `from`, `pubkey`, `signedAt` and `signature`, mints a `rid` for a tone
+that lacks one, and swallows humd's acknowledgements of the rids it minted.
 It exits 0 when the bee closes its stdin, 3 when the bee is refused, 2
-on a first line that is not a hello, and 1 otherwise. It ignores
+on a first line other than a hello, and 1 otherwise. It rides out
 interrupts and terminations: its life is the pipe's.
 
 ### Messages
 
-A tone can also travel whole, as one message, with no line to split.
+A tone can also travel whole, as one message, already whole.
 hum's gRPC hive carries it as `Tone { chi, sid, rid, body }`: the JSON of
 the tone as `body` bytes, with `chi`, `sid` and `rid` lifted out so a
-client can match what comes back without parsing a body; `body` is
+client can match what comes back by those alone; `body` is
 authoritative, and the bridge reads it. Inside one humd, the ensemble
 hands tones to the kernel as values, and `peer-add` and `peer-remove`
 travel only that way. Either way the tone is the same object, and a
-medium that carries it whole has no framing to specify.
+medium that carries it whole is its own framing.
 
 ## The client
 
-A bee does not implement this wire; it uses hum's client. In Rust that
+A bee uses hum's client, which implements this wire for it. In Rust that
 is `hum_thrum::Bee::link`. In TS, Python, Go and C it is the client in
 `thrum-clients/<lang>`, generated from `hum.thrum`, which runs
 `hum bee link --hive <hive> --as <label> --role <role>` and talks to it
@@ -1298,13 +1306,13 @@ real humd.
 
 ### Speaking the wire yourself
 
-A bee in a language hum does not generate a client for can speak the
+A bee in a language beyond the generated clients can speak the
 link, or the wire itself. The wire, as hum's client speaks it:
 
 1. Resolve the socket as [the stream](#the-stream) says, afresh on every
    dial.
-2. Connect. humd breathes once (`sigils: []`) before it has heard
-   anything; that breath admits nothing.
+2. Connect. humd breathes once (`sigils: []`) ahead of any hello;
+   that breath is a greeting, and admission comes later.
 3. Send the hello, signed as a key the bee's hive entered, under a fresh
    `rid`. humd acknowledges it (`echo`, `ok: true`), then gives its
    verdict: a breath (`sigils: {}`) admits the bee, an `echo` with
@@ -1313,17 +1321,17 @@ link, or the wire itself. The wire, as hum's client speaks it:
    fresh signed hello on the same connection: at once while nestled,
    and the moment the bee is admitted when the change came while the
    verdict was pending.
-4. Split incoming bytes on `\n`, parse each line, drop what does not
+4. Split incoming bytes on `\n`, parse each line, drop what fails to
    parse. Dispatch by `sid`, then by `chi`.
 5. Send tones one per line. Give every tone a `rid`. Check it against
-   the views first: humd advises on what it does not declare.
+   the views first: humd advises on every key beyond them.
 6. Outlive humd. When the socket closes, reconnect with backoff (250 ms,
    doubling to 30 s, with jitter) and send a freshly signed hello,
    carrying the latest `headroom`, including any the bee claimed while
    humd was away. Drop the rest of what the bee sends while humd is
-   away. A bee that will not reconnect must exit non-zero, so its
-   supervisor starts it again; humd advises `did-not-return` on a bee
-   that does neither.
+   away. A bee that gives up reconnecting must exit with a failing
+   status, so its supervisor starts it again; humd advises
+   `did-not-return` on a bee that stays away.
 
 ## Version history
 
@@ -1331,7 +1339,7 @@ link, or the wire itself. The wire, as hum's client speaks it:
 |---|---|
 | 0.9.0 | a tendril's answerer may send what it grasps on its way as `tendril-meta`, which humd carries to the bee that reached; a `cancel` carrying a `callId` stops that one tendril |
 | 0.8.1 | every tone humd carries from a bee says which bee sounded it: the envelope's `bid`, written by humd |
-| 0.8.0 | hello names its `hive` and its one `role` (`forager`, `nurse`, `builder`, `attendant`; was `roles`, and before that `bee`), both required, and is signed by a key its hive entered for that role; bee hids are `bee_`; `sigil(sid)` drops its nest; a nurse claims `headroom` on hello and `pulse`; humd hosts no cells; `permission-ask` and `release-permit` are gone, and the drone `load`'s `pending_permissions` with them. The thrum declares `bash`, which a builder serves; a prompt's `cwd` is where its bloom builds, `hum://`, and a forager's hello may say `builds`; humd hands a nurse the bloom's tools in the prompt's `tools`, so `provides`, `foragerTools`, `provided` and `disallowedTools` are gone. The wire speaks hum's building blocks: `chunk` is `unfurl` (a petal growing, by kind), `finish` is `wilt`, `usage` is `nectar`, `tool-*` are `tendril-*`, subagents are `scout`s, `session-ready` folds into the `cell-ready` pulse, breath carries `sigils`, and a forager's breath what it can reach (`models`, `scents`, `tools`), breathed again on change; prompt `content` is petals, and a prompt says how its bloom grows, `scion` among it; a prompt's `graft` carries the blooms before it, so petals no longer carry a `role` and `petal-cell` is gone, and a prompt with no content grows on from its graft; the thrum declares `scent`, which an attendant serves by model; a reach for a forager's own tool comes back to the nurse that reached; a cancel and a cleanup follow a bloom to the peer that grows it; a prompt with no `modelId` goes to any nurse with room, and one no nurse grows is refused with `code: "no-nurse"`; `backfill-event`, which humd always sounded, is in the range |
+| 0.8.0 | hello names its `hive` and its one `role` (`forager`, `nurse`, `builder`, `attendant`; was `roles`, and before that `bee`), both required, and is signed by a key its hive entered for that role; bee hids are `bee_`; `sigil(sid)` drops its nest; a nurse claims `headroom` on hello and `pulse`; cells move out of humd into nests; `permission-ask` and `release-permit` are gone, and the drone `load`'s `pending_permissions` with them. The thrum declares `bash`, which a builder serves; a prompt's `cwd` is where its bloom builds, `hum://`, and a forager's hello may say `builds`; humd hands a nurse the bloom's tools in the prompt's `tools`, so `provides`, `foragerTools`, `provided` and `disallowedTools` are gone. The wire speaks hum's building blocks: `chunk` is `unfurl` (a petal growing, by kind), `finish` is `wilt`, `usage` is `nectar`, `tool-*` are `tendril-*`, subagents are `scout`s, `session-ready` folds into the `cell-ready` pulse, breath carries `sigils`, and a forager's breath what it can reach (`models`, `scents`, `tools`), breathed again on change; prompt `content` is petals, and a prompt says how its bloom grows, `scion` among it; a prompt's `graft` carries the blooms before it, so a petal's `role` and `petal-cell` are gone, and a prompt whose content is empty grows on from its graft; the thrum declares `scent`, which an attendant serves by model; a reach for a forager's own tool comes back to the nurse that reached; a cancel and a cleanup follow a bloom to the peer that grows it; a prompt that leaves `modelId` out goes to any nurse with room, and one whose model is beyond every nurse is refused with `code: "no-nurse"`; `backfill-event`, which humd always sounded, is in the range |
 | 0.7.0 | ensemble plumbing chi (peer-add/remove, attach/detach, wane-sync, gossip-publish, kad-find-node, kad-find-node-resp) |
 | 0.6.0 | drone, drone-retrofit, perf-mark first-classed |
 | 0.5.0 | release-permit, permission-ask, tendril-reach, tendril-result |

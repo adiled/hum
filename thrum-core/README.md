@@ -10,8 +10,8 @@ description: "wire-protocol primitives for thrum, the NDJSON socket between humd
 `thrum-core` is the Rust contract for **thrum**, the bidirectional
 NDJSON socket protocol that bees (clients) and humds (daemons)
 speak to each other. Importing this crate is how you build a Rust
-bee that conforms to the protocol without copying constants
-across repos.
+bee that conforms to the protocol, its constants imported
+whole.
 
 ## What's in it
 
@@ -75,7 +75,7 @@ fn humd_socket_path() -> std::path::PathBuf {
 
 ## Using it from outside the repo
 
-While the crate isn't on crates.io yet, git deps work today:
+Until the crate reaches crates.io, git deps work:
 
 ```toml
 [dependencies]
@@ -84,7 +84,7 @@ thrum-core = { git = "https://github.com/adiled/hum.git" }
 
 ## Version policy
 
-`THRUM_VERSION` is independent of crate version. Bumping the crate
+`THRUM_VERSION` moves apart from the crate version. Bumping the crate
 package version is a Rust release event; bumping `THRUM_VERSION` is
 a wire-protocol event. Bees warn on `THRUM_VERSION` mismatch.
 
@@ -100,5 +100,5 @@ a wire-protocol event. Bees warn on `THRUM_VERSION` mismatch.
   through `bee_advertise` / `bee_discover` on the
   `hum/hives/announce` gossip topic.
 - [`hives/`](../hives) — reference implementations. One
-  canonical catalogue; don't enumerate them here.
+  canonical catalogue, kept there.
 - [adiled.github.io/hum/](https://adiled.github.io/hum/) — docs site.

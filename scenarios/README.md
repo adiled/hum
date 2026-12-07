@@ -14,12 +14,12 @@ work to another org, healing a partition, or letting a bloom wilt on
 its own while you are out buying eggs — and tells the story of what the
 wire is supposed to do under it.
 
-Prose lives here so the *shape* of the narrative can be argued without
+Prose lives here so the *shape* of the narrative can be argued apart from
 the noise of test fixtures. The matching test under `sim/` asserts the
 same story in Rust, against the in-memory ensemble transport
 (`ensemble::InMemoryEndpoint`) wired by [`/root/hum/sim/`](../sim/).
 
-Pairing is the rule, not yet the state of the directory:
+Pairing is the rule, and the directory is on its way there:
 
 | scenario | test |
 |---|---|
@@ -31,11 +31,12 @@ Pairing is the rule, not yet the state of the directory:
 | `eggs-on-the-hum.md` | `sim/tests/eggs_on_the_hum.rs` |
 | `find-the-nurse.md` | `sim/tests/remote_discovery.rs` |
 
-Tests with no scenario prose yet: `admission_gate.rs`, `chi_scoping.rs`,
+Tests still waiting for scenario prose: `admission_gate.rs`, `chi_scoping.rs`,
 `delivery.rs`, `liveness.rs`, `lossy_link.rs`, `mock_prompt.rs`,
 `remote_routing_trust.rs`, `revocation.rs`, `smoke.rs`,
 `socket_identity.rs`, `stalled_peer.rs`, `tool_catalogue.rs`,
-`two_humds_ping_pong.rs`. `wifi-p2p-meetup.md` has prose with no test.
+`two_humds_ping_pong.rs`. `wifi-p2p-meetup.md` has prose still waiting
+for its test.
 
 Each MD covers five sections in the same order: **setup**, **happy
 path**, **failure modes**, **success criteria**, **what this validates**.

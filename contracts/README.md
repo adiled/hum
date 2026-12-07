@@ -17,15 +17,15 @@ auditable.
 The interface — [`IHumdRegistry.sol`](src/IHumdRegistry.sol) — is
 what hum considers canonical. Anyone can deploy a contract that
 implements it. Off-chain clients (the Rust `ensemble::onchain`
-module, future TS/Python/Go clients) read against the interface, not
-against a specific deployment.
+module, future TS/Python/Go clients) read against the interface,
+whichever deployment sits behind it.
 
 That means:
 
-- **No canonical hum-maintainer deployment.** There is no single
-  registry address everyone shares. The repo ships
+- **Every deployment is its own.** Each subnet has its own registry
+  address. The repo ships
   [`HumdRegistry.sol`](src/HumdRegistry.sol) — the vanilla reference
-  implementation — but it's just *one possible* implementation.
+  implementation — as *one possible* implementation.
 - **Subnets are first-class.** A hackathon team, a single org, or a
   free agent deploys *their own* address on whatever chain they
   like. Their humds read/write only that address. Other subnets are
@@ -34,14 +34,14 @@ That means:
   Stake-on-advertise? Name aliases? Write a contract implementing
   `IHumdRegistry` with those rules. All humds keep reading you the
   same way they read the vanilla.
-- **No hum-side governance required.** None of the contracts in this
-  repo today have owner functions, multisigs, or upgrade paths.
+- **Governance stays with the deployer.** The contracts in this repo
+  today are free of owner functions, multisigs and upgrade paths.
   Deploying one is a one-time act.
 
-## What's on-chain vs what isn't
+## What's on-chain, and what stays off
 
-Most of thrum is unsuitable for chain — text streamed at 10–100 Hz
-is not a transaction. Three things have natural on-chain homes:
+Most of thrum belongs off-chain — text streamed at 10–100 Hz
+moves faster than any transaction. Three things have natural on-chain homes:
 
 | concept | what's stored on-chain | use case |
 |---|---|---|
@@ -104,14 +104,14 @@ export HUMD_REGISTRY_RPC=https://rpc.testnet.arc.network
 ```
 
 That's the whole onboarding. Your subnet's humds use that address;
-other subnets use theirs. Isolation by address — no shared
-coordination needed.
+other subnets use theirs. Isolation by address is the whole of
+the coordination.
 
 ## How humd uses it
 
 `ensemble::onchain::HumdRegistryClient` (Rust) reads any
-`IHumdRegistry`-shaped contract via plain JSON-RPC `eth_call` — no
-alloy / ethers-rs dependency. See
+`IHumdRegistry`-shaped contract via plain JSON-RPC `eth_call`, lighter
+than an alloy / ethers-rs dependency. See
 [`ensemble/src/onchain.rs`](../ensemble/src/onchain.rs).
 
 Typical flow:
@@ -121,8 +121,8 @@ Typical flow:
 3. It calls `advertise(pubkey, hash, uri)` on its subnet's registry
    — one tx, ~50k gas.
 4. Other humds in the same subnet read the registry, fetch the URI,
-   verify the hash, and now have a manifest they can trust without
-   trusting the off-chain gossip layer.
+   verify the hash, and now have a manifest they can trust on the
+   chain's word alone.
 
 ## Trust model
 
@@ -134,7 +134,7 @@ The contract only stores **claims**. Verification is:
 | "this is the manifest H promised" | fetch `records[H].manifestURI`, hash the bytes, compare to `records[H].manifestHash` |
 | "H is currently active" | check `records[H].updatedAt`; stale = probably offline |
 
-The vanilla implementation makes no claims beyond that. Slashing,
+The vanilla implementation stops there. Slashing,
 ed25519-signature verification, name resolution — all opt-in by
 swapping in a richer implementation of the same interface.
 

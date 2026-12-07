@@ -10,10 +10,10 @@ description: "a forager: the thrum over one gRPC bidi stream, its tones carried 
 A gRPC client opens `hum.Hum/Stream` and speaks as this humd's grpc
 forager for as long as the stream lasts. The tones the client sends go
 to humd, and the tones humd sends the bee that are the stream's come
-back, each whole in a `Tone`. Nothing is translated: gRPC is the medium, and the client speaks the forager's
-side of the thrum itself ([THRUM.md, Roles](../../THRUM.md#roles)). A client
-that wants OpenAI- or Anthropic-shaped requests uses
-[`openai-server`](../openai-server) or
+back, each whole in a `Tone`. The tones pass as they are: gRPC is the
+medium, and the client speaks the forager's side of the thrum itself
+([THRUM.md, Roles](../../THRUM.md#roles)). A client that wants OpenAI-
+or Anthropic-shaped requests uses [`openai-server`](../openai-server) or
 [`anthropic-server`](../anthropic-server) instead.
 
 ## Propensity
@@ -22,7 +22,7 @@ that wants OpenAI- or Anthropic-shaped requests uses
 |---|---|---|---|
 | `transport-only` | `opaque` | `grpc/bidi` | the hello, which it signs; humd's advisories |
 
-Its hello names no `chis`, so humd sends it every chi.
+Its hello leaves `chis` out, so humd sends it every chi.
 
 ## Wire
 
@@ -45,20 +45,20 @@ message Tone {
 socket.
 
 - **Out to humd.** The client puts the tone in `body`; `chi`, `sid` and
-  `rid` are then ignored. A Tone with an empty `body` is sent as just its
-  `chi`, with its `sid` and `rid` when they are not empty, which is
-  enough for a `cancel`. A `body` that is not a JSON object with a `chi`
-  is dropped, and the client is not told. A tone with no `rid` is given
-  one, and humd's echo of it is kept back. A `hello` is not sent: every
+  `rid` are then passed over. A Tone with an empty `body` is sent as
+  just its `chi`, with its `sid` and `rid` when they are set, which is
+  enough for a `cancel`. Any `body` other than a JSON object with a
+  `chi` is dropped silently. A tone bare of a `rid` is given one, and
+  humd's echo of it is kept back. A `hello` stays with the bridge: every
   stream is the same bee, so its hello is the bridge's, and a `hello`
   with a `rid` is answered with an `echo` whose `ok` is false.
 - **Back to the client.** The tones humd sends the bee that are the
   stream's, with `chi`, `sid` and `rid` copied out of `body` (empty when
-  the tone has none): every `breath`, the `echo` of a `rid` the stream
+  the tone is bare of them): every `breath`, the `echo` of a `rid` the stream
   sent, every tone under a sid the stream has prompted, attached or
-  reached under, and every other tone that has no sid. Never humd's
-  advisories, nor the echoes of the rids the bridge gave and of its own
-  hello.
+  reached under, and every sid-less tone besides. humd's
+  advisories, and the echoes of the rids the bridge gave and of its own
+  hello, stay with the bridge.
 
 A prompt, as its `body`:
 
@@ -67,7 +67,7 @@ A prompt, as its `body`:
 ```
 
 Back come the `echo` of `r1`, the bloom's `unfurl`s under `chat-1`, and
-its `wilt`, or an `error` when it breaks off. A prompt with no `modelId`
+its `wilt`, or an `error` when it breaks off. A prompt that leaves `modelId` out
 goes to any nurse with room. A tool the client puts in
 the prompt's `tools` reaches back to it as a `tendril-reach`, which it
 answers with a `tendril-result` carrying the same `callId`.
@@ -80,7 +80,7 @@ answers with a `tendril-result` carrying the same `callId`.
   the client sends waits. The first tone back is a `breath`, which says
   what the bee can reach: the models, scents and tools
   ([THRUM.md, What a forager can reach](../../THRUM.md#what-a-forager-can-reach)).
-- **Refused.** When humd refuses the bee, or its hive is not installed,
+- **Refused.** When humd refuses the bee, or its hive is missing there,
   the stream ends with status `FAILED_PRECONDITION` and the reason as
   its message. A refusal of the bee once admitted ends every open stream
   the same way, and the next stream links again.
@@ -96,11 +96,11 @@ answers with a `tendril-result` carrying the same `callId`.
   reaches.
 - **Going away.** When the client cancels the call, or its connection
   drops, the stream ends at once, and the bridge sends a `cancel` for
-  each bloom the stream prompted that no other stream holds.
+  each bloom the stream prompted and held alone.
 
 Every stream is the same bee on one connection to humd, so humd knows
 one forager however many clients stream, and every stream hears each
-`breath`. A sid is not a stream's own: streams that prompt or attach
+`breath`. A sid is shared: streams that prompt or attach
 under one sid hear each other's blooms under it, and an echo goes to the
 stream that last sent its rid. Give each conversation a sid of its own,
 and match what comes back by `sid`.
@@ -130,7 +130,7 @@ sudo apt-get install -y protobuf-compiler # Debian, Ubuntu
 
 ```bash
 hum hive grpc install                        # build it and keep it running; the first stream enters its bee
-HUM_GRPC_HOST=0.0.0.0 hum hive grpc install  # on every interface; see No auth
+HUM_GRPC_HOST=0.0.0.0 hum hive grpc install  # on every interface; see Auth
 ```
 
 By hand, with the hive installed on the humd it links to:
@@ -140,7 +140,7 @@ cd hives/grpc && cargo build --release --locked
 HUM_GRPC_PORT=14622 ./target/release/grpc-forager
 ```
 
-The server has no reflection, so a generic client such as `grpcurl`
+The server leaves reflection off, so a generic client such as `grpcurl`
 needs `proto/hum.proto`, and sends `body` as base64 in its JSON.
 
 ## Test
@@ -156,15 +156,15 @@ sharing the bee, a refusal, and the loopback default; `tests/outlive.rs`
 covers humd going away. `tests/common` holds a minimal client, which is
 also the shortest example of streaming to the forager.
 
-## What it doesn't do
+## Where it stops
 
-- **No auth.** It listens on loopback unless `HUM_GRPC_HOST` says
-  otherwise, and whoever reaches the port is this humd's forager: their
+- **Auth.** The port is open: it listens on loopback by default, or
+  on `HUM_GRPC_HOST`, and whoever reaches the port is this humd's forager: their
   prompts reach every nurse here and on trusted peers, every tool the
   attendants serve, and, with a `cwd` naming this humd, the shell of a
-  [`bash`](../bash) builder here. Set another host only where no one
-  else can reach the port.
-- **No TLS.** It serves plaintext HTTP/2; put a proxy that terminates
+  [`bash`](../bash) builder here. Set another host only where the port is
+  yours alone.
+- **TLS.** It serves plaintext HTTP/2; put a proxy that terminates
   TLS in front of it.
 - **A Tone the client sends is at most 4 MiB**, tonic's default; a
   larger one ends the stream.

@@ -26,9 +26,9 @@ it is `open`:
   empty again when that bloom closes. A cancel closes the bloom and
   leaves the cell.
 
-A nest asks its nurse to `raise` a cell for a bloom that has none, and a
-cell may also come to be in it unasked, with `Nest::be`. A bloom with no
-cell waits, first opened first grown.
+A nest asks its nurse to `raise` a cell for a bloom still waiting for one,
+and a cell may also come to it of its own accord, with `Nest::be`. A
+bloom ahead of its cell waits, first opened first grown.
 
 A cell reaches its bloom's tools by saying `tendril-reach`, and the nest
 feeds it the `tendril-result`, as it does every tone of the bloom.
@@ -44,7 +44,7 @@ Everything that speaks of a machine is apart from that: `idleMs`,
 `wallClockMs` and the process bounds, in `hum_nest::process` and the
 nest's `bounded` part. An open cell is outside them.
 
-## Running one without `serve_nurse`
+## Running one by hand
 
 ```rust
 let nest = Nest::new(nurse, NestConfig::default(), Ground::default(), |tone| send(tone));

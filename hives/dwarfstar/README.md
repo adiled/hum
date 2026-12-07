@@ -12,10 +12,10 @@ local inference engine for a few open-weight models: DeepSeek V4 Flash
 and V4.1 Flash, GLM 5.2, 5.3 and 5.3 Flash, DeepSeek V4 PRO and Qwen3.8
 Flash Next. It is a C library with a CLI, a server and an agent on top.
 
-This hive takes the library, not the server. The bee compiles the engine
+This hive takes the library and leaves the server. The bee compiles the engine
 from a pinned upstream commit and links it in, and speaks thrum through
 the [C client](../../thrum-clients/c), which runs `hum bee link` for it.
-Nothing is serialised to HTTP and back: the engine's session, KV cache
+Tones meet the engine directly: the engine's session, KV cache
 and token stream are the bee's own.
 
 ## Propensity
@@ -38,7 +38,7 @@ DWARFSTAR_DIR=~/ds4 hum hive ./hives/dwarfstar install
 `install` builds the bee and grows every unit of the Orchfile under
 orchd, in the `hum-dwarfstar` grove. Each unit's bee enters itself
 under the hive, as the unit's name, when it starts. A unit whose model is
-not on this machine logs so and stays down. It builds on macOS, where
+missing from this machine logs so and stays down. It builds on macOS, where
 ds4's Metal backend is what it links.
 
 ## One unit, one model, one bee
@@ -63,22 +63,22 @@ install, for example
 `DS41FLASH_Q2_MODEL=gguf/DeepSeek-V4.1-Flash-Q2.gguf`. Another model is
 another unit.
 
-A bee with no `DWARFSTAR_MODEL` serves every model it finds in
+A bee whose `DWARFSTAR_MODEL` is empty serves every model it finds in
 `DWARFSTAR_DIR` and its `gguf/`, skipping vision encoders, DSpark
 support files and split pieces. Each answers to its family
 (`deepseek-v4-flash`, `deepseek-v4.1-flash`, `deepseek-v4-pro`,
 `glm-5.3-flash`, `glm-5.3`, `glm-5.2`, `qwen3.8-flash-next`) and, when
 the file name says its quantisation, to the family with it (`-q2`,
-`-q4`, `-q2-q4`, `-mxfp4`, `-fp8`). A pinned bee with no
-`DWARFSTAR_MODELS` takes the same ids from its file's name. A prompt
-that names no model gets the pinned file, or else `ds4flash.gguf` when
+`-q4`, `-q2-q4`, `-mxfp4`, `-fp8`). A pinned bee whose
+`DWARFSTAR_MODELS` is empty takes the same ids from its file's name. A prompt
+that leaves its model open gets the pinned file, or else `ds4flash.gguf` when
 there is one, or else the first model found.
 
 Each unit carries its resources in the Orch spec: `MEMORY` (the model's
 resident size with room for its KV cache), `nice -n 10`, SSD streaming
 on, eight engine threads, `RESTART on-failure` with a start limit of
 three in a minute, and a stop timeout. launchd records `MEMORY` as a
-soft resident-set limit that macOS does not enforce; systemd enforces it
+soft resident-set limit, advisory on macOS; systemd enforces it
 as `MemoryMax`. On a Mac, what keeps memory in hand is that one model is
 on the GPU at a time.
 
@@ -97,14 +97,14 @@ as their engine is loaded:
   after its current bloom when a want has waited a minute, and on its own
   after `DWARFSTAR_IDLE_MS` idle.
 - Loading also checks ds4's own lock (`DS4_LOCK_FILE`), so a ds4 started
-  outside the hive breaks the bloom off with `engine_unavailable`
-  instead of killing the bee.
+  outside the hive breaks the bloom off with `engine_unavailable`,
+  and the bee lives on.
 - Each bee claims headroom of one slot: free while the GPU is its own or
-  free, none while another model's bee holds it. A bloom in flight does
-  not take the slot; prompts queue behind it. humd sends a prompt to a
-  nurse with room, here or on a trusted peer, before one without, so a
-  prompt goes to a model that can start at once when one grows it; with none,
-  it comes here and waits for the handoff.
+  free, zero while another model's bee holds it. A bloom in flight
+  leaves the slot free; prompts queue behind it. humd sends a prompt to a
+  nurse with room, here or on a trusted peer, ahead of a full one, so a
+  prompt goes to a model that can start at once when one grows it;
+  failing that, it comes here and waits for the handoff.
 - A bee pulses `cell-spawned` when it loads its model, `cell-evicted`
   when it gives the GPU back and `cell-died` when a load fails. Between
   blooms it pulses `cell-idle` only when its claim changes.
@@ -112,27 +112,27 @@ as their engine is loaded:
 ## How a bloom grows
 
 - The engine keeps one session while it is loaded. Every bloom syncs it
-  to the bloom's whole prompt, and ds4 evaluates only what the KV cache
-  does not already hold.
+  to the bloom's whole prompt, and ds4 evaluates only what is new to the
+  KV cache.
 - The bee is stateless: a prompt's `graft` is the turns before it (the
   text petals of each bloom's `content` as the user's turn, of its
   `grew` as the model's, its tendrils as the model's tool calls and its
   grasps as what they came back with), and its own text petals, else its
   `text`, the turn it asks for. `systemPrompt` is the system turn. Other
   petals are dropped.
-- A prompt for a model the bee does not answer to is refused with
-  `no_such_model`, and one with no words with `empty-prompt`. One with no
-  new words grows on when its graft ends in grasps, the model answering
-  what its tendrils grasped, and is otherwise refused with
-  `cannot-grow-on`, since the engine grows only from new words. A refusal
-  is an `error` with no wilt.
+- A prompt for a model outside the bee's ids is refused with
+  `no_such_model`, and a wordless one with `empty-prompt`. One whose
+  words are all in its graft grows on when its graft ends in grasps, the
+  model answering what its tendrils grasped, and is otherwise refused
+  with `cannot-grow-on`, since the engine grows only from new words. A
+  refusal is a lone `error`.
 - Blooms grow one at a time, in order. A `cancel` stops its sid's bloom,
   waiting, in flight or awaiting its grasps, and drops its sid's queued
   blooms, each wilting `cancel`.
 - Thinking is off, and every bloom samples at `DWARFSTAR_TEMPERATURE`
   with ds4's own top-p and min-p, up to `DWARFSTAR_MAX_TOKENS`. A
   prompt's own `temperature`, `prune`, `season`, `frost`, `seed`,
-  `trellis`, `sepal` and `scion` are not read.
+  `trellis`, `sepal` and `scion` are passed over.
 - The answer unfurls as `text` petals, each closed once it is whole. An
   unfurl carries whole UTF-8 characters, even when a token ends inside
   one.
@@ -160,13 +160,13 @@ the way ds4's server renders them, so the model can reach for them:
 
 The bee asks the engine which family a model is when it loads. A bloom
 with tools, or with tendrils or grasps in its graft, is rendered whole in
-that template and tokenized as it stands; a bloom with neither is
+that template and tokenized as it stands; any other bloom is
 encoded as it always was.
 
 A bloom with tendrils grows in rounds:
 
 - The model's words unfurl as they grow, held back only where a call
-  might be starting, and never the whitespace before one.
+  might be starting; the whitespace before a call stays back for good.
 - When the model stops on a call, the bee reads it out of what grew,
   mints a `callId` for each, unfurls each as a closed `tendril` petal
   with its arguments as `sap`, and reaches with `tendril-reach`. humd
@@ -174,28 +174,27 @@ A bloom with tendrils grows in rounds:
   attendant's tool to that attendant, the forager's own tool back to the
   forager.
 - While its reaches are out, the bloom is parked and the engine grows the
-  next bloom in the queue, so a client that takes a tool call away and
-  never answers holds nothing up.
+  next bloom in the queue, so a client that takes a tool call away for
+  good holds up its own bloom alone.
 - Each `tendril-result` is told to the forager as `tendril-info`. Once
   every reach has come back, the bloom goes to the front of the queue and
   grows its next round from the whole conversation, its own calls
   rendered exactly as it sampled them so the KV cache still holds them.
-- A bloom whose reaches have not all come back within
+- A bloom still waiting on a reach after
   `DWARFSTAR_REACH_MS` breaks off with `tendril_unanswered`. A new prompt
   on the sid lets a parked bloom go.
 
 `allowedTools` narrows the tools the model is told of, and a `tendrils`
-whose `reach` is `none` tells it of none. A model that writes an argument
-without saying whether it is a string, as GLM and Qwen do, has it read as
-JSON unless the tool's schema says the argument is a string, or it is
-not JSON.
+whose `reach` is `none` hides them all. A model that writes an argument
+bare of its type, as GLM and Qwen do, has it read as JSON when it parses
+and the tool's schema leaves the type open, and as a string otherwise.
 
 ## Build
 
 ```sh
 make                     # fetch the pinned ds4 source if needed, then build out/dwarfstar-bee
 make DS4_DIR=~/src/ds4   # build against a ds4 checkout you already have
-make check               # out/dwarfstar-bee-stub: the bee with no engine, on any machine
+make check               # out/dwarfstar-bee-stub: the bee with a stub engine, on any machine
 make test                # the chat templates and the tool-call readers, on any machine
 make conform             # the same, held to ds4's own server code at the pinned commit
 make fetch               # just fetch the pinned ds4 source into vendor/ds4
@@ -208,10 +207,10 @@ flags, so the numerics match upstream. ds4 compiles its Metal kernels at
 runtime from `.metal` files; they are copied beside the bee, and the bee
 points every one of ds4's `DS4_METAL_*_SOURCE` overrides at its copy by
 absolute path, so it runs from any directory, as it must under orchd.
-The stub runs the thrum side and the GPU handoff with no model: several
+The stub runs the thrum side and the GPU handoff model-free: several
 stub bees on one lock trade the GPU the way the real ones do. Offered
 tools, it reaches for the one its prompt names, and told what came back,
-it says so, so the tendril rounds run with no model too.
+it says so, so the tendril rounds run model-free too.
 
 ## Environment
 
@@ -225,11 +224,11 @@ it says so, so the tendril rounds run with no model too.
 | `DWARFSTAR_MAX_TOKENS` | cap on one bloom | `4096` |
 | `DWARFSTAR_TEMPERATURE` | sampling temperature | ds4's, `1.0` |
 | `DWARFSTAR_THREADS` | engine CPU threads | ds4's |
-| `DWARFSTAR_SSD_STREAMING` | stream experts from SSD, unless `0` | off |
+| `DWARFSTAR_SSD_STREAMING` | stream experts from SSD; `0` keeps it off | off |
 | `DWARFSTAR_IDLE_MS` | give the GPU back after this long idle | `300000` |
 | `DWARFSTAR_WAIT_MS` | how long a bloom waits for the GPU | `300000` |
 | `DWARFSTAR_REACH_MS` | how long a parked bloom waits for its reaches to come back | `1800000` |
-| `DWARFSTAR_GPU_LOCK` | the hive-wide GPU lock | none: the bee exits without it |
+| `DWARFSTAR_GPU_LOCK` | the hive-wide GPU lock | required: the bee exits when it is missing |
 | `DWARFSTAR_METAL_DIR` | the `.metal` kernels | `metal/` beside the bee |
 | `DS4_LOCK_FILE` | ds4's own lock | `/tmp/ds4.lock` |
 
@@ -241,18 +240,18 @@ and the four model files can be set in the environment of
 `hum hive ./hives/dwarfstar install`. The rest keep the bee's defaults
 under the hive's units.
 
-## What is not here
+## Beyond this hive
 
 - **Splitting a model across machines.** ds4 can run one model across
   machines; hum's part would be finding the bee that holds the missing
   layers and vouching for it, which needs a capability claim with proof
   of possession.
 - **Two models resident at once.** The handoff assumes one model fits;
-  a machine that holds two would need the lock to count, not exclude.
-- **Vision and thinking.** The engine has them; the bee does not use
-  them.
+  a machine that holds two would need the lock to count where it now excludes.
+- **Vision and thinking.** The engine has them; the bee leaves them
+  off.
 - **Forcing a reach.** A `tendrils` whose `reach` is `required` or names
-  a tool, and its `parallel`, are not read: the model reaches as it
+  a tool, and its `parallel`, are passed over: the model reaches as it
   chooses.
 - **CUDA and ROCm.** ds4 builds for both; this Makefile wires Metal only.
 
@@ -265,7 +264,7 @@ the fetched source.
 
 `src/chat.c` is ported from ds4's `ds4_server.c` at the pinned commit:
 its chat templates, the tool preambles, and the readers of the calls a
-model writes. It lives in this repository, not in the fetched source, so
+model writes. It lives in this repository, apart from the fetched source, so
 ds4's notice is kept beside it in [`LICENSE-ds4`](LICENSE-ds4), and it is
 MIT under that notice. `make conform` holds the port to ds4: it compiles
 ds4's own server code beside it and checks that both render the same

@@ -15,13 +15,13 @@ curl -fsSL https://raw.githubusercontent.com/adiled/hum/main/install | bash
 
 **Key buildings blocks**
 
-it is all composed of biodiverse primitives, not an outcome of conventional linguistics, following are some nouns
+it is all composed of biodiverse primitives, grown apart from conventional linguistics, following are some nouns
 
 - **hive** the kind; a directory with an Orchfile, installed on a humd so the humd can understand bees of it
 - **bee** a participant, anything that lands on a humd and says hello; it is its own key, and is understood through its hive
 - **nestler** a bee mid-handshake, awaiting the breath that accepts its hello
 - **nestled** a nestler once registered on a humd
-- **nest** the cells a hive hosts, the blooms waiting for one, and the limits it keeps; a hive turns it on with hum-nest, and humd itself hosts none
+- **nest** the cells a hive hosts, the blooms waiting for one, and the limits it keeps; a hive turns it on with hum-nest, and every nest is a hive's
 - **thrum** the hum-native vibration protocol, carrying tones across a range of `chi`
 - **petal** one unit of content, be it text, image, a tool call or its result
 - **bloom** one turn of conversation, opened by a prompt and closed when it wilts
@@ -29,9 +29,9 @@ it is all composed of biodiverse primitives, not an outcome of conventional ling
 
 **Ensemble: Bee Gossip**
 
-An ensemble is a mesh of cooperating humds, where bees gossip like a hive trading news of distant blossoms. A single bloom never lives on one box. It draws inference from one humd, compute from another, a filesystem from a third, and surfaces in a UX somewhere else again. No bee is bound to its own field; it forages for miles, following the scent of the universe for any model, tool, payment rail, or dataset no flower nearby could give. No monolith, no central broker, each capability sovereign on the host that grew it.
+An ensemble is a mesh of cooperating humds, where bees gossip like a hive trading news of distant blossoms. A single bloom lives across boxes. It draws inference from one humd, compute from another, a filesystem from a third, and surfaces in a UX somewhere else again. Every bee is free of its own field; it forages for miles, following the scent of the universe for any model, tool, payment rail, or dataset beyond the flowers nearby. Each capability stands sovereign on the host that grew it.
 
-This is the whole of it, a decoupling so complete that the scattered many become one again, a single hum carrying across the long dark between distant stars. You raise a capability wherever it belongs, let it gossip, and the swarm folds it into the hum. Nothing needs repointing, nothing needs redeploying. Every new bee only deepens the hum.
+This is the whole of it, a decoupling so complete that the scattered many become one again, a single hum carrying across the long dark between distant stars. You raise a capability wherever it belongs, let it gossip, and the swarm folds it into the hum. All that already runs keeps running as it is. Every new bee deepens the hum.
 
 Learn more by simply humming along.. or read the [scenarios](https://adiled.github.io/hum/scenarios/), one story per ensemble narrative.
 
@@ -42,7 +42,7 @@ Refer to hum.schema.json
 <details>
 <summary><strong>Comparison for the sake of comparison</strong></summary>
 
-> hum is an agentic kernel, not an LLM router, and incomparable in scope. This table simply highlights
+> hum is an agentic kernel, and its scope is a class of its own. This table simply highlights
 > how hum's out-of-the-box hives overlap with the winning representative from each class.
 
 | Capability | hum | LiteLLM | Ollama | LocalAI | CAMEL | Azure Agent Framework | Phoenix | vLLM | Open WebUI |
@@ -68,7 +68,7 @@ Refer to hum.schema.json
 | **Multi-party gamification** | ✅ (multiple nestlers per bloom via `observers[sid]` roster) | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | **Distributed orchestration** | ✅ (`Ensemble` gossip + `Kad` + headroom-aware routing to nurses with room) | ❌ (static routes) | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | **Zero-trust access control** | ❌ (high-trust by design: a signed peer is a full peer; bees are revoked by hid) | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| **Agent-human consensus** | ❌ (each humd sustains its own signed, hash-chained `thehum`; nothing is agreed on) | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| **Agent-human consensus** | ❌ (each humd sustains its own signed, hash-chained `thehum`, and each stands alone) | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 
 **Bottom line:** routers proxy; hum composes. Each hum hive is a sovereign capability, inference, tool use, payment, UX, that gossips into the ensemble. An LLM gateway routes requests; hum routes *biodiverse primitives* into a harmonized flow.
 

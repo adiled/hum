@@ -1,13 +1,13 @@
 ---
 title: "beekeeper"
-description: "a nurse with no cells of its own: it keeps flowers, and its cells come to it as blooms from its own hive"
+description: "a nurse that keeps flowers: its cells come to it as blooms from its own hive"
 ---
 
 # beekeeper
 
-> _a nurse with no cells of its own: it keeps flowers, and its cells come to it as blooms from its own hive_
+> _a nurse that keeps flowers: its cells come to it as blooms from its own hive_
 
-A nurse grows blooms in cells. A beekeeper has none. It keeps
+A nurse grows blooms in cells of its own. A beekeeper keeps
 **flowers**: a flower is a model the keeper claims by name, and any
 forager can open a bloom on it. Its cells come from outside, as blooms:
 a bloom opened on a flower by a bee entered under the beekeeper's own
@@ -25,7 +25,7 @@ wilts. That same bloom then waits, a cell again, for the bloom after.
 a bee of another hive            the keeper              a bee of this hive
         │                            │                           │
         │ opens a bloom on `adil` ──►│  waits                    │
-        │                            │◄── opens a bloom on `adil`, no words
+        │                            │◄── opens an empty bloom on `adil`
         │                            │──► grows the waiting words, wilts
         │                            │                           │
         │                            │◄── opens the next, with words
@@ -34,24 +34,24 @@ a bee of another hive            the keeper              a bee of this hive
 
 What the keeper holds to:
 
-1. It adds nothing. The words a cell is given are the words the bloom
+1. Words cross as they came. The words a cell is given are the words the bloom
    opened with, and the words a bloom grows are the words its cell
    brought.
 2. First opened, first grown. Blooms wait in the order they opened,
    cells in the order they emptied, and the oldest of each cross.
    Blooms of one sid grow one after another.
-3. A cell brings what its own bloom grows, and no other. Two cells
+3. A cell brings what its own bloom grows. Two cells
    with a bloom in each answer their own.
 4. A flower has room while a cell waits on it. The keeper claims as
    `headroom` its empty cells, of all it holds, and pulses
-   `cell-ready` as one arrives. With no cell it
-   claims no room, and humd still sends it the blooms no other nurse
-   grows.
+   `cell-ready` as one arrives. With its cells all away
+   its room is zero, and humd still sends it the blooms on flowers it
+   alone keeps.
 5. A cancel crosses. A cancelled bloom wilts with `reason: "cancel"`
    whether it was waiting or being grown, and the words its cell then
    brings break that cell's bloom off with `code: "nothing-to-grow"`.
-6. A cell that opens with no words brings nothing. The first time it
-   only waits; one with a bloom in it is shown it again, which is
+6. A cell that opens empty is waiting. The first time it waits for a
+   bloom; one with a bloom in it is shown that bloom again, which is
    how a cell that lost its place finds it.
 7. A cell leaves by cancelling its bloom. The bloom that was in it goes
    back to the front and crosses with the next cell.
@@ -60,9 +60,9 @@ What the keeper holds to:
 
 humd writes on every tone the bee that sounded it, the envelope's `bid`.
 The keeper reads the entry of the bee that opened a bloom, and a bloom
-from a bee entered under `beekeeper` is a cell. Every other bloom waits:
-one with no `bid`, one from a bee entered under another hive, one from a
-bee with no entry on the keeper's machine.
+from a bee entered under `beekeeper` is a cell. Every other bloom waits,
+whoever opened it: a bee entered under another hive, a bee entered on
+another machine, a tone that came bare of its `bid`.
 
 A bee becomes a cell by being entered under this hive as a forager:
 
@@ -87,10 +87,10 @@ unfurl, `ext.beekeeper` carries the rest as it came:
 | `systemPrompt` | the words it was given first, when it had any |
 | `graft` | the blooms before it, when it carried any |
 
-This first keeper carries words. A bloom that opened with no words
-breaks off: `empty-prompt`, or `cannot-grow-on` when it meant to grow on
-from its graft. Tools do not cross: a cell cannot reach a tendril of
-the bloom in it. How the bloom asked to be grown (`temperature`,
+This first keeper carries words, and words alone. A bloom that opened
+empty breaks off: `empty-prompt`, or `cannot-grow-on` when it meant to
+grow on from its graft. Tools stay with the bloom: its tendrils are
+beyond a cell's reach. How the bloom asked to be grown (`temperature`,
 `season`, `frost` and the rest) is dropped.
 
 ## A terminal as a cell
@@ -100,7 +100,7 @@ beekeeper cell             # the first flower
 beekeeper cell adil --as desk
 ```
 
-It opens a bloom with no words and waits. Each bloom that reaches the
+It opens an empty bloom and waits. Each bloom that reaches the
 flower is printed with the hive and bee that opened it; the line typed
 under it is what that bloom grows, and the terminal waits for the next.
 Its sid is `beekeeper-<label>-<flower>`, so a terminal started again
@@ -111,9 +111,9 @@ takes up the bloom that was in it.
 | setting | what it is |
 |---|---|
 | `HUM_BEEKEEPER_FLOWERS` | the flowers to keep, comma separated |
-| `flowers` in `$XDG_CONFIG_HOME/hum/hives/beekeeper.json` | the same, as a list, when the variable is unset |
+| `flowers` in `$XDG_CONFIG_HOME/hum/hives/beekeeper.json` | the same, as a list; the variable wins |
 
-With neither, the keeper keeps one flower, named after whoever runs it.
+By default the keeper keeps one flower, named after whoever runs it.
 
 ```sh
 HUM_BEEKEEPER_FLOWERS=adil hum hive hives/beekeeper install
@@ -128,16 +128,16 @@ HUM_BEEKEEPER_FLOWERS=adil hum hive hives/beekeeper install
 The nurse is hosted by [`hum-nest`](../../hum-nest), and speaks what
 every nurse it hosts does.
 
-## What it does not do yet
+## Where it stops today
 
 - A cell comes from a bee entered on the keeper's own machine. A bee on
-  a peer humd has no entry here, so its blooms wait.
+  a peer humd is entered there, so its blooms wait.
 - A bloom whose forager disconnected still waits, and what its cell
-  brings reaches no one.
+  brings is dropped.
 - A bloom waits as long as it takes. A forager with little patience
-  cancels first, and the keeper has no say in that.
-- A cell whose bee disconnected without cancelling is still fed the
-  next bloom, which waits on it.
+  cancels first, and that call is the forager's.
+- A cell whose bee disconnected and left its bloom open is still fed
+  the next bloom, which waits on it.
 - Blooms and cells are kept in memory: the keeper starting again, or
   humd going away, loses the ones open.
 
