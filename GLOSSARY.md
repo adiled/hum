@@ -89,7 +89,7 @@ alone.
 
 | term | meaning |
 |---|---|
-| **humd** | the daemon process, one per machine install, and hum's kernel. A coordination node: it admits bees, routes between them and gossips with its peers. Cells live in the nests of nurses. |
+| **humd** | the daemon process, and hum's kernel. A coordination node: it admits bees, routes between them and gossips with its peers. Cells live in the nests of nurses. |
 | **hid** | who a party is: the sha256 of its Ed25519 public key, prefixed by what it is, `bee_` for a bee and `humd_` for a humd. A tone crossing humds names them by hid in `from` and `to`. |
 | **thehum** | the chi log a humd sustains: every tone it hears or sounds, signed, sequenced and hash-chained into the humd's own chain. A bee reads a chain back with a `backfill`, one `backfill-event` per tone. |
 

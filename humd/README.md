@@ -1,6 +1,6 @@
 ---
 title: "humd"
-description: "The hum daemon. One per machine install. A coordination node: owns the thrum socket, admits bees, routes between them, joins the ensemble. Built as a binary for production and as a library so simulators and tests can spawn humds in-process."
+description: "The hum daemon. A coordination node: owns the thrum socket, admits bees, routes between them, joins the ensemble. Built as a binary for production and as a library so simulators and tests can spawn humds in-process."
 ---
 
 # humd

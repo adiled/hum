@@ -16,7 +16,7 @@ loaded when two or more humds need to talk.
 bees                     ← foragers, nurses, builders, attendants
   │   the thrum, on a socket
   ▼
-humd                     ← one per machine: admission, routing, drone
+humd                     ← admission, routing, drone
   │   the thrum, routed by this crate
   ▼
 peer transport           ← InMemory · TCP · TLS · iroh (QUIC + Noise)
