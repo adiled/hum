@@ -17,15 +17,15 @@ asymmetric capacity:
 - **humd-A** — gateway. Has a nestler attached (an `openai-server`
   bee fronting a public HTTPS endpoint, convention-stateful,
   medium richness). It announces `nests: []` for the requested model
-  or `can_relay: true` with no local capacity. It is the door, not
-  the kitchen.
+  or `can_relay: true` with zero local capacity. It is the door; the
+  kitchen is elsewhere.
 - **humd-B** — nurse. Hosts a `claude-cli` nest and advertises
   `nests: ["claude-cli"]`, `hosts: [...]` in its `PeerCapabilities`,
   with available inference slots.
 
 Both humds belong to the same ensemble. Discovery has already
-populated each side's peer registry with the other's caps. No
-nestler is attached to humd-B; its role is purely to host hums on
+populated each side's peer registry with the other's caps. humd-B
+runs nestler-free; its role is purely to host hums on
 behalf of routed prompts.
 
 ## The happy path
@@ -33,8 +33,8 @@ behalf of routed prompts.
 1. A client hits humd-A's `openai-server` nestler with a prompt for a
    model only humd-B can serve. The nestler emits `chi:"prompt"` into
    humd-A's daemon.
-2. humd-A consults the ensemble: it has no local nest for this
-   model and no spare slot regardless; humd-B advertises both.
+2. humd-A consults the ensemble: its nests serve other models
+   and its slots are all taken; humd-B advertises both.
    humd-A picks humd-B (capacity-aware scoring: free slots, RTT,
    advertised model coverage) and emits an `overflow.route` decision
    trace.
@@ -49,32 +49,32 @@ behalf of routed prompts.
 5. `chi:"wilt"` lands on humd-B; it forwards to humd-A; humd-A
    closes the SSE/HTTP response, its nectar as the `usage`.
 6. After close, humd-A still holds the full transcript replicated
-   from humd-B — the gateway has a local copy for audit/retry, not
-   just for live forwarding.
+   from humd-B — the gateway has a local copy for audit/retry, as
+   well as for live forwarding.
 
 ## The failure modes
 
 - **Capacity lie.** humd-B advertised capacity but is in fact full.
   humd-A's route attempt must surface `chi:"error"` with
   `qualifier:"overflow.no-capacity"` and either retry against another
-  peer or fail the client cleanly — never hang.
+  peer or fail the client cleanly, and always answer.
 - **Drop mid-stream.** humd-B's link to humd-A drops between
   `chi:"unfurl"` 5 and 6. The test must catch this as a routed-bloom
-  error surfaced to humd-A's nestler, not a silent truncation. Bonus:
-  on heal, wane allows humd-A to fetch the missing slice without
-  re-prompting.
+  error surfaced to humd-A's nestler, where a silent truncation would
+  hide it. Bonus: on heal, wane allows humd-A to fetch the missing
+  slice, the prompt sent once.
 - **Replication gap.** humd-A receives the live unfurls but the
   post-close audit copy is incomplete (missing tool-calls, missing
   drone, missing perf-marks). Test asserts the replicated transcript
   on humd-A is byte-equivalent to humd-B's local hum log for the
   sigil.
-- **Misroute.** humd-A picks a peer that has the nest kind but not
+- **Misroute.** humd-A picks a peer that has the nest kind and lacks
   the specific model. The brood emits `chi:"error"` qualified
   `overflow.model-unavailable`; humd-A must propagate to the client
-  with the same qualifier, not a generic 500.
-- **No eligible peer.** No humd in the ensemble advertises the model.
-  humd-A must fail synchronously with `overflow.no-route` before any
-  network attempt, not after a timeout.
+  with that same qualifier intact.
+- **The model is missing from the ensemble.** Every humd advertises
+  other models. humd-A must fail synchronously with `overflow.no-route`,
+  ahead of any network attempt.
 
 ## The success criteria
 
@@ -98,13 +98,13 @@ behalf of routed prompts.
 
 - **Capacity-aware routing.** `PeerCapabilities.hosts` /
   `caps.nests` plus advertised slot count drive a real selection
-  decision, not just a lookup.
+  decision, beyond a lookup.
 - **Transcript replication back to the requester.** The originating
-  humd ends up with the full hum on disk, not just the live stream.
+  humd ends up with the full hum on disk, as well as the live stream.
   This is what makes the gateway useful for retry, audit, and
   later attach-from-elsewhere.
 - **Cross-humd `origin` tracking.** Petals flow back along an
-  explicit return path, not through ambient broadcast.
+  explicit return path.
 - **Graceful failure on every degenerate input.** Lying peer,
   vanishing peer, model-shaped mismatch, empty mesh — each has a
   distinct qualifier surfaced to the client.

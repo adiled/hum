@@ -7,11 +7,9 @@ description: "The user-facing operator CLI. Status, logs, hive lifecycle, bee li
 
 > _the operator's hands on a running humd. Status, logs, hives, bees, the chi log, the mesh._
 
-The [`humd`](../humd) binary runs the daemon. `hum` is the CLI the
-operator types at the terminal to look at what humd is doing, change
-its configured peers, install a new hive, start or stop a bee, audit
-the persistent chi log, and (soon) talk to the daemon over an admin
-RPC for live mesh state.
+[`humd`](../humd) runs the daemon; `hum` is what the operator types. It
+shows what humd is doing, edits its peers, installs hives, enters and
+exits bees, and reads back the chi log.
 
 ```bash
 hum                          # one-line summary
@@ -25,7 +23,7 @@ hum hive --list              # the catalogue, and what is installed here
 hum hive <ref> install       # teach this humd a hive (runs its hive-install)
 hum hive <ref> uninstall     # forget it
 hum bee --list               # bees entered here, and which have nestled
-hum bee enter --hive <hive> [--as <label>]  # sign a bee in; prints its id
+hum bee enter --hive <hive> --role <role> [--as <label>]  # sign a bee in; prints its id
 hum bee <id> exit|reenter
 hum comb [hive]              # the comb: lifetime measures
 hum thehum status|tail|range|verify|replay
@@ -33,24 +31,22 @@ hum uninstall                # stop + remove binary (state preserved)
 hum update [--force]         # check upstream release, self-update
 ```
 
-## Design: on-disk artifacts first
+## It reads the disk
 
-By design every `hum` subcommand today reads what humd has written to
-disk, not the running daemon. That has two consequences worth knowing.
+Every `hum` subcommand today reads what humd has written to disk, in
+place of asking the running daemon.
 
-First, every subcommand runs cleanly with humd stopped. `hum status`,
-`hum ensemble`, `hum thehum verify` all work post-mortem and across
-upgrades. State you can see when the daemon is up is the same state
-you can see when it is down (modulo wall-clock).
+So every subcommand runs with humd stopped. `hum status`, `hum ensemble`
+and `hum thehum verify` all work post-mortem and across upgrades, and
+show the same state with the daemon up or down.
 
-Second, none of the live-only mesh state is reachable yet:
-which peers actually completed signed hellos, what `learned_caps` the
-ensemble drainer has on each peer, the current kad routing table,
-in-flight blooms. That data lives in the running `Arc<Ensemble>` and
-needs an admin RPC into the daemon. Today `hum ensemble` shows you
-the inputs (identity + peers.json + reach hints from `RuntimeInfo`),
-not the outputs. The same admin RPC will fill in `connected`, `caps`,
-and `kad table` when it lands.
+And live mesh state is still out of reach: which peers completed signed
+hellos, what `learned_caps` the ensemble drainer has on each peer, the
+current kad routing table, in-flight blooms. That lives in the running
+`Arc<Ensemble>` and needs an admin RPC into the daemon. Today `hum
+ensemble` shows the inputs: identity, peers.json, and reach hints from
+`RuntimeInfo`. The outputs, `connected`, `caps` and `kad table`, come
+with that RPC.
 
 ## Subcommands
 
@@ -97,14 +93,14 @@ whatever it runs. A failed unit takes the record back. `hum hive <ref>
 uninstall` forgets the hive; what the hive started is its own to stop.
 
 ### `bee`
-Bees are the participants humd hears from. A bee is a key its hive
-entered. `hum bee enter --hive <hive> --as <label>` signs one in under
+Bees are the participants humd hears from. A bee signs its hello with a key its hive
+entered. `hum bee enter --hive <hive> --role <role> --as <label>` signs one in under
 the hive and prints its id: the same bee every time for one label, so a
 process can enter itself at each start and a runtime can hold one bee per
 requester. Whatever acts as the bee signs its hello with the key. `hum bee
 <id> exit` signs it out, so humd refuses its next hello, and `reenter`
 signs it back in. `hum bee --list` shows every entered bee and whether
-it has nestled. hum starts no process.
+it has nestled. Starting a process is the hive's to do.
 
 ### `thehum`
 The chi log this humd sustains: every tone its bees sounded, every tone
@@ -115,19 +111,18 @@ it heard from a peer, every tone it sounded itself.
 | `status` | what thehum sustains: day files, tones, muffled lines, each chain's seq span |
 | `tail [-n N]` | the newest sustained tones (default 20) |
 | `range --humd <hid> --from <seq> [--to <seq>]` | one humd's chain, by seq, with the bee that sounded each tone |
-| `verify` | recollect: name every gap, repeat and break; fail only on a tone whose signature no longer holds |
+| `verify` | recollect: name every gap, repeat and break; fail only on a tone whose signature fails verification |
 | `replay` | count the sustained tones, by chi |
 
-The chi log is the only authoritative record of what crossed the
-daemon. Verifying it after a crash or after a migration is the first
-move before trusting derived state.
+The chi log is the authoritative record of what crossed the daemon.
+Verify it after a crash or a migration, before trusting derived state.
 
 ### `comb`
-The kernel's ledger of what crossed it, from `comb.json`: how many
+humd's ledger of what crossed it, from `comb.json`: how many
 tones of each chi, and nectar — tokens in, tokens out, cache reads —
 per hive. `hum comb` shows the whole comb; `hum comb claude-cli` shows
-one hive. The measure is written by the daemon, so it is observed
-rather than self-reported.
+one hive. The measure is written by the daemon, so it is the daemon's
+own observation.
 
 ### `uninstall`
 Stops the service via the service manager and removes the `humd`
@@ -142,10 +137,9 @@ which atomically bounces the service.
 
 ## Auto-completion
 
-The CLI uses clap with derive macros, so `hum <Tab>` completion is
-available via clap's standard completion machinery. Shell-side hookup
-is on the operator (eventually a `hum completion <shell>` will emit
-the script).
+The CLI is built on clap, whose completion machinery can generate a
+script for your shell. A `hum completion <shell>` that emits it is still
+to come.
 
 ## See also
 

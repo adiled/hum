@@ -18,14 +18,14 @@ by manual key exchange:
   stateful-rich mode (e.g. a coding agent pointing at hum's openai-server),
   full keyboard, full bloom.
 - **humd-B** (observer) — attaches a nestler with the **`hearOnly`**
-  propensity. It is allowed to receive every chi but cannot emit
-  `chi:"prompt"`, `chi:"tendril-result"`, or `chi:"cancel"`. The brood
-  enforces this at the humd boundary, not the nestler.
+  propensity. It receives every chi, and its `chi:"prompt"`,
+  `chi:"tendril-result"` and `chi:"cancel"` are refused. The brood
+  enforces this at the humd boundary, whatever the nestler does.
 
 The pair completes a T2 handshake: both sides verify the other's
 pubkey against a circle-of-trust list, agree on `proto_version`, and
-swap `PeerCapabilities`. humd-B announces no hosted hums and no relay
-willingness — it is here to listen.
+swap `PeerCapabilities`. humd-B announces an empty hum list and relay
+off — it is here to listen.
 
 ## The happy path
 
@@ -42,8 +42,8 @@ willingness — it is here to listen.
 5. Operator-B watches their screen update in real time. They try to
    type — their nestler may accept keys locally, but the moment it
    emits `chi:"prompt"` toward humd-A, the brood rejects it with
-   `chi:"error"` qualified `hearOnly.denied`, and the prompt never
-   reaches the nest.
+   `chi:"error"` qualified `hearOnly.denied`, and the prompt stops
+   short of the nest.
 6. The bloom wilts. Both nestlers receive the same terminal `chi:"wilt"`
    with identical `nectar`.
 
@@ -57,13 +57,12 @@ willingness — it is here to listen.
   test must verify each forbidden chi is dropped at humd-A's boundary
   and that an `error.hearOnly.denied` is observable on humd-B.
 - **Silent drop on the tee.** humd-A's own nestler keeps seeing
-  petals, but humd-B sees nothing — the tee path failed without any
-  observable error. Test asserts non-empty humd-B transcript and a
+  petals, but humd-B sees silence — the tee path failed with every
+  error swallowed. Test asserts a populated humd-B transcript and a
   surfaced `chi:"error"` if the tee ever breaks mid-bloom.
 - **Late join double-replay.** humd-B attaches after the hum has
   already unfurled N times. It must receive those N unfurls once,
-  then live tail — not N more copies as duplicates, and not a fresh
-  stream starting from unfurl N+1 with no replay.
+  then live tail, with every unfurl delivered exactly once.
 
 ## The success criteria
 
@@ -78,8 +77,8 @@ willingness — it is here to listen.
   humd-A's tap's value for the same sigil.
 - For every forbidden chi emitted by humd-B during the run, humd-B's
   tap also receives a `chi:"error"` with `qualifier:"hearOnly.denied"`
-  citing the rejected `rid`. The hum's transcript on humd-A is
-  unchanged by these attempts.
+  citing the rejected `rid`. The hum's transcript on humd-A stays
+  as it was through these attempts.
 - After the hum closes, both `WaneTracker`s report the same tip for
   the sigil; `is_behind` is false on both sides.
 
@@ -89,11 +88,11 @@ willingness — it is here to listen.
   Same primitive that overflow and partition-heal will lean on later,
   here exercised in its clean form.
 - **`hearOnly` semantics.** The propensity is enforced at the brood
-  boundary on the *hosting* humd, not on trust at the nestler. An
-  observer cannot drive even if compromised.
+  boundary on the *hosting* humd, whatever the nestler claims. An
+  observer stays an observer even when compromised.
 - **Capability-shaped admission.** `PeerCapabilities` carries enough
-  to gate writes per peer; the daemon honours it without per-call
-  policy reads.
+  to gate writes per peer; the daemon honours it from the caps
+  alone.
 - **Replication surface.** Same routing primitive as `phone-laptop-roam`
-  but with a permanently-attached second tap rather than a roaming
-  one — establishes that tee is steady-state, not just a catch-up tool.
+  but with a permanently-attached second tap in place of a roaming
+  one — establishes that tee is steady-state as well as a catch-up tool.

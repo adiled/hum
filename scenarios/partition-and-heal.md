@@ -11,8 +11,8 @@ See `sim/tests/partition_and_heal.rs` for the executable form.
 
 ## The setup
 
-Trust tier — irrelevant; this scenario is about reconciliation
-mechanics, not trust. Use **T2** for concreteness. Two humds, both
+Trust tier — any; this scenario is about reconciliation
+mechanics. Use **T2** for concreteness. Two humds, both
 hosting nestlers, both attached to the **same hum**:
 
 - **humd-A** — has a nestler driving. Owns one half of the ongoing
@@ -34,18 +34,16 @@ humd-A and continues producing petals during the partition.
 1. Hum opens. Both nestlers see `chi:"hello"`, then a clean prefix of
    `chi:"unfurl"` petals. Wanes on both sides advance in lockstep up
    to tick `N`.
-2. Sim partitions the link between humd-A and humd-B. From this
-   moment, no tones cross. Both daemons trace
-   `ensemble.peer.unreachable` for the other id; **drone stays quiet**
-   — no panic, no spammy retry storm, no surfaced error to the
-   nestlers beyond a single `chi:"breath"` qualified
-   `peer.partition`.
+2. Sim partitions the link between humd-A and humd-B. From this moment,
+   every tone between them is dropped. Both daemons trace
+   `ensemble.peer.unreachable` for the other id; **drone stays quiet** :
+   the nestlers get a single `chi:"breath"` qualified `peer.partition`,
+   and that is all.
 3. humd-A's brood continues producing petals. humd-A's local nestler
    sees `N+1, N+2, …, N+k`. humd-A's wane advances to `N+k`.
-4. humd-B, being a tee-only target for this hum, receives nothing
-   during partition. Its wane stays pinned at `N`. Its nestler sees
-   no fake petals, no replay loop, no synthetic activity. It simply
-   waits.
+4. humd-B, being a tee-only target for this hum, receives silence during
+   partition. Its wane stays pinned at `N`. Its nestler sees its stream
+   pause. It simply waits.
 5. Sim heals the link. Both daemons trace `ensemble.peer.reachable`.
 6. Each side issues `wane.compare` against the other (the
    reconciliation handshake). humd-A discovers humd-B is behind by
@@ -72,17 +70,17 @@ humd-A and continues producing petals during the partition.
 - **Drone noise during partition.** humd-A or humd-B's drone fires
   during the partition window with false-positive errors or
   speculative re-prompts. Test sets a drone-quiet assertion across
-  the partition window — no `chi:"drone"` with severity >= warning
+  the partition window — every `chi:"drone"` below warning
   while the peer is known-unreachable for the same hum.
 - **Split-brain prompts.** humd-B's nestler manages to emit a
-  `chi:"prompt"` during partition (it shouldn't, the hum is hosted
+  `chi:"prompt"` during partition (out of turn: the hum is hosted
   on humd-A). The local humd-B daemon must reject with
   `chi:"error"` qualified `peer.partition.write-denied`. After
-  heal, no buffered prompts must replay.
+  heal, every buffered prompt must stay dropped.
 - **Heal storm.** Reconciliation floods the wire with every petal
   ever produced instead of the diff slice. Test asserts the number
   of tones flowing during reconciliation is bounded by the wane
-  delta, not by total bloom size.
+  delta, whatever the bloom's size.
 
 ## The success criteria
 
@@ -90,9 +88,8 @@ humd-A and continues producing petals during the partition.
   `chi:"unfurl"` tones. humd-A's tap receives the live stream
   uninterrupted.
 - During the partition window, both humds trace
-  `ensemble.peer.unreachable` exactly once per direction; neither
-  emits a `chi:"drone"` of severity warning-or-higher attributed to
-  the unreachable peer.
+  `ensemble.peer.unreachable` exactly once per direction; each
+  keeps its `chi:"drone"`s for the unreachable peer below warning.
 - After heal, humd-B's tap receives exactly `k = wane_A - wane_B`
   petals before any new petals, in strict sigil-order, within
   `RTT + 100ms` of heal detection.
@@ -108,17 +105,16 @@ humd-A and continues producing petals during the partition.
 
 - **Wane convergence.** The lazy, Matrix-shaped reconciliation
   protocol in `thrum_core::WaneTracker` survives an arbitrary-length
-  partition with no replay duplicates and no missing petals.
-- **No duplicate / no lost petals.** The catch-up slice is precisely
-  the diff, computed from wane comparison, not from time windows or
-  full re-sync.
+  partition with every petal landing exactly once.
+- **Each petal exactly once.** The catch-up slice is precisely
+  the diff, computed from wane comparison alone.
 - **Drone-quiet during partition.** A known peer being unreachable
-  is a single observable event, not a recurring alarm. The drone
+  is a single observable event, raised once. The drone
   policy distinguishes "we know it's gone" from "something is
   wrong."
 - **Partition tolerance surface.** `Ensemble` keeps the peer in its
   registry across the outage, marks it unreachable, and resumes
-  routing on heal — no peer flap, no churn in `peers()`.
-- **Locality of authority.** The hum is hosted on humd-A; humd-B
-  cannot accept writes for it during the partition, and the system
-  refuses to fabricate a split-brain history.
+  routing on heal — `peers()` holds steady throughout.
+- **Locality of authority.** The hum is hosted on humd-A; writes
+  for it are humd-A's alone through the partition, and the history
+  stays single.

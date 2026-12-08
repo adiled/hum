@@ -1,24 +1,25 @@
 ---
 title: "codegen"
-description: "Reads hum.thrum, emits the TypeScript, Python, Go and C clients from it, and holds thrum-core's Rust to it. No drift possible: every cargo build refreshes the clients, and CI fails on a Rust that disagrees."
+description: "Reads hum.thrum, emits the TypeScript, Python, Go and C clients from it, and holds thrum-core's Rust to it. Drift is caught at once: every cargo build refreshes the clients, and CI fails on a Rust that disagrees."
 ---
 
 # codegen
 
-> _`hum.thrum` is the thrum; this crate emits its TypeScript, Python, Go and C reflections and holds the Rust to it, so no copy can drift._
+> _`hum.thrum` is the thrum; this crate emits its TypeScript, Python, Go and C reflections and holds the Rust to it, so every copy stays true._
 
-[`hum.thrum`](../hum.thrum), at the repo root, is the only place the thrum
-is defined: the envelope, every chi with its body and who sounds and hears
-it, the shapes and kinds bodies carry, the patterns tones make, and the
-advisories. [THRUM.md](../THRUM.md) says what a party does with a tone; the
-file says what a tone is. Anyone writing a bee in another language needs
-the same range, the same `THRUM_VERSION`, the same views, and the same
-client. This crate is what gives them that, by reading the file and
-emitting every source file of every client under
-`thrum-clients/{ts,python,go,c}/`. The client's behaviour is hum-thrum's,
-behind `hum bee link`, so what is emitted per language is the range, the
-views, the link's constants, and a template that is only the transport to
-the link.
+[`hum.thrum`](../hum.thrum), at the repo root, is the only place the
+thrum is defined: the envelope, every chi with its body and who sounds
+and hears it, the shapes and kinds bodies carry, the patterns tones
+make, and the advisories. [THRUM.md](../THRUM.md) says what a party does
+with a tone; the file says what a tone is.
+
+A bee in another language needs the same range, the same
+`THRUM_VERSION`, the same views and the same client. This crate gives it
+that: it reads the file and emits every source file of every client
+under `thrum-clients/{ts,python,go,c}/`. The client's behaviour is
+hum-thrum's, behind `hum bee link`, so what is emitted per language is
+the range, the views, the link's constants, and a template that is only
+the transport to the link.
 
 thrum-core's own Rust (`chi.rs`, `views.rs`, `envelope.rs`, `lib.rs`) is a
 hand-written reading of the same file. codegen parses it as text and
@@ -30,7 +31,7 @@ fails on any difference and names it in the file's own words;
 ## The `.thrum` language
 
 One declaration per line, KEYWORD first. A DOC line documents the line
-above it. A blank line is nothing; a line starting with `#` is a comment.
+above it. A blank line is skipped; a line starting with `#` is a comment.
 The grammar is the header of `hum.thrum` itself:
 
 ```
@@ -58,25 +59,22 @@ spelling (`KadFindNodeResp`, `kadFindNodeResp`, `KAD_FIND_NODE_RESP`) is
 derived from them. A wire key is written exactly as it goes on the wire.
 
 `src/thrum.rs` reads the file into a `Thrum` and checks every rule the
-grammar states: a type that names no KIND or SHAPE, a party that is no
-role, a CHI without a DOC, a PATTERN that opens on no chi, a body that
-declares a key twice. Each fault names its line or its item.
+grammar states: a type names a KIND or a SHAPE, a party is a role, a
+CHI has its DOC, a PATTERN opens on a chi, a body declares each key
+once. Each fault names its line or its item.
 
 ## Why a separate crate
 
-Two reasons.
+**The build graph stays acyclic.** `thrum-core/build.rs` depends
+on codegen, and cargo refuses circular `[build-dependencies]`, so
+codegen takes `thrum-core` as text: it reads `hum.thrum` itself and
+parses thrum-core's Rust with `regex` for the enums and `syn` for the
+structs.
 
-First, **no cycle on `thrum-core`**. If codegen depended on `thrum-core`,
-then `thrum-core/build.rs` could not depend on codegen (cargo refuses
-circular `[build-dependencies]`). So codegen reads `hum.thrum` itself and
-parses thrum-core's Rust as text, `regex` for the enums and `syn` for the
-structs. It never `use`s `thrum-core`. That keeps the build graph clean.
-
-Second, **the binary is for humans, the library is for build.rs**.
-`cargo run -p codegen` is the manual lever for regenerating clients (and
-for `--check` in CI). `thrum-core/build.rs` calls the same library
-functions on every cargo build of `thrum-core`, so the clients refresh
-automatically as the file changes. Same code path, two entry points.
+**The binary is for people, the library for `build.rs`.** `cargo run -p
+codegen` regenerates the clients by hand, and gates CI with `--check`.
+`thrum-core/build.rs` calls the same library functions on every cargo
+build of `thrum-core`, so the clients refresh as the file changes.
 
 ## Layout
 
@@ -108,8 +106,8 @@ pub fn hum_thrum() -> PathBuf { repo_root().join(HUM_THRUM_REL) }
 The `*_REL` constants are the repo-relative strings, used inside emitted
 `@generated` headers (so the headers stay truthful through renames). The
 `*()` functions resolve to absolute paths for disk I/O. `build.rs` and
-`main.rs` both go through these. Nothing in the crate hand-writes
-`"thrum-core/..."` or `"thrum-clients/..."` literals.
+`main.rs` both go through these. Every `"thrum-core/..."` and
+`"thrum-clients/..."` literal in the crate lives here.
 
 ### `src/thrum.rs`
 
@@ -161,19 +159,19 @@ caller's job: the canonical sites come from `paths::*`.
 
 ### `src/main.rs`
 
-CLI dispatcher. No-arg invocation regenerates all four targets:
+CLI dispatcher. A bare invocation regenerates all four targets:
 
 ```bash
 cargo run -p codegen              # ts + python + go + c, then THRUM.md's regions
 cargo run -p codegen -- ts        # one target
-cargo run -p codegen -- --check   # exit non-zero if the Rust, any target or THRUM.md drifted
+cargo run -p codegen -- --check   # fail when the Rust, any target or THRUM.md drifted
 ```
 
 Every run holds the Rust to the file first and stops on a difference: a
 client emitted while the Rust disagrees would be a client of two thrums.
 The `--check` path then emits to a tempfile and byte-compares against the
-checked-in artifact, so CI can gate on it without needing a separate
-manifest of expected outputs.
+checked-in artifact, so the checked-in artifact is itself the
+manifest CI gates on.
 
 ## How a generated client gets refreshed
 
@@ -194,14 +192,15 @@ cargo build -p thrum-core
 Every source file of every client is generated. The registry and the
 views are projections of the file. The client itself is a template per
 language, `codegen/templates/<lang>/`, holding only the transport to
-`hum bee link`: spawn it, write lines, read lines, dispatch. It knows no
-protocol, since the link is hum's Rust client, so a change to the thrum
-touches the file, the Rust and the regenerated files, never a template.
+`hum bee link`: spawn it, write lines, read lines, dispatch. The
+protocol is all in the link, hum's Rust client, so a change to the thrum
+touches the file, the Rust and the regenerated files, and the templates
+stay as they are.
 
-The TypeScript, Python, Go and C files are checked in (not gitignored). That
-keeps consumers of those clients buildable without a Rust toolchain. CI
+The TypeScript, Python, Go and C files are checked in. That keeps
+consumers of those clients buildable on their own toolchain alone. CI
 drift-checks them with `cargo run -p codegen -- --check` so a missed regen
-fails the build instead of silently rotting.
+fails the build at once.
 
 ## Changing the thrum
 
@@ -245,14 +244,14 @@ To add a new client language:
 After that, `cargo run -p codegen` writes the new artifacts and `--check`
 gates drift on them.
 
-## What this crate is not
+## Limits
 
-- Not a parser for arbitrary Rust. The gate pattern-matches enum
+- The gate reads one shape of Rust: it pattern-matches enum
   definitions and `serde` struct shapes. If you rewrite `chi.rs` with
   macros or move the enums to a different file, the gate breaks until
   updated. Keep thrum-core's Rust shaped the way the parser expects.
-- Not a `thrum-core` consumer. By design, this crate has zero dependency on
-  the Rust runtime types it checks, so it can sit inside
+- It takes `thrum-core` as source text. That is by design: free of a
+  dependency on the types it checks, it can sit inside
   `thrum-core/build.rs`.
 
 ## See also

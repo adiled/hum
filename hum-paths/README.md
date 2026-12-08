@@ -1,18 +1,17 @@
 ---
 title: "hum-paths"
-description: "Single source of truth for every on-disk path hum reads or writes. Layout follows XDG Base Directory. Nothing else in the workspace hand-writes `~/.config/hum/...` or `$XDG_STATE_HOME/hum/...`."
+description: "Single source of truth for every on-disk path hum reads or writes. Layout follows XDG Base Directory. Every `~/.config/hum/...` and `$XDG_STATE_HOME/hum/...` in the workspace is written here."
 ---
 
 # hum-paths
 
-> _every filesystem path hum touches lives in this crate. Other crates ask, never assume._
+> _every filesystem path hum touches lives in this crate. Other crates ask._
 
 If a path appears in another crate as a literal (`"~/.config/hum/..."`,
 `PathBuf::from(env!("HOME")).join(...)`, hard-coded socket paths,
-hard-coded state directories), that is drift. The convention is one
-direction only: anywhere in the workspace that wants a path goes
-through `hum_paths::*`. This crate is small and stable on purpose, so
-the rest of the workspace can lean on it.
+hard-coded state directories), that is drift. Anything in the workspace
+that wants a path asks `hum_paths::*`. This crate is small and stable on
+purpose, so the rest of the workspace can lean on it.
 
 ## Layout
 
@@ -55,15 +54,14 @@ Call once at process startup, before any other accessor.
 hum_paths::init();
 ```
 
-`init()` reads `HOME` and sets any unset XDG env var to its
-HOME-relative default. After it runs, every subsequent accessor in the
-process resolves cleanly off the env without fallback logic. Without
-`init()` first, accessors will still work in most cases (the XDG vars
-are usually already set), but tests and embedders that need explicit
-XDG control rely on `init()` having normalized them.
+`init()` reads `HOME` and fills each empty XDG env var with its
+HOME-relative default. After it runs, every accessor in the process
+resolves straight off the env. Ahead of `init()` an accessor usually
+still works, since the XDG vars are usually set, but tests and embedders
+that set XDG themselves rely on `init()` having normalized them.
 
-`init()` panics if `HOME` is unset. That is always a configuration
-error, not something a graceful fallback should hide.
+`init()` panics when `HOME` is missing. That is always a configuration
+error, and it should stop the process.
 
 ## `RuntimeInfo`
 
@@ -87,18 +85,17 @@ let info = RuntimeInfo {
 info.write()?;                          // atomic: tmp + rename
 ```
 
-`RuntimeInfo::read()` returns `Option<Self>`. Missing or unreadable
-file resolves to `None`, never an error. The file is best-effort
-discovery, not a contract; the daemon survives without it (and
-removes it on clean shutdown).
+`RuntimeInfo::read()` returns `Option<Self>`. A missing or garbled
+file resolves to `None`. The file is best-effort discovery; the daemon
+runs the same when it is gone (and removes it on clean shutdown).
 
-## What this crate does not own
+## What lives elsewhere
 
 - **Config values.** `hum_paths::hum_json()` returns the path to
   `hum.json`. Loading it, validating against the schema, and parsing
   the values lives in [`config`](../config).
-- **Network addresses.** A socket address is not a filesystem path.
-  `humd.tcpListen = "0.0.0.0:14601"` lives in `config`, not here.
+- **Network addresses.** A socket address is config:
+  `humd.tcpListen = "0.0.0.0:14601"` lives in `config`.
 - **Repo-source paths.** [`codegen::paths`](../codegen) owns
   `hum.thrum`, `thrum-core/src/chi.rs` and `thrum-clients/{ts,python,go,c}/...` because
   those are build-time, repo-local concerns, anchored to
@@ -107,8 +104,8 @@ removes it on clean shutdown).
 
 The split is deliberate. hum-paths answers "where does humd find
 runtime stuff on the user's host". codegen::paths answers "where in
-the source tree does codegen read inputs and emit outputs". Different
-concerns; no overlap.
+the source tree does codegen read inputs and emit outputs". Two
+concerns, each with its own crate.
 
 ## Adding a path
 
@@ -122,9 +119,9 @@ When a new artifact lands somewhere on disk:
 3. Add a basename const if the file name is reused elsewhere (the
    `*_BASENAME` constants in `src/lib.rs` are the pattern).
 4. Call it from the rest of the workspace, and write it with
-   `write_atomic`. Never let a literal `~/.config/hum/...` or a
-   `state_dir()`-style join land in another crate; `tools/paths.py`
-   fails the build if one does.
+   `write_atomic`. Keep every literal `~/.config/hum/...` and
+   `state_dir()`-style join inside this crate; `tools/paths.py`
+   fails the build when one lands in another.
 
 ## See also
 

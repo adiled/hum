@@ -27,11 +27,11 @@ await bee.closed();
 
 | | |
 |---|---|
-| `new Bee({ hive, as, role, hello })` | a bee's client; nothing runs until `start` |
+| `new Bee({ hive, as, role, hello })` | a bee's client; it starts running at `start` |
 | `on(chi, fn)`, `onSid(sid, fn)`, `offSid(sid)`, `onAny(fn)` | a tone goes to its sid's handler, else its chi's, else `onAny` |
 | `onNestled(fn)`, `onAstray(fn)`, `onAdvisory(fn)` | humd admitted the bee; humd went away; something to fix |
 | `start()` | resolves once humd admits the bee; rejects with `Refused` or `LinkError` |
-| `send(tone)`, `hello(patch)` | send a tone, given a rid if it has none; change the hello |
+| `send(tone)`, `hello(patch)` | send a tone, its rid minted when missing; change the hello |
 | `close()`, `closed()` | close the link; how the link ended |
 
 `hum` is found at `$HUM_CLI`, else on `PATH`, else `~/.local/bin/hum`.

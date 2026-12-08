@@ -33,11 +33,11 @@ thrum_bee_free(bee);
 
 | | |
 |---|---|
-| `thrum_bee_new(&opts)` | a bee's client; nothing runs until `thrum_bee_start` |
+| `thrum_bee_new(&opts)` | a bee's client; it starts running at `thrum_bee_start` |
 | `thrum_bee_on`, `thrum_bee_on_sid`, `thrum_bee_off_sid`, `thrum_bee_on_any` | a tone goes to its sid's handler, else its chi's, else the any handler |
 | `thrum_bee_on_nestled`, `thrum_bee_on_astray`, `thrum_bee_on_advisory` | humd admitted the bee; humd went away; something to fix |
 | `thrum_bee_start` | returns once humd admits the bee (0), or `THRUM_LINK_REFUSED`, or `THRUM_LINK_FAILED` |
-| `thrum_bee_send`, `thrum_bee_hello` | send a tone, given a rid if it has none; change the hello |
+| `thrum_bee_send`, `thrum_bee_hello` | send a tone, its rid minted when missing; change the hello |
 | `thrum_bee_close`, `thrum_bee_wait` | close the link; how the link ended |
 
 `hum` is found at `$HUM_CLI`, else on `PATH`, else `~/.local/bin/hum`. A

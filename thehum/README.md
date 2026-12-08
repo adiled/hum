@@ -13,7 +13,7 @@ and passes; thehum sustains it. Every tone the humd hears, from its
 bees or from a peer, and every tone it sounds itself (breaths, echoes,
 errors, advisories, refusals) is sustained as one signed, sequenced,
 hash-chained line. A sustained tone names the bee that sounded it in
-`bee`. A tone humd sounded itself names none.
+`bee`; a tone humd sounded itself leaves `bee` out.
 
 ## The architectural law
 
@@ -32,7 +32,7 @@ beside the log.
 
 The humd that opens a log holds it through `humd.lock`. A second humd
 opening the same directory is refused with `SustainedByAnotherHumd`,
-and humd will not run beside the humd that holds it. Only its owner
+and exits: a log has one humd. Only its owner
 may enter the log's directory (mode 700): it holds every prompt whole.
 
 ## Sustaining
@@ -40,8 +40,8 @@ may enter the log's directory (mode 700): it holds every prompt whole.
 One writer thread owns the chain. It gives each tone the next `seq`,
 links it to the tone before by `prev_hash`, signs it and writes it.
 Tones handed in together are written as whole lines, one write per day
-file, and synced once (`sync_each_batch`). Concurrent tones never fork
-the chain or share a line.
+file, and synced once (`sync_each_batch`). Concurrent tones land one to a
+line, on one chain.
 
 The chain resumes from the log itself. On open, the newest tone on disk
 is the tip, and a last line torn by a crash is sealed before the next
@@ -57,7 +57,7 @@ line is written.
 | `tail()` | every tone as it is sustained |
 | `range(humd, first)` | one humd's chain from a `seq` |
 | `replay(handler)` | every sustained tone, in chain order |
-| `enforce_retention()` | lets go of the days `hum.json` says need not be sustained |
+| `enforce_retention()` | lets go of the days `hum.json` releases |
 
 ## A sustained tone
 
@@ -82,10 +82,10 @@ One JSON object per line: the tone whole, and its place in thehum.
 | `ts_ms` | when it entered thehum |
 | `bee` | who sounded it, when a bee did |
 | `prev_hash` | what came just before it |
-| `sig` | its humd's word that it is unchanged |
+| `sig` | its humd's word that it is as it was signed |
 
-The canonical bytes are the line as sorted-key JSON without its own
-`sig`. A `sig` inside the tone is signed like anything else. The first
+The canonical bytes are the line as sorted-key JSON, its own `sig`
+set aside. A `sig` inside the tone is signed like anything else. The first
 tone of a chain has `seq` 1 and a `prev_hash` of zeros.
 
 Lines sustained before these names carry the tone under `body`, the
@@ -95,9 +95,9 @@ were signed.
 
 ## Recollection
 
-Hearing back never stops at a flaw. `read::all(dir)` returns a
-`HeardBack`: every tone it could read, sustained, and every line it
-could not, muffled, with its file, line and why. A line holding two
+Hearing back reads past every flaw. `read::all(dir)` returns a
+`HeardBack`: every tone it could read, sustained, and every other
+line, muffled, with its file, line and why. A line holding two
 tones glued together yields both.
 
 `recollect(&heard, &keys)` sorts the sustained tones into one chain per
@@ -105,12 +105,12 @@ humd and names, for each chain:
 
 | finding | meaning |
 |---|---|
-| gaps | seqs not sustained here, such as a lost day file or a humd that died. That is the real world, not a violation. |
+| gaps | seqs missing here, such as a lost day file or a humd that died. That is the real world, and recollection accepts it. |
 | repeats | two different tones with the same `seq` |
-| breaks | a tone whose `prev_hash` is not the hash of any tone sustained at the `seq` before it. When no tone is sustained there, that is a gap, not a break. |
-| altered | a tone whose signature no longer holds: it was changed after it was signed. This is the only violation. |
+| breaks | a tone whose `prev_hash` differs from the hash of every tone sustained at the `seq` before it. An empty `seq` before it makes that a gap. |
+| altered | a tone whose signature fails verification: it was changed after it was signed. This is the only violation. |
 
-A chain whose humd's key is not given is recollected unchecked
+A chain whose humd's key is missing is recollected on its hashes alone
 (`signatures_checked: false`). `hum thehum verify` prints every finding
 and fails only on an altered tone.
 
@@ -128,8 +128,8 @@ go is gone from the record for good.
 ## Across humds
 
 The thrum's `backfill` asks a humd for one humd's chain from a `seq`,
-and humd answers with one `backfill-event` per tone. Today only a bee's
-`backfill` is answered. One from a peer humd is answered to no one, and
+and humd answers with one `backfill-event` per tone. Today a bee's
+`backfill` is the one answered. One from a peer humd is dropped, and
 a humd sustains a peer's tones only as tones it heard, so each humd
 holds only its own chain.
 
@@ -141,11 +141,12 @@ Materialized state derives purely from what is sustained.
 handler(prior_state, sustained) -> next_state
 ```
 
-No `now()`, no `rand`, no env reads, no filesystem peeks. The humd's
-`ts_ms` is the only time source, set once when the tone is sustained
-and never re-derived. Any humd replaying the same tones arrives at the
-same state. Two humds disagreeing on derived state sustain different
-tones, not different code.
+A handler reads its two arguments and those alone: `now()`, `rand`, the
+env and the filesystem stay outside it. The humd's `ts_ms` is the only
+time source, set once when the tone is sustained and kept. Any humd
+replaying the same tones arrives at the same state. Two humds
+disagreeing on derived state sustain different tones; the code is the
+same.
 
 ## Files
 

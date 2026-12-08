@@ -1,31 +1,30 @@
 ---
 title: "humd"
-description: "The hum daemon. One per machine install. A coordination node: owns the thrum socket, admits bees, routes between them, joins the ensemble. Built as a binary for production and as a library so simulators and tests can spawn humds in-process."
+description: "The hum daemon. A coordination node: owns the thrum socket, admits bees, routes between them, joins the ensemble. Built as a binary for production and as a library so simulators and tests can spawn humds in-process."
 ---
 
 # humd
 
 > _the hum daemon as a binary, and the same boot path as a library so the sim can spawn many of them in one process._
 
-A **humd** is the single process every other piece of hum talks to: bees
-hello in over the thrum socket, peer humds dial in over the ensemble
-transports, and the OS hands it a state directory and a runtime
-directory. It is a coordination node: everything mesh-shaped (admission,
-routing, gossip) happens here, and nothing LLM-shaped does. Cells live in
-the nests of the hives that host them, and a nurse's claimed headroom
-is how humd knows where a prompt can go.
+A **humd** is the one process every other piece of hum talks to. Bees
+say hello over the thrum socket, and peer humds dial in over the
+ensemble's transports.
 
-The crate ships two entry points off the same code:
+It is a coordination node. Admission, routing and gossip happen here;
+inference happens in a hive. Cells live in the nests of nurses, and a
+nurse's claimed headroom tells humd where a prompt can go.
 
-- **binary** `humd`, at `src/main.rs`. What systemd runs.
-- **library** `humd::run(cfg, shutdown)`, at `src/lib.rs`. What
-  [`sim`](../sim) calls when it spins up many humds in one process to
-  exercise the ensemble.
+The crate has two entry points over one `run` function:
 
-The same `run` function backs both. Tests and simulators never
-duplicate the wiring; they hand in a [`DaemonConfig`] with the bits
-they want to swap (`thrum_override`, `ensemble`, `hives`, `bees`,
-`waneman`, etc.).
+- the **binary** `humd`, at `src/main.rs`, which the service manager runs;
+- the **library** `humd::run(cfg, shutdown)`, at `src/lib.rs`, which
+  [`sim`](../sim) calls to run many humds in one process and exercise
+  the ensemble.
+
+Tests and simulators reuse the wiring: they hand in a `DaemonConfig`
+with the parts they want to swap ([DaemonConfig and
+embedding](#daemonconfig-and-embedding)).
 
 ## Boot order
 
@@ -36,7 +35,7 @@ they want to swap (`thrum_override`, `ensemble`, `hives`, `bees`,
    [`hum-paths`](../hum-paths)).
 2. **config validate**. `config::validate_or_exit()` rejects an invalid
    `hum.json` against `hum.schema.json` before any state is built. A
-   broken config is a fatal start error, never silently coerced.
+   broken config is a fatal start error: humd names the fault and exits.
 3. **identity load**. `identity::load_or_mint_key()` reads
    `$XDG_STATE_HOME/hum/humd.key` (32 raw bytes, mode `0o600`) or mints
    and persists a fresh Ed25519 keypair on first boot.
@@ -57,7 +56,7 @@ they want to swap (`thrum_override`, `ensemble`, `hives`, `bees`,
 
 ## Inspection surface
 
-Today the binary supports only the minimum CLI handshake:
+The binary itself takes three forms:
 
 ```bash
 humd            # run daemon (default)
@@ -65,12 +64,11 @@ humd --version  # print "humd <ver> (thrum <wire ver>)"
 humd --help     # print the surface above
 ```
 
-Richer inspection (`humd peers`, `humd drone`,
-`humd sessions`) plugs in once the daemon exposes an RPC control
-socket on `cfg.http_path`. The user-facing CLI is
-[`hum`](../hum). It talks to a running humd through the same artifacts
-humd writes to disk (`RuntimeInfo`, `peers.json`, thehum log) and,
-eventually, through that admin RPC.
+The operator's CLI is [`hum`](../hum). It reads what humd writes to
+disk: `RuntimeInfo`, `peers.json`, the thehum log. Live inspection
+(`humd peers`, `humd drone`, `humd sessions`) comes once the daemon
+exposes an RPC control socket on `cfg.http_path`, and `hum` will speak
+to it too.
 
 ## Identity
 
@@ -78,10 +76,10 @@ A humd's `Hid` is `sha256(pubkey)`. The signing key persists at
 `$XDG_STATE_HOME/hum/humd.key`. The same `HumdKey` is pinned to iroh's
 `SecretKey` at transport bind time, so the QUIC-routed NodeId and the
 mesh-level `Hid` derive from the same pubkey. Signed hellos verify
-against a single identity, not two correlated ones.
+against that single identity.
 
-`humd::read_key()` is the read-only loader for inspect tools; it
-returns `Ok(None)` when no key file exists yet, instead of minting.
+`humd::read_key()` is the read-only loader for inspect tools; before
+a key file exists it returns `Ok(None)` and leaves minting to boot.
 
 ## Transports
 
@@ -105,25 +103,23 @@ transport-agnostic. The hints a remote peer would paste into its
 
 ## DaemonConfig and embedding
 
-`DaemonConfig::from_env()` is production defaults: real XDG paths, mint
-identity if absent, bind a real thrum socket, metrics on
-`humd.metricsAddr`. Embedders override the bits they need:
+`DaemonConfig::from_env()` is the production defaults: the XDG paths, an
+identity minted when absent, the thrum socket bound, metrics on
+`humd.metricsAddr`. An embedder overrides the parts it needs:
 
 | field | who sets it |
 |-------|-------------|
 | `thrum_override` | sim, to bypass socket binding |
 | `ensemble` | sim, to install pre-wired `InMemoryEndpoint` peers |
-| `bind_mcp` | sim, to skip the HTTP MCP listener |
 | `hives` | sim, to install hives in memory |
 | `bees` | sim, to enter bees in memory |
 | `waneman` | sim, to share a `WaneTracker` across humds |
 | `humd_key` | tests, to spawn ephemeral identities |
 | `bootstrap_peers` | tests, to inject specific `peers.json` rows |
 
-The library face is what makes the `sim` crate possible: many humds in
-one process, each with its own `Ensemble`, partitioned and healed by
-the test driver, all running the same `run` function the production
-binary runs.
+The library is what makes [`sim`](../sim) possible: many humds in one
+process, each with its own `Ensemble`, partitioned and healed by the
+test driver, all running the `run` the production binary runs.
 
 ## See also
 
