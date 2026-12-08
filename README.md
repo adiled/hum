@@ -18,10 +18,10 @@ curl -fsSL https://raw.githubusercontent.com/adiled/hum/main/install | bash
 it is all composed of biodiverse primitives, not an outcome of conventional linguistics, following are some nouns
 
 - **hive** the kind; a directory with an Orchfile, installed on a humd so the humd can understand bees of it
-- **bee** a participant, anything that lands on a humd and says hello; it is its own key, and is understood through its hive
+- **bee** every participant: enters the network through a hive, with signed hellos
 - **nestler** a bee mid-handshake, awaiting the breath that accepts its hello
-- **nestled** a nestler once registered on a humd
-- **nest** the cells a hive hosts, the blooms waiting for one, and the limits it keeps; a hive turns it on with hum-nest, and humd itself hosts none
+- **nestled** a nestler once its humd admits it
+- **nest** where biodiverse fusion thrives hosted by cells
 - **thrum** the hum-native vibration protocol, carrying tones across a range of `chi`
 - **petal** one unit of content, be it text, image, a tool call or its result
 - **bloom** one turn of conversation, opened by a prompt and closed when it wilts
