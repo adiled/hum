@@ -13,16 +13,16 @@ the thing, so readers and writers share the same mental model.
 
 | term | meaning |
 |---|---|
-| **thrum** | the hum-native vibration protocol, carrying tones across a range of `chi`. Defined in [`hum.thrum`](./hum.thrum) and specified in [THRUM.md](./THRUM.md); the NDJSON socket between humd and a bee is one medium it travels. |
-| **tone** | one vibration on the thrum: the envelope, plus the body its chi declares. |
+| **thrum** | the hum-native vibration protocol, carrying tones across a range of `chi`. [`hum.thrum`](./hum.thrum) defines it, and [THRUM.md](./THRUM.md) says what a party does with a tone. |
+| **tone** | one vibration on the thrum: represented as a flat JSON object, held together by its chi. |
 | **chi** | the tone's discriminator: `prompt`, `unfurl`, `wilt`, `gossip-publish`, … |
-| **chis** | the *list* of chi values a bee speaks, advertised in its hello. |
+| **chis** | the list of distinct chi that a bee reverberates. |
 | **range** | every chi a tone may carry, each saying who sounds it, who hears it, and whether it crosses humds. |
 | **pattern** | a figure tones make together: an attunement, a bloom, a tendril. |
 | **attunement** | a bee's hello, and humd's verdict on it: a breath admits the bee, an echo with `ok: false` refuses it. |
 | **law** | what every node does with any tone, in any medium: drop it past dusk, hear a mid once, merge wane by max, carry unknown fields whole, advise on undeclared keys. |
 | **medium** | what carries a tone whole, as it is: the stream (NDJSON on a socket, TCP, TLS or iroh), the link, a message. |
-| **link** | `hum bee link`, hum's client as a process, which a bee in any language speaks to over two pipes. It signs the hello, reconnects, and checks every tone against the thrum. |
+| **link** | `hum bee link`, hum's client as a process, which a bee in any language speaks to over two pipes. It enters the bee, signs its hello, reconnects, and checks every tone against the thrum. |
 
 ## The envelope
 
@@ -34,7 +34,7 @@ What every tone carries, whatever its chi.
 | **sid** | the line of blooms a tone belongs to, the string its sigil is drawn from. The forager picks it. |
 | **sigil** | what ties a run of blooms together: the first 12 hex digits of a sha256 over their `sid`, the same on every humd. |
 | **wane** | a Lamport clock per line of blooms. humd advances it each time it hands one of the line's prompts to a nurse, and humds that were parted merge theirs by max (`wane-sync`). |
-| **dusk** | absolute ms expiry on a tone. Past dusk, drop. |
+| **dusk** | when a tone fades, in absolute ms. A tone that arrives past its dusk is dropped before anything else is checked. |
 | **mid** | the at-most-once claim: an id the originator mints once, which a receiver dispatches once. Absent, the tone is heard every time it is sent. |
 | **ext** | a bee's own data on a tone, under its own key, carried untouched. |
 | **bid** | the bee that sounded a tone, by its hid. humd writes it on every tone it carries from a bee, and replaces whatever a bee wrote there. |
@@ -47,17 +47,17 @@ The tones humd and a bee keep each other in step with.
 |---|---|
 | **breath** | humd accepting a hello, and keeping the bee in step. A forager's breath says what it can reach, breathed again when that changes. |
 | **echo** | the acknowledgement of a tone, carrying its rid; with `ok: false` it is a refusal. An echo ends the exchange. |
-| **pulse** | a moment in a cell's life, with the nurse's headroom after it. |
+| **pulse** | a moment in a cell's life, spawned, ready, idle, evicted or dead, with the nurse's headroom after it. |
 | **advisory** | what the thrum tells a bee to fix while still admitting it: a `log` tone whose `fields.advisory` is the code. |
 
 ## Hives and bees
 
 | term | meaning |
 |---|---|
-| **hive** | the *kind*. A directory with an `Orchfile` is a hive, and that is the whole test; what it takes to be a bee of it is the hive's own business. Running and sounding are its bees' work. `claude-cli` is a hive; `openai-server` is a hive; `paid-oracle` is a hive. |
+| **hive** | the *kind*. A directory with an Orchfile is a hive. Named by the Orchfile containing root directory. It governs the participation of bees. |
 | **hive installation** | teaching a humd a kind (`hum hive <ref> install`). It records the hive on that humd and runs the hive's `hive-install` unit, if it has one; everything else the hive runs is its own business. A humd understands a bee through a hive installed there, and routes to a remote bee only of a kind it was taught. |
-| **bee** | a *participant*. A bee is a key: its `hid` is `bee_<sha256(pubkey)>`, filed at `bees/<hid>.key`. Whatever signs a hello with that key is the bee, be it a process its hive started, a runtime hosting many bees, or a service on a phone. The hello names the `hive` it belongs to, and the bee does the one [role](#roles) it was entered for. |
-| **entering** | a hive signing a bee in (`hum bee enter --hive <hive> --as <label> --role <role>`), minting its key and recording it under the hive by a label the hive knows it by, with the role it plays, so the same label is always the same bee. humd admits only a hello signed by an entered key, under the hive and role it entered. Starting a process is the hive's to do. |
+| **bee** | a *participant*. Its `hid` is `bee_<sha256(pubkey)>`, and its key is filed at `bees/<hid>.key`. Whatever signs a hello with that key is the bee, be it a process its hive started, a runtime hosting many bees, or a service on a phone. The hello names the `hive` it belongs to, and the bee does the one [role](#roles) it was entered for. |
+| **entering** | a hive signing a bee in (`hum bee enter --hive <hive> --as <label> --role <role>`): it mints the bee's key and records it under the hive, by label and role, so the same label is always the same bee. humd admits only a hello signed by an entered key. |
 | **exiting** | a hive signing a bee out: humd refuses its next hello. |
 | **reentering** | a hive signing an exited bee back in. |
 | **nestler** | a bee between its hello and the breath that admits it. |
@@ -80,16 +80,16 @@ alone.
 
 | term | meaning |
 |---|---|
-| **forager** | the bee that prompts. It brings the outside world into the thrum, an HTTP / gRPC / SMS / stdio surface, and opens blooms. A tendril for a tool it put on its prompt reaches back to it. |
-| **nurse** | grows blooms in its cells. It claims the models it serves and its headroom, takes `chi:"prompt"` and answers with `chi:"unfurl"`s and a `chi:"wilt"`, reaching tendrils for its cells. All inference is nursing, and what it makes is words. |
-| **builder** | changes the world. It works the host it is on, running what a bloom composes there: a shell (`bash`) today, anything executable in time. A bloom says where it builds with its `cwd`, `hum://<humdid>/<path>` (`hum:///<path>` for the bee's own humd), and `hum://<humdid>` alone starts the shell in the home directory of that host. A bloom that leaves `cwd` out builds at its forager's humd's home, and only when the forager `builds`. |
+| **forager** | the bee that prompts. It brings the outside world into the thrum and opens blooms. A tendril for a tool it put on its prompt reaches back to it, and it may reach a tendril itself. |
+| **nurse** | grows blooms in its cells. It claims the models it serves and its headroom, takes `chi:"prompt"` and answers with `chi:"unfurl"`s and a `chi:"wilt"`, reaching tendrils for its cells. All inference is nursing, and what it makes is petals. |
+| **builder** | changes the world. It works the host it is on, running what a bloom composes there: a shell (`bash`) today, anything executable in time. A bloom's `cwd` says which humd's builder it reaches. |
 | **attendant** | serves the tools it offers, fixed and named, and those alone, whether they read the world or change it. The scents of the models it names are among them. The line with a builder is who writes what runs: on a builder the bloom does, on an attendant the attendant does. |
 
 ## humd
 
 | term | meaning |
 |---|---|
-| **humd** | the daemon process, and hum's kernel. A coordination node: it admits bees, routes between them and gossips with its peers. Cells live in the nests of nurses. |
+| **humd** | the daemon process, and hum's kernel. A coordination node: it admits bees, routes between them, gossips with its peers, and sustains thehum. |
 | **hid** | who a party is: the sha256 of its Ed25519 public key, prefixed by what it is, `bee_` for a bee and `humd_` for a humd. A tone crossing humds names them by hid in `from` and `to`. |
 | **thehum** | the chi log a humd sustains: every tone it hears or sounds, signed, sequenced and hash-chained into the humd's own chain. A bee reads a chain back with a `backfill`, one `backfill-event` per tone. |
 
@@ -99,13 +99,12 @@ Where a nurse's cells live.
 
 | term | meaning |
 |---|---|
-| **nest** | the cells a nurse hosts and the blooms waiting for one. It has room for so many cells (`maxCells`), and the nurse's headroom comes from that. A hive turns it on by building its nurse on hum-nest, and sets it in the `nest` section of its `hives/<hive>.json`. |
-| **cell** | the compute itself, in a nurse's nest: where a `chi:"prompt"` grows into `chi:"unfurl"`s and a `chi:"wilt"`. A cell is empty or has a bloom in it. It has a model, and it is kept for one sid, whose blooms alone grow in it, or **open**, and any bloom of its model grows there, one at a time. The cell is where the hive meets the flower: a comb is made of cells, and so is every plant. |
+| **nest** | where biodiverse fusion thrives hosted by cells: the cells a nurse hosts and the blooms waiting for one. It has room for so many cells (`maxCells`), and the nurse's headroom comes from that. |
+| **cell** | whatever grows a bloom, in a nurse's nest: a process, a call, a person. A cell is empty or has a bloom in it. It has a model, and it is kept for one sid, whose blooms alone grow in it, or **open**, and any bloom of its model grows there, one at a time. The cell is where the hive meets the flower: a comb is made of cells, and so is every plant. |
 | **raise** | a nurse making a cell for a bloom still waiting for one, from an egg, when its nest asks. A cell may also come to a nest of its own accord. |
 | **egg** | what a nest hands its nurse to raise a cell from: the sid, the model, where the bloom builds, the cell's bounds, and the prompt. |
 | **headroom** | how many more blooms a nurse has a cell for, which it claims on its hello and on each cell pulse: its empty cells, and the cells it may still raise. humd sends a prompt to a nurse with room, here or on a peer, and a bloom that reaches a full nest waits there. |
-| **bounds** | what a nest holds a cell to when the cell runs on a machine: how long it may sit idle once its tendrils have all returned (`idleMs`), how long it may live (`wallClockMs`), and what its process may take (`rssBytes`, `fdCount`, `cpuSecs`, `nice`). The machine's terms are kept here alone. An open cell is outside them. |
-| **brood** | a cell coming from cold to ready. Once brooded it accepts prompts, and its nurse pulses `cell-ready` with its id, model and tools. |
+| **bounds** | what a nest holds a cell to: how long it may sit idle once its tendrils have all returned (`idleMs`), how long it may live (`wallClockMs`), and, where its nurse applies them on Linux, what its process may take (`rssBytes`, `fdCount`, `cpuSecs`, `nice`). An open cell is outside them. |
 
 ## The bloom
 
@@ -162,7 +161,7 @@ Said on its prompt.
 
 | term | meaning |
 |---|---|
-| **tendril** | a brokered tool call. It reaches across the thrum for execution (`tendril-reach`), may carry what it grasps on its way (`tendril-meta`), and comes back with what it grasped (`tendril-result`). A `cancel` under its `callId` lets it go early. |
+| **tendril** | a tool call a cell makes, brokered by humd. It reaches (`tendril-reach`), may carry what it grasps on its way (`tendril-meta`), and comes back with what it grasped (`tendril-result`). A `cancel` under its `callId` lets it go early. |
 | **bash** | the thrum's own shell tendril, served by a builder where the bloom builds. |
 | **scent** | where a text sits among others: numbers near the scents of texts that mean alike, as a bee knows one flower from another by its smell. Distilling one is a tool call, served by an attendant through the thrum's `scent` tendril. |
 
@@ -174,12 +173,6 @@ Said on its prompt.
 | **gossip** | a tone a humd fans to every peer, and each to every other, heard once by its `msg_id`. How a hive's announcements and the rest of the mesh's news travel. |
 | **attach** | a forager joining a sid as an observer, on this humd or another: the tones of the sid's blooms then come to it too. |
 | **detach** | the observer stopping. |
-
-## Observation
-
-| term | meaning |
-|---|---|
-| **drone** | humd's sentinel over a line of blooms. It reads heartbeats, pending echoes and wane, and judges the line ok, drifting or dead. It is built in humd and still to be wired to the tones: humd receives `drone` and `drone-retrofit` and sets them aside. |
 
 ## Measure
 
@@ -194,6 +187,7 @@ Words kept for what the hum grows next.
 
 | term | meaning |
 |---|---|
+| **drone** | humd's sentinel over a line of blooms. It reads heartbeats, pending echoes and wane, and judges the line ok, drifting or dead. |
 | **receiver** | the bee that makes honey, turning what blooms yield into lasting value. Inference only makes nectar. |
 | **honey** | the lasting value a receiver makes from nectar. |
 | **species** | mason, carpenter, bumble and the rest, kept for a future of their own. |

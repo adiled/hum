@@ -11,7 +11,7 @@ description: "how to build a hive, install it on a humd, and the bees that humd 
 
 - A **humd** is a coordination node: it admits bees, routes between them and gossips with its peers.
 - A **hive** is the kind, such as `claude-cli`, `openai-server` or `paid-oracle`: a directory with an `Orchfile`. Its bees do the running.
-- A **bee** is a participant: a key its hive entered, and whatever signs a hello with that key, be it a process on this machine, a runtime hosting many bees, or a service on a phone.
+- A **bee** is a participant: whatever signs a hello with a key its hive entered, be it a process on this machine, a runtime hosting many bees, or a service on a phone.
 - A bee does one job, its **role**, set when its hive enters it. A hive that wants two jobs enters two bees.
   - A **forager** prompts: it brings work in from an outside wire, whether HTTP, gRPC, SMS or a DTN bundle, and carries the bloom back.
   - A **nurse** grows blooms: it accepts `chi:"prompt"` and unfurls the bloom in its cells until it wilts.

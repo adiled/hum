@@ -93,7 +93,7 @@ whatever it runs. A failed unit takes the record back. `hum hive <ref>
 uninstall` forgets the hive; what the hive started is its own to stop.
 
 ### `bee`
-Bees are the participants humd hears from. A bee is a key its hive
+Bees are the participants humd hears from. A bee signs its hello with a key its hive
 entered. `hum bee enter --hive <hive> --role <role> --as <label>` signs one in under
 the hive and prints its id: the same bee every time for one label, so a
 process can enter itself at each start and a runtime can hold one bee per
