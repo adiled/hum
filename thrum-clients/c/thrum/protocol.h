@@ -48,11 +48,10 @@ static const thrum_field THRUM_FIELDS_ENVELOPE[12] = {
     {"ext", THRUM_FIELD_OBJECT, true},
 };
 
-static const thrum_field THRUM_FIELDS_HELLO_BODY[16] = {
+static const thrum_field THRUM_FIELDS_HELLO_BODY[15] = {
     {"protoVersion", THRUM_FIELD_STRING, false},
     {"hive", THRUM_FIELD_STRING, false},
     {"role", THRUM_FIELD_STRING, false},
-    {"builds", THRUM_FIELD_BOOL, true},
     {"version", THRUM_FIELD_STRING, true},
     {"hid", THRUM_FIELD_STRING, false},
     {"pubkey", THRUM_FIELD_STRING, false},
@@ -312,7 +311,7 @@ static const thrum_view THRUM_ENVELOPE = {NULL, THRUM_FIELDS_ENVELOPE, 12};
 #define THRUM_VIEW_COUNT 31
 
 static const thrum_view THRUM_VIEWS[THRUM_VIEW_COUNT] = {
-    {"hello", THRUM_FIELDS_HELLO_BODY, 16},
+    {"hello", THRUM_FIELDS_HELLO_BODY, 15},
     {"prompt", THRUM_FIELDS_PROMPT_BODY, 18},
     {"cancel", THRUM_FIELDS_CANCEL_BODY, 1},
     {"cleanup", NULL, 0},

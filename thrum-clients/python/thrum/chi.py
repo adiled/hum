@@ -6,7 +6,7 @@
 
 from __future__ import annotations
 
-THRUM_VERSION = "0.9.0"
+THRUM_VERSION = "0.9.1"
 
 class Chi:
     """Every wire-known chi value. Adding a new variant bumps the

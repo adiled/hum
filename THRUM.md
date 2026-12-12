@@ -248,9 +248,6 @@ share this single protocol.
   the entered key the `hid` names (see [hives/README.md](hives/README.md)).
 - `role` is the one job the bee does, set when its hive entered it:
   `forager`, `nurse`, `builder` or `attendant` ([Roles](#roles)).
-- `builds: true` on a forager's hello says its blooms build where it is:
-  a prompt of its that leaves `cwd` out builds in the home directory of
-  its humd's host ([Where a bloom builds](#where-a-bloom-builds)).
 - `chis` (note: plural) is the list of chi values this bee speaks
   and expects to receive. **Distinct from `chi`** at the top level —
   `chi` is the discriminator (this tone IS a hello); `chis` is the
@@ -460,10 +457,10 @@ nestled on as `hum:///<path>`, so it knows the place is its own.
   host.
 - `hum:///<path>`, its host left empty, is the bee's own humd: the forager's
   when a forager says it, the nurse's when humd hands it on.
-- A prompt that leaves `cwd` out builds in the home directory of the
-  forager's own humd, and only when the forager's hello says `builds:
-  true`. Otherwise building is off for the bloom, and its `bash`
-  reaches are answered as unserved.
+- A prompt that leaves `cwd` out builds where an earlier prompt of its
+  sigil placed it. A bloom no prompt has placed builds nowhere: its
+  tools come bare of `bash`, and its `bash` reaches are answered as
+  unserved. A forager whose blooms build at home says `hum:///`.
 - A `cwd` other than a `hum://` address is dropped, with the
   `cwd-not-hum` advisory, and the prompt is taken as leaving it out.
 
@@ -764,7 +761,6 @@ announce self: hive, role, signed identity
 | `protoVersion` | `string` | the THRUM version the bee speaks; another major is refused, another minor advised |
 | `hive` | `string` | the hive the bee belongs to; it must be installed on the humd |
 | `role` | `role` | the one job it was entered for |
-| `builds` | `bool?` | a forager whose blooms build where it is |
 | `version` | `string?` | the bee's own version, semver |
 | `hid` | `string` | who the bee is: the hash of its key |
 | `pubkey` | `string` | the bee's ed25519 public key, hex |
@@ -787,7 +783,7 @@ open a bloom: its petals, the blooms before it, and how it should grow
 | field | type | meaning |
 |---|---|---|
 | `modelId` | `string?` | the model to grow it; any nurse with room, growing with a model of its own, when absent |
-| `cwd` | `string?` | where the bloom builds: hum://<humdid>/<path>, or hum:///<path> on the bee's own humd |
+| `cwd` | `string?` | where the bloom builds: hum://<humdid>/<path>, or hum:///<path> on the bee's own humd; where its sigil was last placed, or nowhere, when absent |
 | `systemPrompt` | `string?` | the words the cell is given before the bloom's |
 | `text` | `string?` | the words, when the bloom is only words |
 | `content` | `[petal]?` | the petals the bloom opens with |
@@ -1301,6 +1297,7 @@ a moment in a cell's life
 
 | THRUM_VERSION | what changed |
 |---|---|
+| 0.9.1 | a hello's `builds` is gone: a bloom builds only where a prompt's `cwd` places it, a prompt that leaves `cwd` out builds where its sigil was last placed, and a bloom no prompt has placed builds nowhere; a forager whose blooms build at home sends `cwd: "hum:///"` |
 | 0.9.0 | a tendril's answerer may send what it grasps on its way as `tendril-meta`, which humd carries to the bee that reached; a `cancel` carrying a `callId` stops that one tendril |
 | 0.8.1 | every tone humd carries from a bee says which bee sounded it: the envelope's `bid`, written by humd |
 | 0.8.0 | hello names its `hive` and its one `role` (`forager`, `nurse`, `builder`, `attendant`; was `roles`, and before that `bee`), both required, and is signed by a key its hive entered for that role; bee hids are `bee_`; `sigil(sid)` drops its nest; a nurse claims `headroom` on hello and `pulse`; cells move out of humd into nests; `permission-ask` and `release-permit` are gone, and the drone `load`'s `pending_permissions` with them. The thrum declares `bash`, which a builder serves; a prompt's `cwd` is where its bloom builds, `hum://`, and a forager's hello may say `builds`; humd hands a nurse the bloom's tools in the prompt's `tools`, so `provides`, `foragerTools`, `provided` and `disallowedTools` are gone. The wire speaks hum's building blocks: `chunk` is `unfurl` (a petal growing, by kind), `finish` is `wilt`, `usage` is `nectar`, `tool-*` are `tendril-*`, subagents are `scout`s, `session-ready` folds into the `cell-ready` pulse, breath carries `sigils`, and a forager's breath what it can reach (`models`, `scents`, `tools`), breathed again on change; prompt `content` is petals, and a prompt says how its bloom grows, `scion` among it; a prompt's `graft` carries the blooms before it, so a petal's `role` and `petal-cell` are gone, and a prompt whose content is empty grows on from its graft; the thrum declares `scent`, which an attendant serves by model; a reach for a forager's own tool comes back to the nurse that reached; a cancel and a cleanup follow a bloom to the peer that grows it; a prompt that leaves `modelId` out goes to any nurse with room, and one whose model is beyond every nurse is refused with `code: "no-nurse"`; `backfill-event`, which humd always sounded, is in the range |

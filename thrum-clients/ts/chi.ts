@@ -4,7 +4,7 @@
 // every cargo build of thrum-core (build.rs). Manual regen:
 // `cargo run -p codegen`.
 
-export const THRUM_VERSION = "0.9.0" as const;
+export const THRUM_VERSION = "0.9.1" as const;
 
 // Every wire-known chi value. Adding a new variant bumps the
 // protocol minor; renaming/removing bumps major.

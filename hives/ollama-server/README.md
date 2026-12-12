@@ -84,8 +84,7 @@ routes among them.
 | an error status, or an `{"error": ..., "done": true}` line once a stream has begun | `chi:"error"`, for example humd's `no-nurse` |
 | a client that goes away mid-bloom | `chi:"cancel"` |
 
-The forager's hello leaves `builds` out, and its prompts leave `cwd`
-out, so building is off for its blooms.
+The forager's prompts leave `cwd` out, so its blooms build nowhere.
 
 ### A conversation
 

@@ -9,8 +9,8 @@ description: "a builder: the host it runs on, lent to the blooms that build ther
 
 Its one bee is entered as a builder. A bloom builds here when its
 prompt's `cwd` names this humd, `hum://<humdid>/<path>` (`hum:///<path>`
-from a forager on this humd), or when it leaves `cwd` out and its
-forager, on this humd, says `builds`. A bloom that builds carries the
+from a forager on this humd), or when an earlier prompt of its sigil
+did. A bloom that builds carries the
 thrum's `bash` tendril among its tools, and humd brings each reach for
 it to the builder on the humd where the bloom builds, this one or a
 peer.

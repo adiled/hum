@@ -113,7 +113,6 @@ Give the client your role and your hello's own fields. It adds `chi`, `rid`, `hi
 | `hid`, `from`, `pubkey`, `signedAt`, `signature` | who you are, proven: the id your hive entered you as, and a signature by its key (below); the client sets them |
 | `models` | a nurse: the model ids it grows; an attendant: the models it distils a `scent` by |
 | `tools` | an attendant: the tool defs it serves, each `{name, description, inputSchema}`; humd reads them from an attendant alone |
-| `builds` | a forager: its blooms build where it is, so a prompt of its that leaves `cwd` out builds at its humd's home |
 | `headroom` | a nurse: `{freeSlots, totalSlots}`, how many more blooms it has a cell for, and its open cells with the most it may raise |
 | `propensity` | `{statefulness, richness, wire}` (above) |
 | `chis` | the chi values you speak; humd sends a bee that lists them only those among the tones it fans out to a sigil, and a bee with an empty list every one |

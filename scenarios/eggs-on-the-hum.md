@@ -94,9 +94,9 @@ laptop (humd-L)          server (humd-S)          workstation (humd-W)      phon
 
 - **The workstation's builder is missing**. humd-W answers the reach
   itself, `isError` with "no builder", so the cell hears why at once.
-- **The prompt leaves cwd out**. The bloom builds only when its
-  forager's hello says `builds`; otherwise the nurse's tools come bare
-  of `bash`, and a reach for it is answered unserved.
+- **The prompt leaves cwd out**. The bloom builds where its sigil was
+  last placed, or nowhere: the nurse's tools come bare of `bash`, and a
+  reach for it is answered unserved.
 - **Phone attaches after the wilt**. Short of wane catch-up the phone
   misses it and the SMS stays unsent; late-attach should still replay it.
 - **Cross-humd auth fail**. A forged HumdId on the phone: humd-S must

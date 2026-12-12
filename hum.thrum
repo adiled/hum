@@ -34,7 +34,7 @@
 # tables are read out of it. For what a party does with a tone, THRUM.md
 # wins.
 
-THRUM 0.9.0
+THRUM 0.9.1
 
 ENVELOPE
 DOC what every tone carries, whatever its chi
@@ -76,8 +76,6 @@ FIELD hive string
 DOC the hive the bee belongs to; it must be installed on the humd
 FIELD role role
 DOC the one job it was entered for
-FIELD builds bool?
-DOC a forager whose blooms build where it is
 FIELD version string?
 DOC the bee's own version, semver
 FIELD hid string
@@ -111,7 +109,7 @@ CARRIES ensemble
 FIELD modelId string?
 DOC the model to grow it; any nurse with room, growing with a model of its own, when absent
 FIELD cwd string?
-DOC where the bloom builds: hum://<humdid>/<path>, or hum:///<path> on the bee's own humd
+DOC where the bloom builds: hum://<humdid>/<path>, or hum:///<path> on the bee's own humd; where its sigil was last placed, or nowhere, when absent
 FIELD systemPrompt string?
 DOC the words the cell is given before the bloom's
 FIELD text string?

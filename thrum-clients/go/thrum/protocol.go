@@ -27,7 +27,6 @@ type HelloBody struct {
 	ProtoVersion string `json:"protoVersion"`
 	Hive string `json:"hive"`
 	Role string `json:"role"`
-	Builds *bool `json:"builds,omitempty"`
 	Version *string `json:"version,omitempty"`
 	Hid string `json:"hid"`
 	Pubkey string `json:"pubkey"`

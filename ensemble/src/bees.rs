@@ -17,8 +17,6 @@ pub struct BeeManifest {
     pub bind: Option<BindAddr>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub role: Option<thrum_core::Role>,
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub builds: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hid: Option<crate::Hid>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -73,7 +71,6 @@ impl BeeManifest {
             source: None,
             bind: None,
             role: None,
-            builds: false,
             models: Vec::new(),
             tools: Vec::new(),
             hid: None,
