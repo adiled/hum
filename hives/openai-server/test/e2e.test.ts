@@ -35,7 +35,7 @@ const readFile = { type: "function" as const, function: { name: "readFile", para
 
 beforeAll(async () => {
   up = await upstream();
-  h = await hum(up.url, { keys: ["lab"], config: { builds: true } });
+  h = await hum(up.url, { keys: ["lab"], config: { trustCallerCwd: true } });
   ai = new OpenAI({ baseURL: h.base, apiKey: h.keys.lab, maxRetries: 0, timeout: 20_000, fetch: wire(offSpec) });
 }, 120_000);
 

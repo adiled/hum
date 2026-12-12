@@ -142,7 +142,7 @@ export async function responses(ctx: Ctx, who: Caller, req: IncomingMessage, res
   const continuing = held !== undefined && !ctx.sigils.growing(held);
   const { graft, content } = opening(said);
   const line = lineOf(req);
-  const cwd = cwdOf(req, ctx.config.builds);
+  const cwd = cwdOf(req, ctx.config.trustCallerCwd);
   const sid = held !== undefined && continuing
     ? held
     : before?.sid && !ctx.sigils.growing(before.sid)

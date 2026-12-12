@@ -10,7 +10,7 @@
 //   timeoutMs     how long one request may take (OPENAI_SERVER_TIMEOUT_MS; 15 minutes)
 //   rate          { capacity, refillPerSec } for each key; no limit when unset
 //   scents        the upstream models the scent attendant distils by; by default those whose id says embed
-//   builds        whether a caller may name where its conversation builds, with X-Hum-Cwd (OPENAI_SERVER_BUILDS; false)
+//   trustCallerCwd  whether a caller may name where its conversation builds, with X-Hum-Cwd (OPENAI_SERVER_TRUST_CALLER_CWD; false)
 
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -31,7 +31,7 @@ export interface Config {
   timeoutMs: number;
   rate?: Rate;
   scents?: string[];
-  builds: boolean;
+  trustCallerCwd: boolean;
 }
 
 function xdg(name: string, fallback: string): string {
@@ -89,6 +89,6 @@ export function loadConfig(): Config {
     timeoutMs: num(env.OPENAI_SERVER_TIMEOUT_MS) ?? num(f.timeoutMs) ?? 15 * 60_000,
     rate: capacity && refillPerSec ? { capacity, refillPerSec } : undefined,
     scents: strings(f.scents),
-    builds: flag(env.OPENAI_SERVER_BUILDS) ?? flag(f.builds) ?? false,
+    trustCallerCwd: flag(env.OPENAI_SERVER_TRUST_CALLER_CWD) ?? flag(f.trustCallerCwd) ?? false,
   };
 }

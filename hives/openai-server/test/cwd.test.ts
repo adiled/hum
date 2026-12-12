@@ -1,5 +1,5 @@
 // X-Hum-Cwd: where a caller's conversation builds, taken only when the
-// server's config says `builds`.
+// server's config says `trustCallerCwd`.
 
 import { describe, expect, test } from "bun:test";
 import type { IncomingMessage } from "node:http";
@@ -32,11 +32,11 @@ describe("X-Hum-Cwd", () => {
     expect(cwdOf(req({}), false)).toBeUndefined();
   });
 
-  test("a server that lends no host refuses it with a 403 that says how to lend one", () => {
+  test("a server that does not trust a caller's cwd refuses it with a 403 that says how to", () => {
     const e = failed(() => cwdOf(req({ "x-hum-cwd": "/tmp" }), false));
     expect(e.status).toBe(403);
-    expect(e.code).toBe("builds_off");
-    expect(e.message).toContain("OPENAI_SERVER_BUILDS");
+    expect(e.code).toBe("cwd_untrusted");
+    expect(e.message).toContain("OPENAI_SERVER_TRUST_CALLER_CWD");
   });
 
   test("anything else is a 400", () => {

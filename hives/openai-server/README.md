@@ -155,9 +155,9 @@ the server ran; that `bash` keeps its name over a caller's own tool named
 `bash`. humd keeps the place for the conversation's sigil, so a turn
 without the header builds where the last one placed it, and a turn with
 a new one moves it. The server takes the header only when its config
-says `builds`, since every caller it lets in may then run what that
+says `trustCallerCwd`, since every caller it lets in may then run what that
 host's user can, on this humd and on every peer that lends a builder;
-without `builds` it answers the header with a 403. A conversation the
+without it, the server answers the header with a 403. A conversation the
 caller leaves unplaced carries no `bash` of humd's, and a caller's own
 tool named `bash` reaches the caller like any other.
 
@@ -201,7 +201,7 @@ Each comes in OpenAI's error shape.
 |---|---|
 | 400 | this server or the nurse refuses to grow the request |
 | 401 | the key is missing or wrong |
-| 403 | the request names a place to build with `X-Hum-Cwd`, and the config leaves `builds` off |
+| 403 | the request names a place to build with `X-Hum-Cwd`, and the config leaves `trustCallerCwd` off |
 | 404 | the model is missing from every nurse |
 | 413 | the body is over 64 MiB |
 | 429 | the key is past its rate |
@@ -226,7 +226,7 @@ last event, which in the Responses API, whose stream begins at once, is
 | | `cors` | off | origins a browser may call from, or `"*"` |
 | | `rate` | off | `{ "capacity": 60, "refillPerSec": 1 }`: a bucket for each key |
 | | `scents` | ids that say `embed` | the upstream models `scent` distils by |
-| `OPENAI_SERVER_BUILDS` | `builds` | `false` | whether a caller may place its conversation with `X-Hum-Cwd`, and so run `bash` there |
+| `OPENAI_SERVER_TRUST_CALLER_CWD` | `trustCallerCwd` | `false` | whether a caller may place its conversation with `X-Hum-Cwd`, and so run `bash` there |
 | `OPENAI_API_BASE` | | `https://api.openai.com/v1` | the API `main` and `scent` call |
 | `OPENAI_API_KEY` | | | its key |
 

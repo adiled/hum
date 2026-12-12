@@ -62,7 +62,7 @@ export async function chat(ctx: Ctx, who: Caller, req: IncomingMessage, res: Ser
   const continuing = held !== undefined && !ctx.sigils.growing(held);
   const { graft, content } = opening(said);
   const line = lineOf(req);
-  const cwd = cwdOf(req, ctx.config.builds);
+  const cwd = cwdOf(req, ctx.config.trustCallerCwd);
   const sid = held !== undefined && continuing ? held : line !== undefined ? ctx.sigils.named(rq.label, line) : ctx.sigils.continuing(rq.label, graft);
   const open = continuing
     ? { answers: given }
