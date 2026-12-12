@@ -301,7 +301,6 @@ where
                         .to_string();
                     let mut manifest = ensemble::BeeManifest::new(name, version, proto);
                     manifest.role = hives::role_of(body);
-                    manifest.builds = body.get("builds").and_then(Value::as_bool).unwrap_or(false);
                     manifest.models = body
                         .get("models")
                         .and_then(Value::as_array)
@@ -989,11 +988,7 @@ impl HumdSink {
         if !local {
             return None;
         }
-        if let Some(site) = self.build_sites.read().get(sid).cloned() {
-            return Some(site);
-        }
-        let builds = self.manifests.read().get(client_id).is_some_and(|m| m.builds);
-        builds.then(|| BuildSite { humd: here, path: String::new() })
+        self.build_sites.read().get(sid).cloned()
     }
 
     fn advise_cwd_not_hum(&self, client_id: &str, cwd: &str, why: &str) {
@@ -1851,8 +1846,6 @@ impl ToneSink for HumdSink {
                     manifest.source = source;
                     manifest.bind = bind;
                     manifest.role = role;
-                    manifest.builds = role == Some(Role::Forager)
-                        && tone.get("builds").and_then(Value::as_bool).unwrap_or(false);
                     manifest.models = models.clone();
                     manifest.headroom = hives::headroom_of(&tone);
                     manifest.hid = signed_hid;

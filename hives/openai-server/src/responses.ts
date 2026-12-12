@@ -22,7 +22,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { answers, fromResponses, opening, type Said } from "./conversation.ts";
 import { grow, mcpCallOf, usageOf, type Grown, type Listener } from "./growth.ts";
 import { growthOf, modelFor, prompt, type Caller, type Ctx } from "./hive.ts";
-import { bad, gone, HttpError, lineOf, readJson, sendJson, Sse } from "./http.ts";
+import { bad, cwdOf, gone, HttpError, lineOf, readJson, sendJson, Sse } from "./http.ts";
 import { toolsFromOpenAI } from "./tools.ts";
 
 interface Body {
@@ -142,6 +142,7 @@ export async function responses(ctx: Ctx, who: Caller, req: IncomingMessage, res
   const continuing = held !== undefined && !ctx.sigils.growing(held);
   const { graft, content } = opening(said);
   const line = lineOf(req);
+  const cwd = cwdOf(req, ctx.config.trustCallerCwd);
   const sid = held !== undefined && continuing
     ? held
     : before?.sid && !ctx.sigils.growing(before.sid)
@@ -156,6 +157,7 @@ export async function responses(ctx: Ctx, who: Caller, req: IncomingMessage, res
       prompt: prompt(sid, model, {
         content,
         graft,
+        cwd,
         systemPrompt: said.system,
         tools: toolsFromOpenAI(body.tools),
         ...growthOf({

@@ -6,7 +6,7 @@
 
 package thrum
 
-const ThrumVersion = "0.9.0"
+const ThrumVersion = "0.9.1"
 
 // Chi is the discriminator on every tone.
 type Chi string

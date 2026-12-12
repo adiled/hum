@@ -270,8 +270,8 @@ as the server does.
 Its hello lists the chis `hello`, `prompt`, `cancel`, `cleanup`,
 `unfurl`, `wilt`, `error`, `tendril-reach` and `tendril-result`, and
 names where it listens (`bind`), for the ensemble's manifest of it. Its
-hello leaves `builds` out and its requests leave `cwd` out, so building
-is off for its blooms: a `bash` reach is answered as unserved.
+requests leave `cwd` out, so its blooms build nowhere: a `bash` reach is
+answered as unserved.
 
 ## Still to come
 

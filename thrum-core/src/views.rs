@@ -10,8 +10,6 @@ pub struct HelloBody {
     pub hive: String,
     pub role: String,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub builds: Option<bool>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub version: Option<String>,
     pub hid: String,
     pub pubkey: String,

@@ -49,7 +49,6 @@ class HelloBody:
     pubkey: str
     signed_at: int
     signature: str
-    builds: Optional[bool] = None
     version: Optional[str] = None
     models: Optional[list[str]] = None
     tools: Optional[list[Any]] = None
@@ -68,7 +67,6 @@ class HelloBody:
         "pubkey": "pubkey",
         "signed_at": "signedAt",
         "signature": "signature",
-        "builds": "builds",
         "version": "version",
         "models": "models",
         "tools": "tools",

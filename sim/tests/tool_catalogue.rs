@@ -27,11 +27,10 @@ async fn nurse(humd: &sim::SimHumd) -> (String, Receiver<Value>) {
     .await
 }
 
-async fn forager(humd: &sim::SimHumd, builds: bool) -> (String, Receiver<Value>) {
+async fn forager(humd: &sim::SimHumd) -> (String, Receiver<Value>) {
     nestle(humd, json!({
         "chi": "hello", "role": "forager", "hive": "openai-server", "version": "0.0.0",
         "protoVersion": thrum_core::THRUM_VERSION,
-        "builds": builds,
     }))
     .await
 }
@@ -87,10 +86,11 @@ async fn a_bloom_is_handed_every_tool_it_may_reach() {
         .await
         .expect("an attendant serves quote");
     let (_n, mut nurse_rx) = nurse(&humd).await;
-    let (f, _forager_rx) = forager(&humd, true).await;
+    let (f, _forager_rx) = forager(&humd).await;
     tokio::time::sleep(Duration::from_millis(100)).await;
 
     prompt(&humd, &f, "hum-tools-1", json!({
+        "cwd": "hum:///",
         "tools": [
             { "name": "read", "description": "file read",
               "inputSchema": { "type": "object", "properties": { "path": { "type": "string" } } } },
@@ -105,7 +105,7 @@ async fn a_bloom_is_handed_every_tool_it_may_reach() {
         assert!(t["inputSchema"].is_object(), "every tool has an object inputSchema: {t}");
     }
     assert_eq!(handed["tools"][1]["description"], "mock quote", "the attendant's quote wins the name");
-    assert_eq!(handed["cwd"], "hum:///", "a forager that builds builds at home, and the nurse is told home is its own");
+    assert_eq!(handed["cwd"], "hum:///", "a bloom placed at home builds there, and the nurse is told home is its own");
     for gone in ["foragerTools", "provided", "disallowedTools"] {
         assert!(handed.get(gone).is_none(), "{gone} is not on the wire");
     }
@@ -126,7 +126,7 @@ async fn bash_reaches_the_builder_where_the_bloom_builds() {
     .await
     .expect("a builder lends this host");
     let (n, mut nurse_rx) = nurse(&humd).await;
-    let (f, _forager_rx) = forager(&humd, false).await;
+    let (f, _forager_rx) = forager(&humd).await;
     tokio::time::sleep(Duration::from_millis(100)).await;
 
     prompt(&humd, &f, "hum-builds-1", json!({ "cwd": "hum:///repo" })).await;
@@ -223,7 +223,7 @@ async fn a_place_on_another_humd_reaches_a_nurse_by_its_full_address() {
     let elsewhere = ensemble::Hid::random_humd();
 
     let (_n, mut nurse_rx) = nurse(&humd).await;
-    let (f, _forager_rx) = forager(&humd, false).await;
+    let (f, _forager_rx) = forager(&humd).await;
     tokio::time::sleep(Duration::from_millis(100)).await;
 
     let there = format!("hum://{}/work", elsewhere.to_hex());
@@ -239,7 +239,7 @@ async fn a_bloom_that_builds_nowhere_hears_bash_answered_unserved() {
     let humd = sim.spawn_humd(ensemble::Hid::random_humd()).await;
 
     let (n, mut nurse_rx) = nurse(&humd).await;
-    let (f, _forager_rx) = forager(&humd, false).await;
+    let (f, _forager_rx) = forager(&humd).await;
     tokio::time::sleep(Duration::from_millis(100)).await;
 
     prompt(&humd, &f, "hum-nowhere-1", json!({})).await;
@@ -260,10 +260,10 @@ async fn a_bloom_built_where_no_builder_is_hears_bash_answered_unserved() {
     let humd = sim.spawn_humd(ensemble::Hid::random_humd()).await;
 
     let (n, mut nurse_rx) = nurse(&humd).await;
-    let (f, _forager_rx) = forager(&humd, true).await;
+    let (f, _forager_rx) = forager(&humd).await;
     tokio::time::sleep(Duration::from_millis(100)).await;
 
-    prompt(&humd, &f, "hum-unbuilt-1", json!({})).await;
+    prompt(&humd, &f, "hum-unbuilt-1", json!({ "cwd": "hum:///" })).await;
     heard(&mut nurse_rx, "prompt").await;
     reach_bash(&humd, &n, "hum-unbuilt-1", "ls").await;
     let grasped = heard(&mut nurse_rx, "tendril-result").await;
@@ -278,7 +278,7 @@ async fn a_forager_that_offers_its_own_bash_is_reached_when_the_bloom_builds_now
     let humd = sim.spawn_humd(ensemble::Hid::random_humd()).await;
 
     let (n, mut nurse_rx) = nurse(&humd).await;
-    let (f, mut forager_rx) = forager(&humd, false).await;
+    let (f, mut forager_rx) = forager(&humd).await;
     tokio::time::sleep(Duration::from_millis(100)).await;
 
     prompt(&humd, &f, "hum-own-bash-1", json!({
@@ -301,7 +301,7 @@ async fn a_cwd_that_is_not_hum_is_dropped_with_an_advisory() {
     let humd = sim.spawn_humd(ensemble::Hid::random_humd()).await;
 
     let (_n, mut nurse_rx) = nurse(&humd).await;
-    let (f, mut forager_rx) = forager(&humd, false).await;
+    let (f, mut forager_rx) = forager(&humd).await;
     tokio::time::sleep(Duration::from_millis(100)).await;
 
     prompt(&humd, &f, "hum-plain-1", json!({ "cwd": "/Users/op/repo" })).await;
@@ -327,7 +327,7 @@ async fn a_reach_no_bee_serves_is_answered_unserved() {
     let humd = sim.spawn_humd(ensemble::Hid::random_humd()).await;
 
     let (n, mut nurse_rx) = nurse(&humd).await;
-    let (f, mut forager_rx) = forager(&humd, false).await;
+    let (f, mut forager_rx) = forager(&humd).await;
     tokio::time::sleep(Duration::from_millis(100)).await;
 
     prompt(&humd, &f, "hum-unknown-1", json!({ "tools": [{ "name": "search" }] })).await;

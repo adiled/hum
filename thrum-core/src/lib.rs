@@ -14,4 +14,4 @@ pub use spec::{body_keys, envelope_keys, undeclared};
 pub use tendril::{BASH, BASH_TIMEOUT_MOST_MS, BASH_TIMEOUT_MS, BashArgs, SCENT, ScentArgs, Scents, bash_tool};
 pub use wane::WaneTracker;
 
-pub const THRUM_VERSION: &str = "0.9.0";
+pub const THRUM_VERSION: &str = "0.9.1";

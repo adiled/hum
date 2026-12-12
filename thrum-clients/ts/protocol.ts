@@ -26,7 +26,6 @@ export interface HelloBody {
   protoVersion: string;
   hive: string;
   role: string;
-  builds?: boolean;
   version?: string;
   hid: string;
   pubkey: string;

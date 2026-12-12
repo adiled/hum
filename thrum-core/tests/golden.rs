@@ -45,7 +45,6 @@ fn golden() -> Vec<Value> {
             proto_version: "0.8.0".into(),
             hive: "claude-cli".into(),
             role: "nurse".into(),
-            builds: None,
             version: Some("0.32.0".into()),
             hid: "bee_09".into(),
             pubkey: "0a".into(),
