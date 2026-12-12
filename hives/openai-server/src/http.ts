@@ -166,6 +166,24 @@ export function lineOf(req: IncomingMessage): string | undefined {
   return typeof named === "string" && named.trim().length > 0 ? named.trim() : undefined;
 }
 
+// Where a caller's conversation builds, from `X-Hum-Cwd`: a hum address,
+// `hum://<humd>/<path>` (a peer's id or alias, or none for this humd), or
+// an absolute path on this humd, taken as `hum:///<path>`. Only a server
+// whose config says `builds` takes it; humd then gives the bloom `bash`,
+// run by the builder on that humd. A custom header keeps a browser page
+// from setting it without passing CORS first.
+export function cwdOf(req: IncomingMessage, builds: boolean): string | undefined {
+  const named = req.headers["x-hum-cwd"];
+  const said = (Array.isArray(named) ? named[0] : named)?.trim();
+  if (!said) return undefined;
+  if (!builds) {
+    throw new HttpError(403, "this server lends no host to build on: set builds to true in hives/openai-server.json, or OPENAI_SERVER_BUILDS=1, to take X-Hum-Cwd", "builds_off", "X-Hum-Cwd");
+  }
+  if (said.startsWith("hum://")) return said;
+  if (said.startsWith("/")) return `hum://${said}`;
+  throw new HttpError(400, "X-Hum-Cwd is hum://<humd>/<path>, hum:///<path> for this humd, or an absolute path on this humd", "invalid_cwd", "X-Hum-Cwd");
+}
+
 export function bearerOf(req: IncomingMessage): string {
   const auth = req.headers.authorization;
   if (typeof auth === "string") {

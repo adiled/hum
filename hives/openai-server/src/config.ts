@@ -10,6 +10,7 @@
 //   timeoutMs     how long one request may take (OPENAI_SERVER_TIMEOUT_MS; 15 minutes)
 //   rate          { capacity, refillPerSec } for each key; no limit when unset
 //   scents        the upstream models the scent attendant distils by; by default those whose id says embed
+//   builds        whether a caller may name where its conversation builds, with X-Hum-Cwd (OPENAI_SERVER_BUILDS; false)
 
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -30,6 +31,7 @@ export interface Config {
   timeoutMs: number;
   rate?: Rate;
   scents?: string[];
+  builds: boolean;
 }
 
 function xdg(name: string, fallback: string): string {
@@ -59,6 +61,15 @@ function num(v: unknown): number | undefined {
   return typeof n === "number" && Number.isFinite(n) ? n : undefined;
 }
 
+function flag(v: unknown): boolean | undefined {
+  if (typeof v === "boolean") return v;
+  if (typeof v !== "string") return undefined;
+  const said = v.trim().toLowerCase();
+  if (["1", "true", "yes", "on"].includes(said)) return true;
+  if (["0", "false", "no", "off", ""].includes(said)) return false;
+  return undefined;
+}
+
 function strings(v: unknown): string[] | undefined {
   if (typeof v === "string") return [v];
   return Array.isArray(v) ? v.filter((s): s is string => typeof s === "string") : undefined;
@@ -78,5 +89,6 @@ export function loadConfig(): Config {
     timeoutMs: num(env.OPENAI_SERVER_TIMEOUT_MS) ?? num(f.timeoutMs) ?? 15 * 60_000,
     rate: capacity && refillPerSec ? { capacity, refillPerSec } : undefined,
     scents: strings(f.scents),
+    builds: flag(env.OPENAI_SERVER_BUILDS) ?? flag(f.builds) ?? false,
   };
 }

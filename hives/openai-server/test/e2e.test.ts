@@ -4,7 +4,8 @@
 //
 // Each finding of the hive's audit is pinned here: a request without
 // `stream` gets JSON; usage streams only when asked; a turn carries its
-// history once, as messages; a line the caller names is one sigil;
+// history once, as messages; a line the caller names is one sigil; a
+// conversation the caller places builds there, with bash;
 // strangers never share a conversation; every sampling setting and image
 // reaches the model; a caller's tools keep their names, come back one turn
 // at a time or several at once, and their answers reach the model; a tool
@@ -34,7 +35,7 @@ const readFile = { type: "function" as const, function: { name: "readFile", para
 
 beforeAll(async () => {
   up = await upstream();
-  h = await hum(up.url, { keys: ["lab"] });
+  h = await hum(up.url, { keys: ["lab"], config: { builds: true } });
   ai = new OpenAI({ baseURL: h.base, apiKey: h.keys.lab, maxRetries: 0, timeout: 20_000, fetch: wire(offSpec) });
 }, 120_000);
 
@@ -108,6 +109,27 @@ describe("chat completions", () => {
     const sent = (await heardSince(n))[1].body.messages as Array<{ role: string; content: string }>;
     expect(sent.map((m) => m.role)).toEqual(["user", "assistant", "user"]);
     expect(sent[0].content).toBe(`one ${t}`);
+  });
+
+  test("a conversation placed with X-Hum-Cwd builds there: the model is handed bash, and only then", async () => {
+    const t = tag();
+    const names = (x: { body: { tools?: Array<{ function?: { name?: string } }> } }) => (x.body.tools ?? []).map((f) => f.function?.name);
+    const n = (await heard()).length;
+    await ai.chat.completions.create({ model: "gpt-lab", messages: [{ role: "user", content: `here ${t}` }] }, { headers: { "X-Hum-Cwd": "/tmp" } });
+    await ai.responses.create({ model: "gpt-lab", input: `there ${t}` }, { headers: { "X-Hum-Cwd": "hum:///tmp" } });
+    await ai.chat.completions.create({ model: "gpt-lab", messages: [{ role: "user", content: `nowhere ${t}` }] });
+    const [placed, there, unplaced] = await heardSince(n);
+    expect(names(placed)).toContain("bash");
+    expect(names(there)).toContain("bash");
+    expect(names(unplaced)).not.toContain("bash");
+  });
+
+  test("a place that is no hum address and no absolute path is a 400", async () => {
+    const refused = await ai.chat.completions
+      .create({ model: "gpt-lab", messages: [{ role: "user", content: `where ${tag()}` }] }, { headers: { "X-Hum-Cwd": "relative/path" } })
+      .catch((e) => e);
+    expect(refused.status).toBe(400);
+    expect(refused.error?.param ?? refused.param).toBe("X-Hum-Cwd");
   });
 
   test("strangers who open alike share nothing, and both are answered", async () => {
